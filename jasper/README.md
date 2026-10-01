@@ -204,9 +204,9 @@ redéployée en v24.
   - `data` porte la conclusion, saisie par le technicien et enregistrée sur le dossier
     (`DemandeReseau.conclusion`), et le nom de l'agent qui décide (`agentDecision`, imprimé
     « Dossier traité par » / « Établie par ») ;
-  - **à déclarer au kernel**, comme `DechargeReseau` (id 52) : les événements
-    `RapportTechniqueReseau` et `FicheFacturationReseau`, classe `DemandeReseau`, modèle du
-    même nom, ni courriel ni notification. Non déclaré, l'appel est seulement journalisé ;
+  - fait (01/10/2026) : les événements sont déclarés au kernel ARCEP-DEV comme `DechargeReseau` :
+    `RapportTechniqueReseau` (id 60, modèle 34) et `FicheFacturationReseau` (id 61, modèle 36),
+    classe `DemandeReseau`, ni courriel ni notification ;
   - l'écran du dossier relit le PDF dans `jrxml-events` (bouton « Visualiser »), comme la
     décharge. Produits par le kernel, ils n'ont ni signature ajoutée par le front ni montant
     en lettres.
@@ -214,3 +214,26 @@ redéployée en v24.
   (Signature du Président ou du Dossier) avec `AttestationReseau`, signatures Presidence (à
   défaut DirectionCommerce) et ChefCentre (rôle `can_generate_signed_attestation`), déposée
   avec `CreateAttachement` sur `attestations[0]`.
+
+## Notifications du circuit (01/10/2026, processReseau v27)
+
+Comme l'ASI, chaque étape avertit son groupe à l'entrée (`createEvent._execute` en
+`event="start"`). Chaque événement est déclaré au kernel ARCEP-DEV sur la classe `DemandeReseau`,
+avec un modèle de notification (destinataire `${(assignee)!}`, même forme que
+`NumerotationDossierReseau`) :
+
+| Étape | Événement (id) | Modèle de notification (id) | Objet |
+|---|---|---|---|
+| Saisie & Étude Complétude | `DepotReseauNotif` (63) | `DepotDossierReseau` (25) | Vous avez un nouveau dossier à traiter |
+| Contrôle & Numérotation | `NumeriserReseauNotif` (51) | `NumerotationDossierReseau` (24) | Vous avez un nouveau dossier à numériser |
+| Orientation | `OrientationDossierNotif` (64) | `OrientationDossierReseau` (26) | Vous avez un nouveau dossier à orienter |
+| Étude Technique | `EducationDossierNotif` (65) | `EtudeDossierReseau` (27) | Vous avez un nouveau dossier à étudier |
+| Validation Rapport, Validation Ordre | `ValidationDossierNotif` (66) | `ValidationDossierReseau` (28) | Vous avez un nouveau dossier à valider |
+| Établir l'Ordre de Recette | `ComptabilisationDossierNotif` (67) | `ComptabilisationDossierReseau` (29) | Vous avez un nouveau dossier à comptabiliser |
+| Signature du Président | `SignaturePresidenceNotif` (68) | `SignatureDossierReseau` (30) | Vous avez un nouveau dossier à signer |
+| Signature du Dossier | `SignatureDossierNotif` (69) | `SignatureDossierReseau` (30) | Vous avez un nouveau dossier à signer |
+| Affectation (front, Chef Centre) | `AssignementEmployeeNotif` (62) | `AssignementEmployee` (17, partagé avec l'ASI) | Vous avez été assigné au nouveau dossier |
+
+Les dossiers déjà engagés gardent la version du circuit sous laquelle ils ont démarré : seuls
+ceux de la v27 et après reçoivent les notifications d'Orientation, d'Étude, de Validation et de
+Comptabilisation.

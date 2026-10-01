@@ -189,6 +189,7 @@
     <exclusiveGateway id="Gw_retour_numerotation" />
     <userTask id="Task_orientation" name="Orientation du Dossier" flowable:assignee="Chef Centre" flowable:candidateGroups="ChefCentre" flowable:dueDate="P2D" flowable:formFieldValidation="true">
       <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'OrientationDossierNotif')}" event="start" />
         <flowable:executionListener expression="${data.setState('En cours')}" event="start" />
         <flowable:inputOutput>
           <flowable:inputParameter name="components">
@@ -213,6 +214,7 @@
          au dossier que le groupe ServiceTechnique. -->
     <userTask id="Task_etude" name="Étude Technique" flowable:assignee="Service Technique" flowable:candidateGroups="ServiceTechnique" flowable:candidateUsers="ChefCentre" flowable:formFieldValidation="true">
       <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'EducationDossierNotif')}" event="start" />
         <flowable:inputOutput>
           <flowable:inputParameter name="components">
             <flowable:map>
@@ -231,6 +233,7 @@
     <exclusiveGateway id="Gw_retour_etude" />
     <userTask id="Task_validation_rapport" name="Validation Rapport Technique" flowable:assignee="Chef Centre" flowable:candidateGroups="ChefCentre" flowable:formFieldValidation="true">
       <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'ValidationDossierNotif')}" event="start" />
         <flowable:inputOutput>
           <flowable:inputParameter name="components">
             <flowable:map>
@@ -251,6 +254,7 @@
     <exclusiveGateway id="Gw_retour_validation" />
     <userTask id="Task_ordre_recette" name="Établir l&#39;Ordre de Recette" flowable:assignee="Service Comptabilité" flowable:candidateGroups="Comptabilite" flowable:formFieldValidation="true">
       <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'ComptabilisationDossierNotif')}" event="start" />
         <flowable:inputOutput>
           <flowable:inputParameter name="components">
             <flowable:map>
@@ -267,6 +271,7 @@
     </userTask>
     <userTask id="Task_validation_ordre" name="Validation Ordre de Recette" flowable:assignee="Chef Centre" flowable:candidateGroups="ChefCentre" flowable:formFieldValidation="true">
       <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'ValidationDossierNotif')}" event="start" />
         <flowable:inputOutput>
           <flowable:inputParameter name="components">
             <flowable:map>
