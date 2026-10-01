@@ -219,21 +219,27 @@ redéployée en v24.
 
 Comme l'ASI, chaque étape avertit son groupe à l'entrée (`createEvent._execute` en
 `event="start"`). Chaque événement est déclaré au kernel ARCEP-DEV sur la classe `DemandeReseau`,
-avec un modèle de notification (destinataire `${(assignee)!}`, même forme que
-`NumerotationDossierReseau`) :
+avec un modèle de notification dont le destinataire (« Envoyer à ») est le **nom du groupe
+Keycloak** de l'étape : le kernel envoie alors une notification à chaque membre du groupe.
 
-| Étape | Événement (id) | Modèle de notification (id) | Objet |
-|---|---|---|---|
-| Saisie & Étude Complétude | `DepotReseauNotif` (63) | `DepotDossierReseau` (25) | Vous avez un nouveau dossier à traiter |
-| Contrôle & Numérotation | `NumeriserReseauNotif` (51) | `NumerotationDossierReseau` (24) | Vous avez un nouveau dossier à numériser |
-| Orientation | `OrientationDossierNotif` (64) | `OrientationDossierReseau` (26) | Vous avez un nouveau dossier à orienter |
-| Étude Technique | `EducationDossierNotif` (65) | `EtudeDossierReseau` (27) | Vous avez un nouveau dossier à étudier |
-| Validation Rapport, Validation Ordre | `ValidationDossierNotif` (66) | `ValidationDossierReseau` (28) | Vous avez un nouveau dossier à valider |
-| Établir l'Ordre de Recette | `ComptabilisationDossierNotif` (67) | `ComptabilisationDossierReseau` (29) | Vous avez un nouveau dossier à comptabiliser |
-| Signature du Président | `SignaturePresidenceNotif` (68) | `SignatureDossierReseau` (30) | Vous avez un nouveau dossier à signer |
-| Signature du Dossier | `SignatureDossierNotif` (69) | `SignatureDossierReseau` (30) | Vous avez un nouveau dossier à signer |
-| Affectation (front, Chef Centre) | `AssignementEmployeeNotif` (62) | `AssignementEmployee` (17, partagé avec l'ASI) | Vous avez été assigné au nouveau dossier |
+En ASI, ce nom arrive par `${(assignee)!}`, car `data.assignee` y vaut le groupe à l'entrée de la
+tâche. En Réseau, `assignee` est le libellé de l'étape (« Service Numérotation »), vide à la
+saisie : avec `${(assignee)!}`, aucune notification n'atteignait personne (test du dossier
+0037-01-10-2026). Le groupe est donc écrit dans le modèle, et la correction vaut pour toutes les
+versions du circuit.
+
+| Étape | Événement (id) | Modèle de notification (id) | Envoyer à | Objet |
+|---|---|---|---|---|
+| Saisie & Étude Complétude | `DepotReseauNotif` (63) | `DepotDossierReseau` (25) | `Reception` | Vous avez un nouveau dossier à traiter |
+| Contrôle & Numérotation | `NumeriserReseauNotif` (51) | `NumerotationDossierReseau` (24) | `Numerotation` | Vous avez un nouveau dossier à numériser |
+| Orientation | `OrientationDossierNotif` (64) | `OrientationDossierReseau` (26) | `ChefCentre` | Vous avez un nouveau dossier à orienter |
+| Étude Technique | `EducationDossierNotif` (65) | `EtudeDossierReseau` (27) | `ServiceTechnique` | Vous avez un nouveau dossier à étudier |
+| Validation Rapport, Validation Ordre | `ValidationDossierNotif` (66) | `ValidationDossierReseau` (28) | `ChefCentre` | Vous avez un nouveau dossier à valider |
+| Établir l'Ordre de Recette | `ComptabilisationDossierNotif` (67) | `ComptabilisationDossierReseau` (29) | `Comptabilite` | Vous avez un nouveau dossier à comptabiliser |
+| Signature du Président | `SignaturePresidenceNotif` (68) | `SignaturePresidenceReseau` (31) | `DirectionCommerce` | Vous avez un nouveau dossier à signer |
+| Signature du Dossier | `SignatureDossierNotif` (69) | `SignatureDossierReseau` (30) | `ChefCentre` | Vous avez un nouveau dossier à signer |
+| Affectation (front, Chef Centre) | `AssignementEmployeeNotif` (62) | `AssignementEmployee` (17, partagé avec l'ASI) | `${(assignee)!}` | Vous avez été assigné au nouveau dossier |
 
 Les dossiers déjà engagés gardent la version du circuit sous laquelle ils ont démarré : seuls
-ceux de la v27 et après reçoivent les notifications d'Orientation, d'Étude, de Validation et de
+ceux de la v27 et après déclenchent les notifications d'Orientation, d'Étude, de Validation et de
 Comptabilisation.
