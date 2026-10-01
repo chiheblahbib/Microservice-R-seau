@@ -20,6 +20,9 @@ import picosoft.biz.arcep.client.kernel.model.acl.Permission;
 import picosoft.biz.arcep.client.kernel.model.acl.AclObjectIdentity;
 import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.objects.PublicAttachementDto;
+import picosoft.biz.arcep.client.referentiel.ReferentielInterface;
+import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
+import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.ReseauErrors;
 import picosoft.biz.arcep.domain.reseau.DemandeReseau;
@@ -75,6 +78,7 @@ public class DemandeReseauService {
     private final KernelInterface kernelInterface;
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
+    private final ReferentielInterface referentielInterface;
 
     public DemandeReseauService(DemandeReseauRepository demandeReseauRepository,
                                       DemandeReseauQueryService demandeReseauQueryService,
@@ -84,7 +88,8 @@ public class DemandeReseauService {
                                       CommentaireRepository commentaireRepository,
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
-                                      CurrentUser currentUser) {
+                                      CurrentUser currentUser,
+                                      ReferentielInterface referentielInterface) {
         this.demandeReseauRepository = demandeReseauRepository;
         this.demandeReseauQueryService = demandeReseauQueryService;
         this.demandeReseauMapper = demandeReseauMapper;
@@ -94,6 +99,7 @@ public class DemandeReseauService {
         this.kernelInterface = kernelInterface;
         this.workflowService = workflowService;
         this.currentUser = currentUser;
+        this.referentielInterface = referentielInterface;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -614,6 +620,11 @@ public class DemandeReseauService {
         // La variable `data` que lisent les ecouteurs du circuit -- dont la decharge,
         // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
         output.setAgentDecision(currentUser.nomPourCommentaire());
+        // La fiche de facturation, produite sur le « Pour Validation » de l'Ordre de
+        // Recette, imprime le code comptable des frais de dossier tenu par le referentiel.
+        if (aLOrdreDeRecette(entity)) {
+            output.setCodeNatureFraisDossier(codeNatureFraisDossier());
+        }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -667,6 +678,47 @@ public class DemandeReseauService {
         }
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
         return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Établir l'Ordre de Recette » dans processReseau.bpmn20.xml. */
+    private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
+
+    /** Code comptable des frais de dossier dans le referentiel (meme cle que le front). */
+    private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
+    private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER";
+
+    /** Vrai si la tache active du dossier est l'Ordre de Recette (la Comptabilite decide). */
+    private boolean aLOrdreDeRecette(DemandeReseau entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * Le code nature des frais de dossier, tel que le referentiel le tient ; null
+     * s'il n'y est pas ou si le referentiel ne repond pas. La decision n'en depend
+     * pas : la fiche imprime alors « — » dans la colonne Code nature.
+     */
+    private String codeNatureFraisDossier() {
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_CODE_COMPTABLE, CLE_FRAIS_DOSSIER);
+            if (page == null || page.getContent() == null) {
+                return null;
+            }
+            return page.getContent().stream()
+                    .filter(p -> CLE_FRAIS_DOSSIER.equals(p.getCle()))
+                    .map(ParametreDTO::getValeur)
+                    .filter(v -> v != null && !v.isBlank())
+                    .map(String::trim)
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Code comptable {} injoignable dans le referentiel : {}. "
+                    + "La fiche de facturation l'imprimera « — ».", CLE_FRAIS_DOSSIER, e.getMessage());
+            return null;
+        }
     }
 
     private DemandeReseau toEntityOrLoad(DemandeReseauInputDTO input) {

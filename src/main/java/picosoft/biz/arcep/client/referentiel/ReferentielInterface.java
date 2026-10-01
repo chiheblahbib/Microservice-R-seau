@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import picosoft.biz.arcep.client.config.FeignConfig;
 import picosoft.biz.arcep.client.referentiel.model.ContactDTO;
+import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 
 import java.util.List;
 
@@ -20,4 +21,9 @@ public interface ReferentielInterface {
 
     @GetMapping("/contacts/email/{email}")
     public ResponseEntity<ContactDTO> getByEmail(@PathVariable String email);
+
+    /** La table des parametres, filtree par type et par cle (ex. CODE_COMPTABLE / FRAIS_DOSSIER). */
+    @GetMapping("/parametres")
+    public ParametresPage getParametres(@RequestParam("type.equals") String type,
+                                        @RequestParam("cle.equals") String cle);
 }

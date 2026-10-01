@@ -84,6 +84,11 @@ exemple « Service Numérotation »). Les modèles le gardent seulement en derni
   de l'employé, sinon nom du jeton Keycloak (`name`, ou prénom et nom), sinon le login. Le
   kernel met le login dans `displayName` quand le profil n'a pas de nom : un nom égal au login
   est donc ignoré.
+- `codeNatureFraisDossier` : le code comptable des frais de dossier (« 24 » sur ARCEP-DEV).
+  drrrs-back le lit dans le référentiel (paramètre `CODE_COMPTABLE` / `FRAIS_DOSSIER`, écran
+  Codes comptables) et le pose sur `data` au « Pour Validation » de l'Ordre de Recette, juste
+  avant l'événement `FicheFacturationReseau`. Si le référentiel ne répond pas, la décision passe
+  et la fiche imprime « — ».
 - `traitedBy` : le login de l'agent technique affecté par le Chef Centre (`updateStep`).
 - `agentTechnique` : facultatif. C'est le nom que le front peut ajouter au JSON en générant le
   rapport, pour imprimer un nom plutôt qu'un login.

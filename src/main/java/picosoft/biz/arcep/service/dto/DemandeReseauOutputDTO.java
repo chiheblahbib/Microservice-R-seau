@@ -116,6 +116,14 @@ public class DemandeReseauOutputDTO implements Serializable {
      */
     private String agentDecision;
 
+    /**
+     * Code comptable (code nature) des frais de dossier, lu dans le referentiel
+     * (parametre CODE_COMPTABLE / FRAIS_DOSSIER) et pose par le service au
+     * « Pour Validation » de l'Ordre de Recette ; jamais persiste. La fiche de
+     * facturation, produite sur cette transition, l'imprime sur la ligne des frais.
+     */
+    private String codeNatureFraisDossier;
+
     private Boolean endProcess;
     private String state;
     private Long numberOfattachments;
