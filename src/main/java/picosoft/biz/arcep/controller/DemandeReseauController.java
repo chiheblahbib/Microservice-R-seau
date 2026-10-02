@@ -98,18 +98,20 @@ public class DemandeReseauController {
     }
 
     /**
-     * Meme requete, restreinte aux dossiers que l'utilisateur courant a le droit de voir.
+     * Meme requete, restreinte aux dossiers que l'utilisateur courant a le droit de voir
+     * (ou, avec `uuid`, un autre employe : « Suivi de performance »).
      */
     @GetMapping("/demande-reseaux/mine")
     public ResponseEntity<Page<DemandeReseauDTO>> getMine(DemandeReseauCriteria criteria,
                                                                 Pageable pageable,
                                                                 @RequestParam(value = "size", required = false) Integer size,
                                                                 @RequestParam(value = "masks", required = false) List<Integer> masks,
-                                                                @RequestParam(value = "search", required = false) String search) {
+                                                                @RequestParam(value = "search", required = false) String search,
+                                                                @RequestParam(value = "uuid", required = false) String uuid) {
         appliquerRecherche(criteria, search);
         List<Integer> masquesEffectifs = (masks == null || masks.isEmpty()) ? List.of(1, 2, 4) : masks;
         return ResponseEntity.ok(demandeReseauQueryService.findByCriteriaAcl(
-                criteria, pageable, size, currentUser.getSid(), masquesEffectifs));
+                criteria, pageable, size, sidsDe(uuid), masquesEffectifs));
     }
 
     @GetMapping("/demande-reseaux/mine/count")

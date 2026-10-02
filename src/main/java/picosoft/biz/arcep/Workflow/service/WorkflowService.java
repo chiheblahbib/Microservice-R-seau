@@ -4,6 +4,7 @@ import freemarker.template.Configuration;
 import freemarker.template.Template;
 import org.springframework.ui.freemarker.FreeMarkerTemplateUtils;
 import org.flowable.bpmn.model.Process;
+import picosoft.biz.arcep.Workflow.DTO.DelaiEtapeDTO;
 import picosoft.biz.arcep.Workflow.DTO.HistoricWF;
 import picosoft.biz.arcep.Workflow.domain.BpmJob;
 import picosoft.biz.arcep.Workflow.utils.CommandContextUtil;
@@ -962,6 +963,41 @@ public class WorkflowService {
         }catch(Exception e){
             return null;
         }
+    }
+
+    /**
+     * Le delai de l'etape en cours de chaque instance, en UNE requete : meme calcul
+     * que AsiService.findAllDelais d'homologation (echeance de la tache active
+     * comparee a aujourd'hui, en jours). Une instance sans tache active (close, ou
+     * inconnue) est absente du resultat.
+     */
+    public List<DelaiEtapeDTO> getDelaisEtapes(Collection<String> processInstanceIds) {
+        List<DelaiEtapeDTO> delais = new ArrayList<>();
+        if (processInstanceIds == null || processInstanceIds.isEmpty()) {
+            return delais;
+        }
+        Set<String> vus = new HashSet<>();
+        java.time.LocalDate aujourdhui = java.time.LocalDate.now();
+        List<Task> taches = taskService.createTaskQuery()
+                .processInstanceIdIn(new ArrayList<>(new HashSet<>(processInstanceIds)))
+                .active()
+                .list();
+        for (Task tache : taches) {
+            // Une seule tache par instance, comme getActifTaskOfProcessInstance.
+            if (!vus.add(tache.getProcessInstanceId())) {
+                continue;
+            }
+            ZonedDateTime echeance = null;
+            Long jours = null;
+            String statut = "Pas de délai";
+            if (tache.getDueDate() != null) {
+                echeance = ZonedDateTime.ofInstant(tache.getDueDate().toInstant(), ZoneId.systemDefault());
+                jours = java.time.temporal.ChronoUnit.DAYS.between(aujourdhui, echeance.toLocalDate());
+                statut = jours >= 0 ? "Dans délai" : "Hors délai";
+            }
+            delais.add(new DelaiEtapeDTO(tache.getProcessInstanceId(), tache.getName(), echeance, statut, jours));
+        }
+        return delais;
     }
 
     public void jumpToTask(String processInstanceId, String targetTaskDefinitionKey) {

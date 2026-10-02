@@ -8,6 +8,7 @@ import org.flowable.engine.runtime.Execution;
 import org.flowable.identitylink.api.history.HistoricIdentityLink;
 import org.flowable.task.api.history.HistoricTaskInstance;
 import org.springframework.http.ResponseEntity;
+import picosoft.biz.arcep.Workflow.DTO.DelaiEtapeDTO;
 import picosoft.biz.arcep.Workflow.DTO.HistoricWF;
 import picosoft.biz.arcep.Workflow.service.WorkflowService;
 import org.flowable.engine.HistoryService;
@@ -85,6 +86,18 @@ public class WorkflowRessource {
     @RequestMapping(value="/getActiveTaskInstance", method= RequestMethod.GET, produces=MediaType.APPLICATION_JSON_VALUE)
     public String getActiveTaskInstance(@RequestParam("processInstanceId") String processInstanceId) {
         return workflowService.getActifTaskOfProcessInstance(processInstanceId).getName();
+    }
+
+    /**
+     * « Délai des dossiers » DRRRS : le delai de l'etape en cours de chaque instance,
+     * calcule comme `asi-delais` d'homologation. Un seul point d'entree pour les douze
+     * types : le front reunit les dossiers puis demande leurs delais d'un coup.
+     *
+     * En POST : la liste des instances depasserait vite la longueur d'une URL.
+     */
+    @PostMapping(value = "/delais", produces = MediaType.APPLICATION_JSON_VALUE)
+    public List<DelaiEtapeDTO> delais(@RequestBody List<String> processInstanceIds) {
+        return workflowService.getDelaisEtapes(processInstanceIds);
     }
 
     @PatchMapping(value = "/instance/{processInstance}/json")

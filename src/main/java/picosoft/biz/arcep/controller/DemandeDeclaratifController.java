@@ -78,10 +78,11 @@ public class DemandeDeclaratifController {
     public ResponseEntity<Page<DemandeDeclaratifDTO>> getMine(DemandeDeclaratifCriteria criteria,
                                                                 Pageable pageable,
                                                                 @RequestParam(value = "size", required = false) Integer size,
-                                                                @RequestParam(value = "masks", required = false) List<Integer> masks) {
+                                                                @RequestParam(value = "masks", required = false) List<Integer> masks,
+                                                                @RequestParam(value = "uuid", required = false) String uuid) {
         List<Integer> masquesEffectifs = (masks == null || masks.isEmpty()) ? List.of(1, 2, 4) : masks;
         return ResponseEntity.ok(demandeDeclaratifQueryService.findByCriteriaAcl(
-                criteria, pageable, size, currentUser.getSid(), masquesEffectifs));
+                criteria, pageable, size, sidsDe(uuid), masquesEffectifs));
     }
 
     @GetMapping("/demande-declaratifs/{id}")
@@ -160,5 +161,16 @@ public class DemandeDeclaratifController {
         kernelService.initVaraible();
         kernelService.initSequences();
         kernelService.initClassDemandeDeclaratif();
+    }
+
+    /**
+     * Les dossiers d'un autre employe (« Suivi de performance » du Chef Centre),
+     * sinon ceux de l'utilisateur courant -- comme findAllHomologationsEncours.
+     */
+    private List<String> sidsDe(String uuid) {
+        if (uuid != null && !uuid.isBlank()) {
+            return kernelInterface.getSids(uuid);
+        }
+        return currentUser.getSid();
     }
 }
