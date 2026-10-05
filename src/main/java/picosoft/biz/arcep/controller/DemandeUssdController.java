@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
 import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
@@ -19,11 +20,15 @@ import picosoft.biz.arcep.service.dto.DemandeUssdDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdOutputDTO;
 
+import io.github.jhipster.service.filter.StringFilter;
+
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Dossier de reseau. Mince par construction : il resout l'AclClass
- * et delegue au service, comme les controleurs d'homologation.
+ * Dossier de demande d'attribution de codes USSD. Mince par construction : il
+ * resout l'AclClass et delegue au service, comme les controleurs d'homologation.
+ * Memes adresses, a leur nom pres, que DemandeReseauController.
  */
 @RestController
 @RequestMapping("/api")
@@ -64,25 +69,171 @@ public class DemandeUssdController {
         return ResponseEntity.ok(demandeUssdService.update(id, dto));
     }
 
+    /**
+     * `search` est un RACCOURCI, pas une capacite nouvelle.
+     *
+     * Le filtre existe deja : `DemandeUssdCriteria` porte un `StringFilter
+     * search` que le QueryService traduit en OU sur les colonnes principales.
+     * Un appelant peut donc deja ecrire `?search.contains=foo`. Ce parametre
+     * plat accepte `?search=foo` en plus -- c'est la forme qu'emploie
+     * homologation, et celle que le front connait.
+     */
     @GetMapping("/demande-ussds")
     public ResponseEntity<Page<DemandeUssdDTO>> getAll(DemandeUssdCriteria criteria,
                                                                Pageable pageable,
-                                                               @RequestParam(value = "size", required = false) Integer size) {
+                                                               @RequestParam(value = "size", required = false) Integer size,
+                                                               @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
         return ResponseEntity.ok(demandeUssdService.findAll(criteria, pageable, size));
     }
 
     /**
-     * Meme requete, restreinte aux dossiers que l'utilisateur courant a le droit de voir.
+     * Le total, sans la page. Homologation en expose un par liste ; le front
+     * s'en sert pour afficher un compteur sans rapatrier de lignes.
+     */
+    @GetMapping("/demande-ussds/count")
+    public ResponseEntity<Long> countAll(DemandeUssdCriteria criteria,
+                                         @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeUssdQueryService.countByCriteria(criteria));
+    }
+
+    /**
+     * Meme requete, restreinte aux dossiers que l'utilisateur courant a le droit de voir
+     * (ou, avec `uuid`, un autre employe : « Suivi de performance »).
      */
     @GetMapping("/demande-ussds/mine")
     public ResponseEntity<Page<DemandeUssdDTO>> getMine(DemandeUssdCriteria criteria,
                                                                 Pageable pageable,
                                                                 @RequestParam(value = "size", required = false) Integer size,
                                                                 @RequestParam(value = "masks", required = false) List<Integer> masks,
+                                                                @RequestParam(value = "search", required = false) String search,
                                                                 @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
         List<Integer> masquesEffectifs = (masks == null || masks.isEmpty()) ? List.of(1, 2, 4) : masks;
         return ResponseEntity.ok(demandeUssdQueryService.findByCriteriaAcl(
                 criteria, pageable, size, sidsDe(uuid), masquesEffectifs));
+    }
+
+    @GetMapping("/demande-ussds/mine/count")
+    public ResponseEntity<Long> countMine(DemandeUssdCriteria criteria,
+                                          @RequestParam(value = "masks", required = false) List<Integer> masks,
+                                          @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        List<Integer> masquesEffectifs = (masks == null || masks.isEmpty()) ? List.of(1, 2, 4) : masks;
+        return ResponseEntity.ok(demandeUssdQueryService.countByCriteriaAcl(
+                criteria, currentUser.getSid(), masquesEffectifs));
+    }
+
+    // ------------------------------------------- les listes nommees d'ASI
+    //
+    // Elles n'ajoutent AUCUNE capacite : `/demande-ussds/mine?masks=...`
+    // fait deja exactement cela. Ce sont les NOMS qu'emploie homologation, et
+    // que le front d'ASI connait -- d'ou leur presence, pour que les ecrans se
+    // transposent sans reecrire leurs appels.
+    //
+    //   findAllDemandeUssds        -> masques 1, 2 et 4 (tout ce qu'on peut voir)
+    //   findAllDemandeUssdsEncours -> masque 2 seul (les dossiers en cours)
+
+    @GetMapping("/findAllDemandeUssds")
+    public ResponseEntity<Page<DemandeUssdDTO>> findAllDemandeUssds(
+            DemandeUssdCriteria criteria, Pageable pageable,
+            @RequestParam(value = "size", required = false) Integer size,
+            @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeUssdQueryService.findByCriteriaAcl(
+                criteria, pageable, size, currentUser.getSid(), masquesTous()));
+    }
+
+    @GetMapping("/findAllDemandeUssds/count")
+    public ResponseEntity<Long> countAllDemandeUssds(
+            DemandeUssdCriteria criteria,
+            @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeUssdQueryService.countByCriteriaAcl(
+                criteria, currentUser.getSid(), masquesTous()));
+    }
+
+    @GetMapping("/findAllDemandeUssdsEncours")
+    public ResponseEntity<Page<DemandeUssdDTO>> findAllDemandeUssdsEncours(
+            DemandeUssdCriteria criteria, Pageable pageable,
+            @RequestParam(value = "size", required = false) Integer size,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeUssdQueryService.findByCriteriaAcl(
+                criteria, pageable, size, sidsDe(uuid), masquesEnCours()));
+    }
+
+    @GetMapping("/findAllDemandeUssdsEncours/count")
+    public ResponseEntity<Long> countAllDemandeUssdsEncours(
+            DemandeUssdCriteria criteria,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeUssdQueryService.countByCriteriaAcl(
+                criteria, sidsDe(uuid), masquesEnCours()));
+    }
+
+    /**
+     * Change l'etape du dossier et note qui le traite.
+     *
+     * En GET, comme chez homologation, bien que la methode ecrive. La forme est
+     * heritee ; elle est conservee pour que le front n'ait pas deux conventions
+     * a suivre selon le module.
+     */
+    @GetMapping("/updateStepDemandeUssd")
+    public ResponseEntity<DemandeUssdDTO> updateStep(
+            @RequestParam(value = "idDossier") Long idDossier,
+            @RequestParam(value = "step") Long step,
+            @RequestParam(value = "username") String username,
+            @RequestParam(value = "sid", required = false) String sid) {
+        return ResponseEntity.ok(demandeUssdService.updateStep(idDossier, step, username, sid));
+    }
+
+    // ------------------------------------------------------------- internes
+
+    /**
+     * `search` est lu a la main (appliquerRecherche) : on l'ote du binding pour
+     * que `?search=foo` ne tente pas de construire un StringFilter depuis une
+     * chaine. Meme garde que HomologationController.initBinder.
+     */
+    @InitBinder
+    public void initBinder(WebDataBinder binder) {
+        if (binder.getTarget() instanceof DemandeUssdCriteria) {
+            binder.setDisallowedFields("search");
+        }
+    }
+
+    /**
+     * Les dossiers d'un autre employe (« Suivi de performance » du Chef Centre),
+     * sinon ceux de l'utilisateur courant -- comme findAllHomologationsEncours.
+     */
+    private List<String> sidsDe(String uuid) {
+        if (uuid != null && !uuid.isBlank()) {
+            return kernelInterface.getSids(uuid);
+        }
+        return currentUser.getSid();
+    }
+
+    private void appliquerRecherche(DemandeUssdCriteria criteria, String search) {
+        if (search != null && !search.isBlank()) {
+            StringFilter sf = new StringFilter();
+            sf.setContains(search.trim());
+            criteria.setSearch(sf);
+        }
+    }
+
+    private List<Integer> masquesTous() {
+        List<Integer> m = new ArrayList<>();
+        m.add(1); m.add(2); m.add(4);
+        return m;
+    }
+
+    private List<Integer> masquesEnCours() {
+        List<Integer> m = new ArrayList<>();
+        m.add(2);
+        return m;
     }
 
     @GetMapping("/demande-ussds/{id}")
@@ -120,7 +271,7 @@ public class DemandeUssdController {
     @PreAuthorize("hasAuthority(@kernelService.ussd_role_canEditUssd())")
     @PatchMapping("/submitDemandeUssd")
     public DemandeUssdOutputDTO submit(@RequestBody @Valid DemandeUssdInputDTO input) throws Exception {
-        demandeUssdService.exigerPourSoumission(input);
+        // La validation de depot est faite par le service, et seulement a la saisie.
         return demandeUssdService.submit(input, aclClass());
     }
 
@@ -154,23 +305,14 @@ public class DemandeUssdController {
      *
      * L'ordre compte : les variables portent les roles, les sequences
      * alimentent la numerotation, et la classe s'appuie sur les deux.
+     *
+     * Ne pose pas fw_process : le rattachement de la classe a processUssd
+     * reste un second geste, a faire dans l'administration du kernel.
      */
-
     @GetMapping("/initClassDemandeUssd")
     public void initClassDemandeUssd() {
         kernelService.initVaraible();
         kernelService.initSequences();
         kernelService.initClassDemandeUssd();
-    }
-
-    /**
-     * Les dossiers d'un autre employe (« Suivi de performance » du Chef Centre),
-     * sinon ceux de l'utilisateur courant -- comme findAllHomologationsEncours.
-     */
-    private List<String> sidsDe(String uuid) {
-        if (uuid != null && !uuid.isBlank()) {
-            return kernelInterface.getSids(uuid);
-        }
-        return currentUser.getSid();
     }
 }
