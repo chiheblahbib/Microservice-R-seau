@@ -1,0 +1,93 @@
+{
+ "id": 30,
+ "uuid": "0502d26e-eab3-4702-b0e4-f7a226f2e33f",
+ "web": false,
+ "reference": "0004-05-10-2026",
+ "createdDate": "2026-09-30T14:35:29Z",
+ "sendedDate": "2026-09-30T14:35:29Z",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "natureDemande": "NOUVEAU",
+ "referenceAutorisationAnterieure": null,
+ "fraisDossier": null,
+ "deviseFrais": "XAF",
+ "client": {
+  "id": 802,
+  "clientType": "COMPANY",
+  "clientName": null,
+  "qualification": null,
+  "company": "GABON TELECOM MOBILE",
+  "tradeRegisterNumber": "GA-LBV-2026-B-99999",
+  "nationality": null,
+  "nationalityComplet": null,
+  "address": "Libreville, Quartier Louis, BP 1234",
+  "phone": "+241 01 23 45 67",
+  "fax": null,
+  "email": null,
+  "website": null,
+  "natureActivite": "Exploitation de reseau prive",
+  "usageEquipement": null,
+  "modeTransport": null
+ },
+ "applicant": {
+  "id": 806,
+  "applicantType": "COMPANY",
+  "applicantName": "Jean TEST-DECHARGE",
+  "qualification": "Directeur technique",
+  "company": null,
+  "tradeRegisterNumber": null,
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, Quartier Louis, BP 1234",
+  "phone": null,
+  "fax": null,
+  "email": "test.decharge@example.com",
+  "website": null
+ },
+ "attestations": [],
+ "idsPostAttachments": "26,3,2",
+ "labelsPostAttachments": "Attestation du Nom commercial,Pièce d’identité du demandeur,Preuve de statut légal",
+ "labelsMissingPostAttachments": "Preuve de statut légal",
+ "wfProcessID": "2fd1518e-bcdc-11f1-96c2-c603a845aff6",
+ "activityName": "Orientation du Dossier",
+ "assignee": "Service Numérotation",
+ "traitedBy": "agent.technique",
+ "endProcess": false,
+ "state": "En cours",
+ "userPermission": "WRITE",
+ "agentDecision": "Agent Numérotation (test)",
+ "typeDossier": "USSD",
+ "classId": 46,
+ "className": "picosoft.biz.arcep.domain.ussd.DemandeUssd",
+ "natureActivite": "AUTRE",
+ "natureActivitePrecision": "Opérateur de réseau virtuel (MVNO) & <test> \"guillemets\"",
+ "codesAttribues": 4,
+ "codesEnUtilisation": 3,
+ "tauxUtilisation": 45.55,
+ "nombreCodesSollicites": null,
+ "formatCodes": null,
+ "descriptionServices": "Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture. Service d’information agricole : prix des produits sur les marchés, météo locale, conseils de culture.",
+ "tarifUsagers": null,
+ "codes": [
+  {
+   "code": "*123*4#",
+   "rang": "2"
+  },
+  {
+   "code": "  ",
+   "rang": 1
+  },
+  {
+   "code": "*999#"
+  },
+  {
+   "code": "*100#",
+   "rang": 1
+  },
+  {
+   "code": "*777#",
+   "rang": "abc"
+  }
+ ],
+ "conclusion": "Le taux d’utilisation déclaré (75 %) justifie l’attribution d’un nouveau code. Le code *150# est libre au plan national de numérotation : avis favorable."
+}

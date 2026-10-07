@@ -243,3 +243,52 @@ versions du circuit.
 Les dossiers déjà engagés gardent la version du circuit sous laquelle ils ont démarré : seuls
 ceux de la v27 et après déclenchent les notifications d'Orientation, d'Étude, de Validation et de
 Comptabilisation.
+
+## Modèles USSD (Numérotation, 06/10/2026)
+
+Le dossier USSD (`DemandeUssd`, circuit `processUssd`, classe kernel 46) est refait sur le Réseau.
+Ses quatre modèles reprennent la mise en page des modèles Réseau. Les rubriques propres au réseau
+(nature du réseau, types, services, sites, liaisons) y sont remplacées par celles du formulaire
+officiel USSD : nature de l'activité (3), renseignements techniques (4), codes sollicités par
+préférence (5), description des services (6) et tarif aux usagers (7).
+
+| Fichier | Nom du modèle au kernel | Produit par |
+|---|---|---|
+| `DechargeUssd.jrxml` | `DechargeUssd` | l'**événement** du même nom, sur « Accepter » de la Numérotation |
+| `RapportTechniqueUssd.jrxml` | `RapportTechniqueUssd` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `FicheFacturationUssd.jrxml` | `FicheFacturationUssd` | l'**événement** du même nom, sur « Pour Validation » d'Établir l'Ordre de Recette |
+| `AttestationUssd.jrxml` | `AttestationUssd` | l'écran du dossier (`detail-ussd`), aux signatures, comme `AttestationReseau` |
+
+La déclaration au kernel se fait comme pour le Réseau : PDF, mêmes trois ressources
+(`arcepLogo`, `RGUTJ`, `logo-arcep-1`). Les trois événements existent déjà sur la classe
+`DemandeUssd`, mais ne sont pas encore reliés à leur modèle.
+
+Données propres à l'USSD (racine : `DemandeUssdOutputDTO`) :
+
+- `natureActivite` et `natureActivitePrecision` (« Autre : … ») ; `codesAttribues`, `codesEnUtilisation` et
+  `tauxUtilisation` décrivent ce que l'opérateur détient **déjà** (imprimés « Codes USSD déjà attribués ») ;
+  `nombreCodesSollicites`, `formatCodes`, `descriptionServices` et `tarifUsagers` ;
+- `codes[]` (`code`, `rang`, `codeAttribue`) : triés par rang, une ligne sans code est ignorée, un rang
+  illisible passe en fin de liste ;
+- la **décision** n'imprime que les codes dont `codeAttribue` est renseigné. Ce champ est saisi par le
+  technicien à l'Étude. Sans code attribué, elle affiche « Aucun code attribué » et un bandeau rouge
+  « décision à ne pas signer en l'état ». Le rapport montre, en face de chaque code sollicité, le
+  code attribué ou « — » ;
+- la **décharge** abrège les services et le tarif (environ deux lignes, « … (texte intégral au
+  dossier) ») pour tenir sur une page ; le rapport et la décision les impriment en entier ;
+- la fiche a pour ligne par défaut « Frais de dossier — attribution de codes USSD », le même
+  libellé que l'écran ;
+- numéro de la décision : `attestations[0].reference` imprimé « 0031/ATT/USSD/ARCEP/2026 ».
+
+**À faire valider par le métier** : le titre « DÉCISION D’ATTRIBUTION DE CODES USSD » (l'écran parle
+d'autorisation), le format du numéro, le texte juridique et la durée de validité (paramètre
+`DUREE_VALIDITE`, par défaut « Cinq (05) ans renouvelable »).
+
+Vérifié avec JasperReports 6.21.2 sur cinq exemples (`exemples/ussd/`), en trois modes : source
+JSON passée au rapport, requête du modèle, et sans les polices DejaVu. Aucun échec, aucun « null »
+imprimé. Un dossier courant tient sur une page pour chacun des quatre modèles. Quand un dossier
+long déborde, la conclusion reste avec les visas, et le texte juridique avec les signatures.
+
+Les modèles sont **générés** par `outils/gen_ussd.py` à partir des modèles Réseau de ce dossier.
+Après une modification d'un modèle Réseau à reporter, relancer `python outils/gen_ussd.py`, qui
+réécrit les quatre fichiers `*Ussd.jrxml`, puis refaire les rendus d'essai.
