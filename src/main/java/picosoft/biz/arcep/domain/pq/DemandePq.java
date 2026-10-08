@@ -38,7 +38,9 @@ import java.util.UUID;
  * PAS D'ANNEXE TARIFAIRE
  *
  * Contrairement au numero court (4 a 10 millions de redevance annuelle), ce
- * formulaire ne porte aucun montant. Voir DemandePqService.arreterFraisDossier.
+ * formulaire ne porte aucun montant : celui des frais de dossier est tenu par
+ * le referentiel (FRAIS_DOSSIER_DRRRS / PQ) et arrete au depot. Voir
+ * DemandePqService.arreterFraisDossier.
  *
  *
  * L'ENGAGEMENT SUR L'HONNEUR N'EST PAS SAISI
@@ -137,15 +139,26 @@ public class DemandePq extends Auditable implements Serializable {
     @Column(name = "reference_autorisation_anterieure")
     private String referenceAutorisationAnterieure;
 
-    // ---------------------------- rubrique 9 ----------------------------
+    /**
+     * Conclusion de l'Etude Technique, saisie par le technicien et envoyee avec sa
+     * decision « Pour Validation ». Le rapport technique la lit dans `data` : il est
+     * produit par l'evenement kernel RapportTechniquePq sur cette transition,
+     * comme la decharge sur l'« Accepter » de la Numerotation. Meme champ que
+     * DemandeReseau.conclusion et DemandeUssd.conclusion.
+     */
+    @Column(name = "conclusion", length = 4000)
+    private String conclusion;
+
+    // ------------------------- frais de dossier -------------------------
 
     /**
      * Frais de dossier retenus, en FCFA.
      *
-     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le bareme
+     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le montant
      * evolue, et un dossier instruit l'an dernier doit continuer d'afficher le
-     * montant qui lui a ete reclame. La valeur est calculee au depot d'apres
-     * RefTarif et les types de reseaux declares.
+     * montant qui lui a ete reclame. La valeur est arretee au depot d'apres le
+     * referentiel (parametre FRAIS_DOSSIER_DRRRS / PQ) -- voir
+     * DemandePqService.arreterFraisDossier.
      */
     @Column(name = "frais_dossier", precision = 12, scale = 2)
     private BigDecimal fraisDossier;
@@ -185,19 +198,19 @@ public class DemandePq extends Auditable implements Serializable {
     private List<BlocNumeros> blocs;
 
     /**
-     * Le rapport technique d'instruction, un par dossier.
+     * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Remplace le tableau de controles que ce service avait herite du
-     * formulaire d'aeronef sans jamais pouvoir le remplir -- voir
-     * RapportTechnique. Ouvert au depot, renseigne pendant l'instruction, et
-     * jamais saisi par le demandeur.
+     * Le service ne l'ouvre plus : depuis l'alignement sur le reseau, le
+     * rapport technique est le PDF que produit l'evenement RapportTechniquePq
+     * a partir de `conclusion`. La relation est gardee pour ne pas toucher a
+     * l'entite RapportTechnique, que d'autres types emploient.
      */
     @OneToOne(mappedBy = "demandePq", fetch = FetchType.LAZY,
               cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private RapportTechnique rapportTechnique;
 
     /**
-     * L'autorisation d'exploitation, delivree pour le reseau ENTIER.
+     * La decision d'attribution, delivree pour le dossier ENTIER (tous ses blocs).
      *
      * Une liste, et non une relation un-a-un : le titre peut etre reemis --
      * renouvellement, correction -- et l'historique doit rester lisible. C'est

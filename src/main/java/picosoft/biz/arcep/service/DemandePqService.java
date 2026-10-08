@@ -18,22 +18,21 @@ import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
 import picosoft.biz.arcep.client.kernel.model.acl.Permission;
 import picosoft.biz.arcep.client.kernel.model.acl.AclObjectIdentity;
-import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.objects.PublicAttachementDto;
+import picosoft.biz.arcep.client.referentiel.ReferentielInterface;
+import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
+import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.PqErrors;
 import picosoft.biz.arcep.domain.pq.DemandePq;
 import picosoft.biz.arcep.domain.shared.Commentaire;
-import picosoft.biz.arcep.domain.drrrs.RapportTechnique;
-import picosoft.biz.arcep.service.dto.RapportTechniqueDTO;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandePqRepository;
 import picosoft.biz.arcep.service.criteria.DemandePqCriteria;
 import picosoft.biz.arcep.domain.pq.enumeration.*;
-import picosoft.biz.arcep.service.dto.DemandePqDTO;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.domain.pq.enumeration.TypeOperationPq;
 import picosoft.biz.arcep.service.dto.BlocNumerosDTO;
+import picosoft.biz.arcep.service.dto.DemandePqDTO;
 import picosoft.biz.arcep.service.dto.DemandePqInputDTO;
 import picosoft.biz.arcep.service.dto.DemandePqOutputDTO;
 import picosoft.biz.arcep.service.mapper.DemandePqInputMapper;
@@ -48,10 +47,17 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
- * Service metier du dossier parent d'implantation.
+ * Service metier de la demande de blocs de numeros (PQ) : attribution ou
+ * restitution de BPQ.
+ *
+ * TRANSPOSE DE DemandeUssdService, lui-meme transpose de DemandeReseauService,
+ * le modele abouti du DRRRS : meme mecanique de circuit, ligne a ligne. Ne lui
+ * sont propres que les regles du formulaire (exigerPourSoumission), la cle du
+ * montant des frais de dossier dans le referentiel (PQ, faute d'annexe
+ * tarifaire) et les enfants a rattacher (les blocs BPQ). Une correction de la
+ * mecanique du reseau ou de l'USSD est a reporter ici.
  *
  * La transaction canonique reproduit celle de HomologationService :
  *   1. resoudre l'AclClass ;
@@ -75,6 +81,7 @@ public class DemandePqService {
     private final KernelInterface kernelInterface;
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
+    private final ReferentielInterface referentielInterface;
 
     public DemandePqService(DemandePqRepository demandePqRepository,
                                       DemandePqQueryService demandePqQueryService,
@@ -84,7 +91,8 @@ public class DemandePqService {
                                       CommentaireRepository commentaireRepository,
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
-                                      CurrentUser currentUser) {
+                                      CurrentUser currentUser,
+                                      ReferentielInterface referentielInterface) {
         this.demandePqRepository = demandePqRepository;
         this.demandePqQueryService = demandePqQueryService;
         this.demandePqMapper = demandePqMapper;
@@ -94,6 +102,7 @@ public class DemandePqService {
         this.kernelInterface = kernelInterface;
         this.workflowService = workflowService;
         this.currentUser = currentUser;
+        this.referentielInterface = referentielInterface;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -130,6 +139,24 @@ public class DemandePqService {
         return demandePqMapper.toDto(demandePqRepository.save(entity));
     }
 
+    /**
+     * Pose l'etape courante et note qui traite le dossier.
+     *
+     * Transpose d'AsiService.updateStep, comme DemandeReseauService.updateStep.
+     * Le circuit n'est PAS sollicite : c'est un marquage, pas une transition.
+     * `sid` peut etre nul -- on retombe alors sur le SID de l'employe courant.
+     */
+    public DemandePqDTO updateStep(Long id, Long step, String username, String sid) {
+        DemandePq entity = demandePqRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(PqErrors.OBJECT_NOT_FOUND,
+                        PqErrors.CLASS, PqErrors.OBJECT_NOT_FOUND));
+        entity.setStep(step);
+        entity.setAssignee(username);
+        entity.setTraitedBy(username);
+        entity.setSidTraitedBy(sid != null ? sid : currentUser.getEmployeSid());
+        return demandePqMapper.toDto(demandePqRepository.save(entity));
+    }
+
     public Page<DemandePqDTO> findAll(DemandePqCriteria criteria, Pageable pageable, Integer size) {
         return demandePqQueryService.findByCriteria(criteria, pageable, size);
     }
@@ -144,11 +171,42 @@ public class DemandePqService {
      * est precisement ce que la map `components` du circuit decrit.
      */
     public Optional<DemandePqDTO> findOne(Long id) {
+        AclClass aclClass = aclClassOuNull();
         return demandePqRepository.findById(id).map(entity -> {
             DemandePqDTO dto = demandePqMapper.toDto(entity);
-            dto.setUserPermission(permissionSur(entity.getId()));
+            dto.setUserPermission(permissionSur(aclClass, entity.getId()));
+
+            // L'IDENTITE ACL, et pas seulement la permission -- correctif du
+            // reseau du 24/09/2026. C'est cette lecture que le formulaire
+            // appelle (GET /demande-pqs/{id}) : sans classId, le front ne
+            // demande jamais GetAllAttachement et « Pieces du dossier » reste
+            // vide. Une piece rattachee au kernel se demande par le couple
+            // (classId, objectId).
+            //
+            // Pose seulement si le kernel a repondu : on ne fabrique pas une
+            // identite qu'on n'a pas, meme vide.
+            if (aclClass != null) {
+                dto.setClassId(aclClass.getId());
+                dto.setClassName(aclClass.getClasse());
+            }
             return dto;
         });
+    }
+
+    /**
+     * La classe ACL du dossier PQ, ou null si le kernel se tait.
+     *
+     * Resolue UNE fois par lecture : `findOne` en a besoin deux fois -- pour
+     * interroger checkSecurity et pour poser l'identite sur le DTO -- et deux
+     * appels rendraient la meme reponse au prix d'un aller-retour de plus.
+     */
+    private AclClass aclClassOuNull() {
+        try {
+            return kernelInterface.getaclClassByClassName(DemandePq.class.getName());
+        } catch (Exception e) {
+            log.warn("classe ACL du dossier PQ indisponible : {}", e.toString());
+            return null;
+        }
     }
 
     /**
@@ -160,11 +218,9 @@ public class DemandePqService {
      * donnee qu'il n'a pas. Verrouiller sur un silence ferait passer une
      * panne d'infrastructure pour un refus de droits.
      */
-    private String permissionSur(Long id) {
-        if (id == null) { return null; }
+    private String permissionSur(AclClass aclClass, Long id) {
+        if (id == null || aclClass == null) { return null; }
         try {
-            AclClass aclClass = kernelInterface.getaclClassByClassName(DemandePq.class.getName());
-            if (aclClass == null) { return null; }
             return kernelInterface.checkSecurity(aclClass.getSimpleName(), id, currentUser.getSid());
         } catch (Exception e) {
             log.warn("checkSecurity indisponible pour le dossier {} : {}", id, e.toString());
@@ -216,11 +272,11 @@ public class DemandePqService {
     }
 
     /**
-     * Supprime le dossier et ses enfants structurels (client, demandeur, stations,
-     * sites, frequences) par cascade.
+     * Supprime le dossier et ses enfants structurels (operateur, representant,
+     * blocs BPQ) par cascade.
      *
      * Refuse si le dossier est engage : un circuit demarre laisse une instance
-     * Flowable et des entrees ACL derriere lui, et une autorisation delivree est
+     * Flowable et des entrees ACL derriere lui, et une attribution delivree est
      * un document qui ne doit pas disparaitre en silence.
      */
     public void delete(Long id) {
@@ -232,62 +288,47 @@ public class DemandePqService {
             throw new BadRequestAlertException(PqErrors.OBJECT_ENGAGED,
                     PqErrors.CLASS, PqErrors.OBJECT_ENGAGED);
         }
-        // Une autorisation delivree est un document officiel : le dossier qui la
+        // Une attribution delivree est un document officiel : le dossier qui la
         // porte ne s'efface pas, meme si son circuit est termine.
         if (entity.getAttestations() != null && !entity.getAttestations().isEmpty()) {
             throw new BadRequestAlertException(PqErrors.OBJECT_ENGAGED,
                     PqErrors.CLASS, PqErrors.OBJECT_ENGAGED);
         }
-        // Pas de garde par site : contrairement aux stations d'une demande
-        // d'implantation, les sites d'un reseau ne portent pas de circuit propre.
-        // Le reseau est autorise d'un bloc, et c'est le circuit du dossier -- teste
-        // juste au-dessus -- qui protege la suppression.
+        // Pas de garde par bloc : les BPQ sollicites ne portent pas de circuit
+        // propre. Ils sont attribues ensemble, et c'est le circuit du dossier --
+        // teste juste au-dessus -- qui protege la suppression.
         demandePqRepository.delete(entity);
     }
 
     // -------------------------------------------------------------- workflow
 
     /**
-     * Premier depot : cree le dossier et demarre le circuit parent.
-     */
-    /**
-     * Champs exiges pour SOUMETTRE, et seulement pour soumettre.
+     * Ce qui manque pour soumettre, enonce d'un seul coup.
      *
      * Ces contraintes ne peuvent pas vivre en @NotBlank sur le DTO : le meme DTO
-     * sert au brouillon, qui est legitimement partiel -- on ne perd pas une heure
-     * de saisie parce qu'une coordonnee manque. La distinction brouillon /
+     * sert au brouillon, qui est legitimement partiel. La distinction brouillon /
      * soumission n'existe qu'ici, au niveau du service.
-     *
-     * Le message nomme TOUT ce qui manque en une fois, plutot que de renvoyer
-     * l'utilisateur au premier champ vide et de recommencer au suivant.
-     */
-    /**
-     * Ce qui manque pour soumettre, enonce d'un seul coup.
      *
      * On rassemble TOUS les manques avant de repondre : renvoyer la premiere
      * erreur venue obligerait l'usager a soumettre autant de fois qu'il a
      * d'oublis.
+     *
+     * Seule methode de validation propre au formulaire PQ. Chaque manque n'y est
+     * nomme qu'UNE fois : l'ancienne version reclamait deux fois la nature de la
+     * demande, et pouvait reclamer deux fois la meme reference anterieure.
      */
     public void exigerPourSoumission(DemandePqInputDTO input) {
         List<String> manques = new ArrayList<>();
 
-        if (input.getNatureDemande() == null) { manques.add("la nature de la demande"); }
-
-        // Le formulaire exige une copie de l'ancienne autorisation en cas de
-        // renouvellement : sans sa reference, l'instruction ne peut pas la retrouver.
-        if (input.getNatureDemande() == NatureDemande.RENOUVELLEMENT
-                && estVide(input.getReferenceAutorisationAnterieure())) {
-            manques.add("la reference de l'autorisation a renouveler");
-        }
-
+        // ----- l'operateur, rubrique 1
+        //
         // Le titulaire peut etre une societe ou un particulier. La raison sociale
         // va dans `company`, le nom d'une personne physique dans `clientName` :
-        // n'exiger que le premier interdisait a un particulier de deposer, alors
-        // que le formulaire lui ouvre explicitement ce droit.
+        // n'exiger que le premier interdisait a un particulier de deposer.
         if (input.getClient() == null
                 || (estVide(input.getClient().getCompany())
                     && estVide(input.getClient().getClientName()))) {
-            manques.add("l'identite du titulaire du reseau");
+            manques.add("l'identite de l'operateur");
         }
 
         // ----- le representant, rubrique 2
@@ -305,18 +346,41 @@ public class DemandePqService {
             if (estVide(r.getAddress()))       { manques.add("le representant : l'adresse permanente"); }
         }
 
-        // ----- la nature de la demande, rubrique 3
+        // ----- la nature de la demande
+        //
+        // Absente de l'imprime, conservee pour la plomberie du module (voir
+        // DemandePq) ; le formulaire du front la pose a NOUVEAU par defaut.
         if (input.getNatureDemande() == null) {
             manques.add("la nature de la demande");
         }
 
-        // ----- la nature de l'activite, rubrique 3
+        // ----- la nature de l'activite, rubrique 3, premiere question
         if (input.getNatureActivite() == null) {
             manques.add("la nature de l'activite (mobile ou fixe)");
         }
+
+        // ----- attribution ou restitution, rubrique 3, seconde question
         if (input.getTypeOperation() == null) {
             manques.add("le type d'operation (attribution ou restitution)");
         }
+
+        // ----- la reference anterieure
+        //
+        // Une RESTITUTION porte sur des blocs deja attribues : sans la reference
+        // du titre, l'instruction ne sait pas ce qui est rendu. Un RENOUVELLEMENT
+        // exige de meme la copie de l'ancienne autorisation. Un seul message pour
+        // ce seul champ, meme si les deux cas se cumulent.
+        if (estVide(input.getReferenceAutorisationAnterieure())) {
+            if (input.getTypeOperation() == TypeOperationPq.RESTITUTION) {
+                manques.add("la reference de l'autorisation dont les blocs sont restitues");
+            } else if (input.getNatureDemande() == NatureDemande.RENOUVELLEMENT) {
+                manques.add("la reference de l'autorisation a renouveler");
+            }
+        }
+
+        // Le RAPPORT D'UTILISATION des blocs existants (etatUtilisationBlocs)
+        // n'est PAS exige : l'imprime ne le reclame qu'« en cas d'extension », cas
+        // que le dossier ne distingue pas d'une premiere demande.
 
         // ----- les blocs, rubrique 4
         //
@@ -331,13 +395,6 @@ public class DemandePqService {
                     manques.add("le bloc n" + (i + 1) + " : la valeur du BPQ");
                 }
             }
-        }
-
-        // Une RESTITUTION porte sur des blocs deja attribues : sans la
-        // reference du titre, l'instruction ne sait pas ce qui est rendu.
-        if (input.getTypeOperation() == TypeOperationPq.RESTITUTION
-                && estVide(input.getReferenceAutorisationAnterieure())) {
-            manques.add("la reference de l'autorisation dont les blocs sont restitues");
         }
 
         if (!manques.isEmpty()) {
@@ -398,33 +455,92 @@ public class DemandePqService {
         }
     }
 
-    /**
-     * Les frais de dossier, rubrique 9 du formulaire : un FORFAIT de
-     * 200 000 FCFA par pq.
-     *
-     * Pas de grille par service comme le reseau -- l'annexe de ce formulaire
-     * ne connait qu'un montant. Il est arrete au depot et conserve sur le
-     * dossier : un bareme qui change ne doit pas reecrire un dossier deja
-     * instruit.
-     */
+    /** Montant des frais de dossier PQ dans le referentiel : type et cle du parametre. */
+    private static final String TYPE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
+    private static final String CLE_FRAIS_PQ = "PQ";
     private static final String DEVISE_PAR_DEFAUT = "XAF";
 
     /**
-     * Ce formulaire N'A PAS D'ANNEXE TARIFAIRE.
+     * Arrete le montant des frais de dossier, au DEPOT et une seule fois.
      *
-     * Le numero court en a une (4 millions pour un classique, 10 pour un
-     * gold), pas celui-ci. On ne pose donc aucun montant : en inventer un
-     * reviendrait a facturer une somme que rien n'autorise, et mettre zero
-     * laisserait croire a une gratuite decidee alors qu'elle n'est ecrite
-     * nulle part. La colonne restera vide jusqu'a ce que le metier fournisse
-     * un bareme.
+     * Le formulaire PQ n'a pas d'annexe tarifaire : le montant est celui que
+     * tient le referentiel (parametre de type FRAIS_DOSSIER_DRRRS, cle PQ, en
+     * XAF). Il est arrete ICI, et nulle part ailleurs : le laisser au navigateur
+     * reviendrait a laisser le demandeur fixer le prix de sa propre demande.
+     *
+     * Le montant n'est pose que s'il est absent : un dossier deja depose garde
+     * le sien, faute de quoi une revision du referentiel reecrirait le prix de
+     * dossiers deja instruits, voire deja payes.
+     *
+     * Un parametre absent ou illisible, ou un referentiel muet, ne bloque PAS le
+     * depot : le dossier part sans montant et c'est journalise (log.warn).
      */
     void arreterFraisDossier(DemandePqInputDTO input) {
-        if (input.getDeviseFrais() == null) {
+        if (input.getFraisDossier() == null) {
+            input.setFraisDossier(fraisDossierDuReferentiel());
+        }
+        if (estVide(input.getDeviseFrais())) {
             input.setDeviseFrais(DEVISE_PAR_DEFAUT);
         }
     }
 
+    /**
+     * Le montant tenu par le referentiel, ou null s'il n'y est pas, s'il est
+     * illisible ou si le referentiel ne repond pas -- chaque cas est journalise.
+     */
+    private BigDecimal fraisDossierDuReferentiel() {
+        List<ParametreDTO> lignes;
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_FRAIS_DOSSIER, CLE_FRAIS_PQ);
+            lignes = (page == null || page.getContent() == null) ? List.of() : page.getContent();
+        } catch (Exception e) {
+            log.warn("Frais de dossier PQ : referentiel injoignable (parametre {} / {}) : {}. "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_PQ, e.getMessage());
+            return null;
+        }
+
+        String valeur = lignes.stream()
+                .filter(p -> CLE_FRAIS_PQ.equals(p.getCle()))
+                .map(ParametreDTO::getValeur)
+                .filter(v -> v != null && !v.isBlank())
+                .findFirst()
+                .orElse(null);
+        if (valeur == null) {
+            log.warn("Frais de dossier PQ absents du referentiel (parametre {} / {}). "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_PQ);
+            return null;
+        }
+
+        BigDecimal montant = montantOuNull(valeur);
+        if (montant == null) {
+            log.warn("Frais de dossier PQ illisibles dans le referentiel (parametre {} / {}) : « {} ». "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_PQ, valeur);
+        }
+        return montant;
+    }
+
+    /**
+     * « 50 000 » devient 50000 : les espaces, insecables compris, sont ignores.
+     * Tout autre caractere, ou un montant negatif, rend la valeur illisible (null).
+     */
+    private static BigDecimal montantOuNull(String valeur) {
+        StringBuilder chiffres = new StringBuilder();
+        for (char c : valeur.toCharArray()) {
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) {
+                chiffres.append(c);
+            }
+        }
+        try {
+            BigDecimal montant = new BigDecimal(chiffres.toString());
+            return montant.signum() < 0 ? null : montant;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Premier depot : cree le dossier et demarre le circuit processPq.
+     */
     public DemandePqOutputDTO initAndSubmit(DemandePqInputDTO input, AclClass aclClass) throws Exception {
         exigerPourSoumission(input);
         if (aclClass == null) {
@@ -450,10 +566,9 @@ public class DemandePqService {
             output.setReference(entity.getReference());
         }
 
-        ouvrirRapportTechnique(entity);
-
         publierPiecesJointes(input, output, entity, aclClass);
 
+        output.setAgentDecision(currentUser.nomPourCommentaire());
         BpmJob bpmJob = workflowService._initAndNextTask(aclClass.getFwProcess(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -468,12 +583,10 @@ public class DemandePqService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandePqOutputDTO submit(DemandePqInputDTO input, AclClass aclClass) throws Exception {
-        exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(PqErrors.ACL_CLASS_NOT_FOUND,
                     PqErrors.CLASS, PqErrors.ACL_CLASS_NOT_FOUND);
         }
-        exigerPiecesObligatoires(input, aclClass);
         if (input.getId() == null) {
             throw new BadRequestAlertException(PqErrors.OBJECT_NOT_VALID,
                     PqErrors.CLASS, PqErrors.OBJECT_NOT_VALID);
@@ -482,6 +595,16 @@ public class DemandePqService {
         DemandePq entity = demandePqRepository.findById(input.getId())
                 .orElseThrow(() -> new BadRequestAlertException(PqErrors.OBJECT_NOT_FOUND,
                         PqErrors.CLASS, PqErrors.OBJECT_NOT_FOUND));
+
+        // Le dossier complet n'est exige qu'a la saisie -- premiere tache, ou
+        // retour de la Numerotation. Aux etapes suivantes (Numerotation, Chef
+        // Centre, Technique...) l'agent decide sur un dossier deja complet et
+        // n'en renvoie pas forcement tout le graphe : comme isValidHomologation,
+        // on ne rejoue pas la validation de depot.
+        if (enSaisie(entity)) {
+            exigerPourSoumission(input);
+            exigerPiecesObligatoires(input, aclClass);
+        }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
         // seul. Repris d'AsiService.submitAsi : sans WRITE ni INH_WRITE la
@@ -511,6 +634,14 @@ public class DemandePqService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
+        // La variable `data` que lisent les ecouteurs du circuit -- dont la decharge,
+        // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
+        output.setAgentDecision(currentUser.nomPourCommentaire());
+        // La fiche de facturation, produite sur le « Pour Validation » de l'Ordre de
+        // Recette, imprime le code comptable des frais de dossier tenu par le referentiel.
+        if (aLOrdreDeRecette(entity)) {
+            output.setCodeNatureFraisDossier(codeNatureFraisDossier());
+        }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -539,14 +670,73 @@ public class DemandePqService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
-        // le brouillon n'est visible que de son auteur tant qu'il n'est pas soumis
+        // Le brouillon n'est visible que de son auteur TANT QU'IL N'EST PAS SOUMIS.
+        // Une fois le circuit demarre, les droits appartiennent au moteur : les
+        // reecrire ici retirerait le groupe de la tache en cours (ex. ChefCentre)
+        // et le dossier sortirait de ses listes « en cours ». Meme garde que
+        // HomologationService.saveHomologationAsDraft (wfProcessID == null).
+        boolean circuitDemarre = entity.getWfProcessID() != null;
         entity = persistAndApplySecurity(entity,
-                Arrays.asList(currentUser.getEmployeSid()), new ArrayList<>(), aclClass);
+                circuitDemarre ? null : Arrays.asList(currentUser.getEmployeSid()),
+                circuitDemarre ? null : new ArrayList<>(), aclClass);
 
         return demandePqOutputMapper.toDto(entity);
     }
 
     // ------------------------------------------------------------- internes
+
+    /** Cle de la tache de saisie dans processPq.bpmn20.xml (meme id que processReseau). */
+    private static final String TACHE_SAISIE = "Task_saisie";
+
+    /** Vrai si la tache active du dossier est la saisie (ou s'il n'a pas de tache active connue). */
+    private boolean enSaisie(DemandePq entity) {
+        if (entity.getWfProcessID() == null) {
+            return true;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Établir l'Ordre de Recette » dans processPq.bpmn20.xml. */
+    private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
+
+    /** Code comptable des frais de dossier dans le referentiel (meme cle que le front). */
+    private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
+    private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER";
+
+    /** Vrai si la tache active du dossier est l'Ordre de Recette (la Comptabilite decide). */
+    private boolean aLOrdreDeRecette(DemandePq entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * Le code nature des frais de dossier, tel que le referentiel le tient ; null
+     * s'il n'y est pas ou si le referentiel ne repond pas. La decision n'en depend
+     * pas : la fiche imprime alors « — » dans la colonne Code nature.
+     */
+    private String codeNatureFraisDossier() {
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_CODE_COMPTABLE, CLE_FRAIS_DOSSIER);
+            if (page == null || page.getContent() == null) {
+                return null;
+            }
+            return page.getContent().stream()
+                    .filter(p -> CLE_FRAIS_DOSSIER.equals(p.getCle()))
+                    .map(ParametreDTO::getValeur)
+                    .filter(v -> v != null && !v.isBlank())
+                    .map(String::trim)
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Code comptable {} injoignable dans le referentiel : {}. "
+                    + "La fiche de facturation l'imprimera « — ».", CLE_FRAIS_DOSSIER, e.getMessage());
+            return null;
+        }
+    }
 
     private DemandePq toEntityOrLoad(DemandePqInputDTO input) {
         if (input.getId() != null) {
@@ -619,66 +809,26 @@ public class DemandePqService {
         return persiste;
     }
 
-
-    /**
-     * Pose les references retour sur tout le graphe avant persistance.
-     *
-     * Indispensable : la cascade PERSIST/MERGE ecrit bien les enfants, mais c'est
-     * l'enfant qui porte la FK. Sans ce cablage ils sont persistes en orphelins,
-     * et la reponse HTTP parait pourtant correcte puisqu'elle serialise le graphe
-     * en memoire, pas ce qui est relu de la base.
-     */
     /**
      * Repose la cle etrangere sur chaque enfant.
      *
      * MapStruct construit les enfants sans connaitre leur parent : sans ce
      * passage, la cascade les insererait avec une cle nulle et la base les
      * refuserait -- ou pire, les accepterait detaches du dossier.
-     */
-    /**
-     * Ouvre le rapport technique du dossier, s'il n'en a pas deja un.
      *
-     * Appele au depot, quand le circuit demarre : c'est la que l'instruction
-     * commence, donc que le rapport a lieu d'exister. Il est cree vide -- la
-     * conclusion est le travail de l'instructeur --, mais avec sa classe ACL
-     * et sa reference, sans lesquelles il ne pourrait pas porter de pieces.
-     *
-     * Silencieux si la classe n'est pas declaree au kernel : un referentiel
-     * incomplet ne doit pas faire echouer un depot. Le rapport sera ouvert au
-     * depot suivant, une fois la classe declaree.
+     * Le rapport technique n'est plus ouvert par ce service, mais la relation
+     * existe encore sur l'entite et dans les DTO : s'il en arrive un, il est
+     * rattache plutot que persiste orphelin.
      */
-    private void ouvrirRapportTechnique(DemandePq entity) {
-        if (entity.getRapportTechnique() != null) {
-            return;
-        }
-        AclClass classeRapport =
-                kernelInterface.getaclClassByClassName(RapportTechnique.class.getName());
-        if (classeRapport == null) {
-            log.warn("classe ACL absente pour {} : rapport technique non ouvert",
-                    RapportTechnique.class.getName());
-            return;
-        }
-        RapportTechnique rapport = new RapportTechnique();
-        rapport.setClassId(classeRapport.getId());
-        rapport.setDateRapport(ZonedDateTime.now());
-        rapport.setReference(kernelInterface.getSequenceNumberByClass(
-                new JSONObject(new RapportTechniqueDTO()).toString(),
-                classeRapport.getClasse()));
-        rapport.setDemandePq(entity);
-        entity.setRapportTechnique(rapport);
-    }
-
     private void rattacherEnfants(DemandePq entity) {
         if (entity.getClient() != null) {
             entity.getClient().setDemandePq(entity);
         }
         if (entity.getApplicant() != null) {
-
             entity.getApplicant().setDemandePq(entity);
-
         }
         if (entity.getBlocs() != null) {
-            entity.getBlocs().forEach(e -> e.setDemandePq(entity));
+            entity.getBlocs().forEach(b -> b.setDemandePq(entity));
         }
         if (entity.getRapportTechnique() != null) {
             entity.getRapportTechnique().setDemandePq(entity);

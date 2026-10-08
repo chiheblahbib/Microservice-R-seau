@@ -19,6 +19,20 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DemandePqOutputDTO implements Serializable {
 
+    /**
+     * FIGE avant l'alignement sur l'USSD, comme sur DemandeReseauOutputDTO et
+     * DemandeUssdOutputDTO.
+     *
+     * Flowable range ce DTO, serialise en Java, dans la variable `data` de
+     * chaque instance processPq. Sans valeur explicite, tout champ ajoute
+     * change l'identifiant calcule et rend illisibles les dossiers deja en
+     * circuit (InvalidClassException a la tache suivante). La valeur est celle
+     * que calculait serialver sur la classe AVANT l'ajout de conclusion,
+     * agentDecision et codeNatureFraisDossier (07/10/2026) : une instance
+     * processPq demarree avant reste lisible. Elle ne doit plus changer.
+     */
+    private static final long serialVersionUID = -7968590080251416406L;
+
     private Long id;
 
     private UUID uuid;
@@ -35,9 +49,8 @@ public class DemandePqOutputDTO implements Serializable {
     private String statutDossier;
 
     /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
+     * Pose par le front. Le circuit ne le teste plus depuis le retrait de
+     * Gw_signataire (processPq transpose de processUssd, lui-meme de processReseau v27).
      */
     private String typeDossier;
 
@@ -55,6 +68,9 @@ public class DemandePqOutputDTO implements Serializable {
 
     private String referenceAutorisationAnterieure;
 
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
     private BigDecimal fraisDossier;
 
     private String deviseFrais;
@@ -63,12 +79,16 @@ public class DemandePqOutputDTO implements Serializable {
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /**
+     * Rubrique 4 : les BPQ sollicites ou restitues. Chaque ligne porte aussi le
+     * bloc attribue par l'ARCEP (blocAttribue), saisi a l'Etude Technique.
+     */
     private List<BlocNumerosDTO> blocs;
 
     /**
-     * Le rapport d'instruction. Renseigne par l'ARCEP, jamais par le
-     * demandeur -- voir RapportTechnique.
+     * Ancien rapport d'instruction (entite RapportTechnique). Le service ne
+     * l'ouvre plus : le rapport technique sort de `conclusion` par l'evenement
+     * RapportTechniquePq, comme pour le reseau et l'USSD.
      */
     private RapportTechniqueDTO rapportTechnique;
 
@@ -76,7 +96,7 @@ public class DemandePqOutputDTO implements Serializable {
      * Les autorisations deja delivrees.
      *
      * INDISPENSABLE au diagramme, et pas seulement informatif : la garde
-     * d'idempotence posee sur la passerelle de signature teste
+     * d'idempotence posee sur le flux « Pour Signature » teste
      * ${empty data.attestations}. Sans ce champ sur le DTO serialise dans la
      * variable `data`, l'expression leverait une PropertyNotFoundException a
      * l'execution -- et le circuit se bloquerait au moment de signer.
@@ -97,6 +117,25 @@ public class DemandePqOutputDTO implements Serializable {
     private String assignee;
     private String traitedBy;
     private String sidTraitedBy;
+
+    /**
+     * Nom de l'agent qui prend la decision en cours, pose par le service juste
+     * avant de faire avancer le circuit ; jamais persiste.
+     *
+     * `assignee` ne peut pas tenir ce role : c'est le LIBELLE de l'etape
+     * (flowable:assignee, « Service Numerotation »). La decharge, emise a
+     * l'« Accepter » de la Numerotation, imprime ce nom comme agent recepteur.
+     */
+    private String agentDecision;
+
+    /**
+     * Code comptable (code nature) des frais de dossier, lu dans le referentiel
+     * (parametre CODE_COMPTABLE / FRAIS_DOSSIER) et pose par le service au
+     * « Pour Validation » de l'Ordre de Recette ; jamais persiste. La fiche de
+     * facturation, produite sur cette transition, l'imprime sur la ligne des frais.
+     */
+    private String codeNatureFraisDossier;
+
     private Boolean endProcess;
     private String state;
     private Long numberOfattachments;

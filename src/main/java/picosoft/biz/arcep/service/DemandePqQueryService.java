@@ -217,14 +217,16 @@ public class DemandePqQueryService extends QueryService<DemandePq> {
             return page;
         }
         // Un tri sur une propriete de collection est refuse : il produit du SQL
-        // invalide, et reste mal defini (lequel des sites ordonne le dossier ?).
+        // invalide, et reste mal defini (lequel des blocs ordonne le dossier ?).
         //
-        // La liste doit nommer les collections REELLES du service : une garde
-        // qui designe des collections disparues ne garde plus rien, et le tri
-        // passe jusqu'au SQL.
+        // La liste doit nommer les collections REELLES de DemandePq -- `blocs`
+        // (rubrique 4) et `attestations`. La version heritee surveillait
+        // `equipements.`, qui n'existe pas ici : un tri sur blocs.bloc passait
+        // la garde et n'etait arrete que par la liste blanche, avec le message
+        // generique au lieu de SORT_NOT_SUPPORTED.
         for (Sort.Order o : page.getSort()) {
             String prop = o.getProperty();
-            if (prop != null && (prop.startsWith("equipements.")
+            if (prop != null && (prop.startsWith("blocs.")
                     || prop.startsWith("attestations."))) {
                 throw new BadRequestAlertException(PqErrors.SORT_NOT_SUPPORTED,
                         PqErrors.CLASS, PqErrors.SORT_NOT_SUPPORTED);
@@ -275,13 +277,20 @@ public class DemandePqQueryService extends QueryService<DemandePq> {
      *
      * Un parametre de requete errone est une faute de l'appelant, pas une panne
      * du serveur : il doit donner un 400 qui nomme ce qui est accepte.
+     *
+     * Chaque nom est une colonne SIMPLE de DemandePq (ou de son super-type
+     * Auditable). La version heritee, copiee du reseau, annoncait natureReseau
+     * et les quatre champs d'engagement : DemandePq n'en a aucun -- l'engagement
+     * sur l'honneur n'est pas saisi, voir l'en-tete de l'entite --, et ces noms,
+     * acceptes ici, repartaient en 500 dans Spring Data. Meme correctif que
+     * DemandeUssdQueryService.
      */
     private static final Set<String> TRIS_ACCEPTES = Set.of(
             "id", "reference", "statutDossier", "typeDossier",
-            "natureReseau", "natureDemande", "referenceAutorisationAnterieure",
+            // rubrique 3 : nature de l'activite, attribution ou restitution
+            "natureDemande", "natureActivite", "typeOperation", "referenceAutorisationAnterieure",
             "fraisDossier", "deviseFrais",
             "createdDate", "sendedDate", "sysdateCreated", "sysdateUpdated",
-            "engagementNom", "engagementQualite", "engagementLieu", "engagementDate",
             "activityName", "assignee", "state", "endProcess", "step",
             // les alias traduits par mapSortProperty
             "clientCompany", "titulaire");
@@ -299,7 +308,6 @@ public class DemandePqQueryService extends QueryService<DemandePq> {
                 specification = specification.and((root, query, cb) -> { root.join(DemandePq_.client, JoinType.LEFT); return null; });
             } else if (property.startsWith("personnes.")) {
                 specification = specification.and((root, query, cb) -> { root.join(DemandePq_.applicant, JoinType.LEFT); query.distinct(true); return null; });
-            } else if (property.startsWith("sites.")) {
             }
         }
         return specification;
