@@ -1,0 +1,113 @@
+{
+ "id": 41,
+ "uuid": "7c1f0a52-3b8e-4d7a-9f0e-2a6b5c4d3e21",
+ "web": false,
+ "reference": "0004-08-10-2026",
+ "createdDate": "2026-10-08T09:12:40Z",
+ "sendedDate": "2026-10-08T10:15:05.48+02:00[Europe/Paris]",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "PQ",
+ "natureDemande": "RENOUVELLEMENT",
+ "natureActivite": "SATELLITE",
+ "typeOperation": null,
+ "etatUtilisationBlocs": "Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". Bloc 062 : 912 000 numéros en service sur 1 000 000 (91,2 %) ; bloc 063 : 455 000 (45,5 %) ; croissance mensuelle de 2 % portée par les offres prépayées & les cartes SIM <données> \"4G\". ",
+ "referenceAutorisationAnterieure": "0009/ATT/PQ & <ARCEP>/2020",
+ "conclusion": "Avis réservé : l’opérateur « GABON & Cie » <b>n’a pas</b> fourni le rapport d’utilisation détaillé ; le bloc \"777\" reste à vérifier au plan national de numérotation. Avis réservé : l’opérateur « GABON & Cie » <b>n’a pas</b> fourni le rapport d’utilisation détaillé ; le bloc \"777\" reste à vérifier au plan national de numérotation. Avis réservé : l’opérateur « GABON & Cie » <b>n’a pas</b> fourni le rapport d’utilisation détaillé ; le bloc \"777\" reste à vérifier au plan national de numérotation. ",
+ "fraisDossier": null,
+ "deviseFrais": "XAF",
+ "client": {
+  "id": 811,
+  "clientType": "COMPANY",
+  "clientName": null,
+  "qualification": null,
+  "company": "GABON TELECOM & FILS <SARL> \"L’Opérateur\"",
+  "tradeRegisterNumber": "GA-LBV-2026-B-99999",
+  "nationality": null,
+  "nationalityComplet": null,
+  "address": "Libreville, Quartier Louis, BP 1234",
+  "phone": "+241 01 23 45 67",
+  "fax": null,
+  "email": null,
+  "website": null,
+  "natureActivite": "Exploitation de reseau de telephonie",
+  "usageEquipement": null,
+  "modeTransport": null
+ },
+ "applicant": {
+  "id": 815,
+  "applicantType": "COMPANY",
+  "applicantName": "Jean-Ève D’ALMEIDA & <Associés>",
+  "qualification": "Directeur technique",
+  "company": null,
+  "tradeRegisterNumber": null,
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, Quartier Louis, BP 1234",
+  "phone": null,
+  "fax": null,
+  "email": "test.decharge@example.com",
+  "website": null
+ },
+ "blocs": [
+  {
+   "bloc": "0 6 2",
+   "rang": "2"
+  },
+  {
+   "bloc": "  ",
+   "rang": 1
+  },
+  {
+   "bloc": 62
+  },
+  {
+   "bloc": "064",
+   "rang": 1,
+   "blocAttribue": "  "
+  },
+  {
+   "bloc": "777",
+   "rang": "abc",
+   "blocAttribue": "778 & <b>"
+  },
+  {
+   "bloc": {
+    "x": 1
+   },
+   "rang": 4
+  },
+  null,
+  {
+   "rang": 5
+  }
+ ],
+ "rapportTechnique": null,
+ "attestations": [
+  {
+   "id": 15,
+   "reference": "ATT-PQ/2026 & <spécial>",
+   "sysdateCreated": "pas une date"
+  }
+ ],
+ "idsPostAttachments": "26,3,2",
+ "labelsPostAttachments": "Attestation du Nom commercial,Pièce d’identité <du> demandeur & associés",
+ "labelsMissingPostAttachments": "Preuve de statut légal,Rapport d’utilisation des blocs existants",
+ "signataire": null,
+ "signataireKcId": null,
+ "wfProcessID": "5e0b7c2a-a4d1-11f1-9b6e-c603a845aff6",
+ "classId": 48,
+ "className": "picosoft.biz.arcep.domain.pq.DemandePq",
+ "activityName": "Contrôle & Numérotation du Dossier",
+ "assignee": "Service Numérotation",
+ "traitedBy": "agent.technique",
+ "sidTraitedBy": null,
+ "agentDecision": "Agent <Numérotation> & \"Cie\"",
+ "codeNatureFraisDossier": null,
+ "endProcess": false,
+ "state": "En cours",
+ "numberOfattachments": 3,
+ "userPermission": "WRITE",
+ "step": 2,
+ "commentaire": null
+}

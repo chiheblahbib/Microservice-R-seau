@@ -1,0 +1,876 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+  FicheFacturationMmsi : fiche de facturation d'une demande de numéro MMSI (DRRRS, DemandeMmsi),
+  produite par l'événement kernel du même nom sur « Pour Validation » d'« Établir l'Ordre de
+  Recette ». Même mise en page que FicheFacturationReseau.
+  Données : le JSON du dossier (DemandeMmsiOutputDTO), complété au besoin par le front :
+    lignesFacturation[] (designation, codeNature, quantite, prixUnitaire, montant),
+    montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
+  Sans lignesFacturation, la fiche porte une ligne unique : « Frais de dossier — attribution de
+  numéro MMSI » au montant de fraisDossier (code nature : codeNatureFraisDossier).
+  Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
+  arcepLogo, RGUTJ, logo-arcep-1.
+-->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="FicheFacturationMmsi" pageWidth="595" pageHeight="842" whenNoDataType="AllSectionsNoDetail" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="10" bottomMargin="10" uuid="6c7a17cd-0db4-5288-bb77-705343d4a882">
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="One Empty Record"/>
+	<property name="net.sf.jasperreports.awt.ignore.missing.font" value="true"/>
+	<style name="Base" isDefault="true" fontName="Arial" fontSize="8"/>
+	<style name="Section" mode="Opaque" backcolor="#F2F2F2" vTextAlign="Middle" fontName="Arial" fontSize="8" isBold="true">
+		<box leftPadding="12">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Libelle" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="10" bottomPadding="3" rightPadding="4">
+			<bottomPen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Valeur" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="10" bottomPadding="3" rightPadding="6">
+			<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+			<bottomPen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Entete" mode="Opaque" backcolor="#F2F2F2" hTextAlign="Center" vTextAlign="Middle" fontName="Arial" fontSize="7" isBold="true">
+		<box topPadding="2" leftPadding="2" bottomPadding="2" rightPadding="2">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Cellule" hTextAlign="Center" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="3" bottomPadding="3" rightPadding="3">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<subDataset name="dsLignes" uuid="221e0f6c-bb9b-58b9-8b6b-31ded02a50f7">
+		<parameter name="DEVISE" class="java.lang.String"/>
+		<field name="designation" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="designation"/>
+			<fieldDescription><![CDATA[designation]]></fieldDescription>
+		</field>
+		<field name="codeNature" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="codeNature"/>
+			<fieldDescription><![CDATA[codeNature]]></fieldDescription>
+		</field>
+		<field name="quantite" class="java.math.BigDecimal">
+			<property name="net.sf.jasperreports.json.field.expression" value="quantite"/>
+			<fieldDescription><![CDATA[quantite]]></fieldDescription>
+		</field>
+		<field name="prixUnitaire" class="java.math.BigDecimal">
+			<property name="net.sf.jasperreports.json.field.expression" value="prixUnitaire"/>
+			<fieldDescription><![CDATA[prixUnitaire]]></fieldDescription>
+		</field>
+		<field name="montant" class="java.math.BigDecimal">
+			<property name="net.sf.jasperreports.json.field.expression" value="montant"/>
+			<fieldDescription><![CDATA[montant]]></fieldDescription>
+		</field>
+	</subDataset>
+	<parameter name="arcepLogo" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « arcepLogo » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="RGUTJ" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « RGUTJ » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="logo-arcep-1" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « logo-arcep-1 » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="FUSEAU_HORAIRE" class="java.lang.String" isForPrompting="false">
+		<parameterDescription><![CDATA[Fuseau dans lequel les dates sont imprimées.]]></parameterDescription>
+		<defaultValueExpression><![CDATA["Africa/Libreville"]]></defaultValueExpression>
+	</parameter>
+	<parameter name="DATE_EMISSION" class="java.util.Date" isForPrompting="false">
+		<parameterDescription><![CDATA[Date d'émission imprimée sur la fiche ; par défaut, la date de génération.]]></parameterDescription>
+	</parameter>
+	<parameter name="LIBELLES" class="java.util.Map" isForPrompting="false">
+		<parameterDescription><![CDATA[Libellés des énumérations du service mmsi (repris de mmsi-vocabulaire.ts côté front).]]></parameterDescription>
+		<defaultValueExpression><![CDATA[java.util.stream.Stream.of(new String[][] {
+	{"NOUVEAU", "Nouvelle"},
+	{"MODIFICATION", "Modification"},
+	{"RENOUVELLEMENT", "Renouvellement d’autorisation"},
+	{"NAVIRE", "A — Stations de navire"},
+	{"COTIERE", "B — Stations côtières"},
+	{"AERONEF", "C — Aéronefs (identités du service mobile maritime)"},
+	{"AIDE_NAVIGATION", "D — Aides à la navigation équipées d’AIS"},
+	{"NAVIRE_BESOINS_LOCAUX", "Navire de mer — besoins locaux"},
+	{"NAVIRE_BESOINS_REGIONAUX", "Navire de mer — besoins régionaux"},
+	{"NAVIRE_BESOINS_MONDIAUX", "Navire de mer — besoins mondiaux"},
+	{"NAVIRE_APPEL_GROUPE", "Appel simultané d’un groupe de navires"},
+	{"COTIERE_RADIOCOMMUNICATION", "Station de radiocommunications côtière"},
+	{"COTIERE_PORTUAIRE", "Station de radiocommunications portuaire"},
+	{"COTIERE_PILOTAGE", "Station de pilotage"},
+	{"COTIERE_APPEL_GROUPE", "Appel simultané d’un groupe de stations côtières"},
+	{"COTIERE_APPEL_GROUPE_ADMINISTRATION", "Appel d’un groupe de stations côtières de l’administration"},
+	{"AERONEF_VOILURE_FIXE", "Aéronef à voilure fixe"},
+	{"AERONEF_HELICOPTERE", "Hélicoptère"},
+	{"AERONEF_IDENTITE_GROUPE", "Identité de groupe d’aéronefs"},
+	{"AERONEF_IDENTITE_GROUPE_ADMINISTRATION", "Identité de groupe d’aéronefs de l’administration"},
+	{"ATON_PHYSIQUE_AIS", "Station AtoN physique équipée d’AIS"},
+	{"ATON_VIRTUELLE_AIS", "Station AtoN virtuelle équipée d’AIS"},
+	{"ATIS", "ATIS — identification automatique d’émetteur"}
+}).collect(java.util.stream.Collectors.toMap(e -> e[0], e -> e[1]))]]></defaultValueExpression>
+	</parameter>
+	<queryString language="json">
+		<![CDATA[]]>
+	</queryString>
+	<field name="reference" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="reference"/>
+		<fieldDescription><![CDATA[reference]]></fieldDescription>
+	</field>
+	<field name="natureDemande" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="natureDemande"/>
+		<fieldDescription><![CDATA[natureDemande]]></fieldDescription>
+	</field>
+	<field name="referenceAutorisationAnterieure" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="referenceAutorisationAnterieure"/>
+		<fieldDescription><![CDATA[referenceAutorisationAnterieure]]></fieldDescription>
+	</field>
+	<field name="fraisDossier" class="java.math.BigDecimal">
+		<property name="net.sf.jasperreports.json.field.expression" value="fraisDossier"/>
+		<fieldDescription><![CDATA[fraisDossier]]></fieldDescription>
+	</field>
+	<field name="deviseFrais" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="deviseFrais"/>
+		<fieldDescription><![CDATA[deviseFrais]]></fieldDescription>
+	</field>
+	<field name="company" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.company"/>
+		<fieldDescription><![CDATA[client.company]]></fieldDescription>
+	</field>
+	<field name="clientName" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.clientName"/>
+		<fieldDescription><![CDATA[client.clientName]]></fieldDescription>
+	</field>
+	<field name="tradeRegisterNumber" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.tradeRegisterNumber"/>
+		<fieldDescription><![CDATA[client.tradeRegisterNumber]]></fieldDescription>
+	</field>
+	<field name="address" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.address"/>
+		<fieldDescription><![CDATA[client.address]]></fieldDescription>
+	</field>
+	<field name="phone" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.phone"/>
+		<fieldDescription><![CDATA[client.phone]]></fieldDescription>
+	</field>
+	<field name="email" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.email"/>
+		<fieldDescription><![CDATA[client.email]]></fieldDescription>
+	</field>
+	<field name="applicantName" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.applicantName"/>
+		<fieldDescription><![CDATA[applicant.applicantName]]></fieldDescription>
+	</field>
+	<field name="qualification" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.qualification"/>
+		<fieldDescription><![CDATA[applicant.qualification]]></fieldDescription>
+	</field>
+	<field name="applicantAddress" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.address"/>
+		<fieldDescription><![CDATA[applicant.address]]></fieldDescription>
+	</field>
+	<field name="applicantPhone" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.phone"/>
+		<fieldDescription><![CDATA[applicant.phone]]></fieldDescription>
+	</field>
+	<field name="applicantEmail" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.email"/>
+		<fieldDescription><![CDATA[applicant.email]]></fieldDescription>
+	</field>
+	<field name="lignesFacturation" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="lignesFacturation"/>
+		<fieldDescription><![CDATA[lignesFacturation]]></fieldDescription>
+	</field>
+	<field name="codeNatureFraisDossier" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="codeNatureFraisDossier"/>
+		<fieldDescription><![CDATA[codeNatureFraisDossier]]></fieldDescription>
+	</field>
+	<field name="montantEnLettres" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="montantEnLettres"/>
+		<fieldDescription><![CDATA[montantEnLettres]]></fieldDescription>
+	</field>
+	<field name="agentComptable" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="agentComptable"/>
+		<fieldDescription><![CDATA[agentComptable]]></fieldDescription>
+	</field>
+	<field name="agentDecision" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="agentDecision"/>
+		<fieldDescription><![CDATA[agentDecision]]></fieldDescription>
+	</field>
+	<field name="approvedBy" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="approvedBy"/>
+		<fieldDescription><![CDATA[approvedBy]]></fieldDescription>
+	</field>
+	<field name="signatureAgentComptable" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureAgentComptable"/>
+		<fieldDescription><![CDATA[signatureAgentComptable]]></fieldDescription>
+	</field>
+	<field name="signatureAgentTechnique" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureAgentTechnique"/>
+		<fieldDescription><![CDATA[signatureAgentTechnique]]></fieldDescription>
+	</field>
+	<field name="signatureChefCentre" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureChefCentre"/>
+		<fieldDescription><![CDATA[signatureChefCentre]]></fieldDescription>
+	</field>
+	<field name="categorie" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="categorie"/>
+		<fieldDescription><![CDATA[categorie]]></fieldDescription>
+	</field>
+	<field name="nomMobile" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="nomMobile"/>
+		<fieldDescription><![CDATA[nomMobile]]></fieldDescription>
+	</field>
+	<field name="immatriculationMobile" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="immatriculationMobile"/>
+		<fieldDescription><![CDATA[immatriculationMobile]]></fieldDescription>
+	</field>
+	<field name="mmsiAttribue" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="mmsiAttribue"/>
+		<fieldDescription><![CDATA[mmsiAttribue]]></fieldDescription>
+	</field>
+	<field name="besoins" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="besoins"/>
+		<fieldDescription><![CDATA[besoins]]></fieldDescription>
+	</field>
+	<variable name="titulaire" class="java.lang.String">
+		<variableExpression><![CDATA[$F{company} != null && !$F{company}.trim().isEmpty() ? $F{company} : $F{clientName}]]></variableExpression>
+	</variable>
+	<variable name="devise" class="java.lang.String">
+		<variableExpression><![CDATA[$F{deviseFrais} == null || $F{deviseFrais}.trim().isEmpty() || "XAF".equalsIgnoreCase($F{deviseFrais}.trim()) ? "FCFA" : $F{deviseFrais}.trim()]]></variableExpression>
+	</variable>
+	<variable name="dateEmission" class="java.lang.String">
+		<variableExpression><![CDATA[($P{DATE_EMISSION} != null ? $P{DATE_EMISSION}.toInstant() : java.time.Instant.now())
+    .atZone(java.time.ZoneId.of($P{FUSEAU_HORAIRE})).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy", java.util.Locale.FRENCH))]]></variableExpression>
+	</variable>
+	<variable name="categorieLibelle" class="java.lang.String">
+		<variableExpression><![CDATA[$F{categorie} == null || $F{categorie}.trim().isEmpty() ? null
+: String.valueOf($P{LIBELLES}.getOrDefault($F{categorie}.trim(), $F{categorie}.trim()))]]></variableExpression>
+	</variable>
+	<variable name="mmsi" class="java.lang.String">
+		<variableExpression><![CDATA[$F{mmsiAttribue} == null || $F{mmsiAttribue}.trim().isEmpty() ? null : $F{mmsiAttribue}.trim()]]></variableExpression>
+	</variable>
+	<variable name="lignesJson" class="java.lang.String">
+		<variableExpression><![CDATA[((java.util.function.Supplier<String>) () -> {
+  try {
+    com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+    if ($F{lignesFacturation} != null && !$F{lignesFacturation}.trim().isEmpty()) {
+      com.fasterxml.jackson.databind.JsonNode n = om.readTree($F{lignesFacturation});
+      if (n != null && n.isArray() && n.size() > 0) { return n.toString(); }
+    }
+    if ($F{fraisDossier} == null) { return "[]"; }
+    com.fasterxml.jackson.databind.node.ObjectNode l = om.createObjectNode();
+    l.put("designation", "Frais de dossier — attribution de numéro MMSI");
+    if ($F{codeNatureFraisDossier} != null) { l.put("codeNature", $F{codeNatureFraisDossier}); }
+    l.put("quantite", java.math.BigDecimal.ONE);
+    l.put("prixUnitaire", $F{fraisDossier});
+    l.put("montant", $F{fraisDossier});
+    return om.createArrayNode().add(l).toString();
+  } catch (Exception ex) { return "[]"; }
+}).get()]]></variableExpression>
+	</variable>
+	<variable name="nombreLignes" class="java.lang.Integer">
+		<variableExpression><![CDATA[((java.util.function.Function<String, Integer>) t -> {
+  try { return new com.fasterxml.jackson.databind.ObjectMapper().readTree(t).size(); } catch (Exception ex) { return 0; }
+}).apply($V{lignesJson})]]></variableExpression>
+	</variable>
+	<variable name="total" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[((java.util.function.Function<String, java.math.BigDecimal>) t -> {
+  java.util.function.Function<com.fasterxml.jackson.databind.JsonNode, java.math.BigDecimal> nombre = v -> {
+    if (v == null || v.isNull()) { return null; }
+    if (v.isNumber()) { return v.decimalValue(); }
+    String s = v.asText().replaceAll("[\\s  ]", "").replace(',', '.');
+    try { return s.isEmpty() ? null : new java.math.BigDecimal(s); } catch (NumberFormatException e) { return null; }
+  };
+  try {
+    java.math.BigDecimal somme = java.math.BigDecimal.ZERO;
+    for (com.fasterxml.jackson.databind.JsonNode l : new com.fasterxml.jackson.databind.ObjectMapper().readTree(t)) {
+      java.math.BigDecimal m = nombre.apply(l.get("montant"));
+      if (m == null) {
+        java.math.BigDecimal p = nombre.apply(l.get("prixUnitaire"));
+        java.math.BigDecimal q = nombre.apply(l.get("quantite"));
+        m = p == null ? null : p.multiply(q == null ? java.math.BigDecimal.ONE : q);
+      }
+      if (m != null) { somme = somme.add(m); }
+    }
+    return somme;
+  } catch (Exception ex) { return null; }
+}).apply($V{lignesJson})]]></variableExpression>
+	</variable>
+	<variable name="totalTexte" class="java.lang.String">
+		<variableExpression><![CDATA[$V{total} == null || $V{nombreLignes} == 0 ? "—"
+: String.format(java.util.Locale.FRANCE, "%,.0f", $V{total}).replace(' ', ' ') + " " + $V{devise}]]></variableExpression>
+	</variable>
+	<variable name="agent" class="java.lang.String">
+		<variableExpression><![CDATA[$F{agentComptable} != null && !$F{agentComptable}.trim().isEmpty() ? $F{agentComptable}.trim()
+: $F{agentDecision} != null && !$F{agentDecision}.trim().isEmpty() ? $F{agentDecision}.trim()
+: $F{approvedBy} != null && !$F{approvedBy}.trim().isEmpty() ? $F{approvedBy}.trim() : null]]></variableExpression>
+	</variable>
+	<variable name="signatureAgent" class="java.lang.String">
+		<variableExpression><![CDATA[$F{signatureAgentComptable} != null && !$F{signatureAgentComptable}.trim().isEmpty() ? $F{signatureAgentComptable}
+: $F{signatureAgentTechnique} != null && !$F{signatureAgentTechnique}.trim().isEmpty() ? $F{signatureAgentTechnique} : null]]></variableExpression>
+	</variable>
+	<title>
+		<band height="90" splitType="Stretch">
+			<image scaleImage="RetainShape" hAlign="Left" vAlign="Middle" onErrorType="Blank">
+				<reportElement x="9" y="0" width="118" height="76" uuid="afdf0924-c026-5348-bbe1-8957ba93e652"/>
+				<imageExpression><![CDATA[$P{arcepLogo}]]></imageExpression>
+			</image>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" onErrorType="Blank">
+				<reportElement x="465" y="12" width="90" height="56" uuid="484f4988-3584-5224-ab0a-432d868c5def"/>
+				<imageExpression><![CDATA[$P{RGUTJ}]]></imageExpression>
+			</image>
+			<rectangle>
+				<reportElement mode="Opaque" x="0" y="82" width="185" height="5" forecolor="#00B050" backcolor="#00B050" uuid="40a25375-f545-57b4-ae10-2c19747676a9"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="185" y="82" width="185" height="5" forecolor="#FFFF00" backcolor="#FFFF00" uuid="760de5cf-3685-554f-bdb7-117bce0525c6"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="370" y="82" width="185" height="5" forecolor="#0070C0" backcolor="#0070C0" uuid="a3d623d0-8be8-572b-b451-f00bc335b6db"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+		</band>
+	</title>
+	<detail>
+		<band height="96" splitType="Prevent">
+			<frame>
+				<reportElement positionType="Float" x="117" y="4" width="320" height="22" uuid="acd9ccba-6244-525b-8f55-5b061b710398"/>
+				<rectangle radius="11">
+					<reportElement mode="Opaque" x="0" y="0" width="320" height="22" forecolor="#000000" backcolor="#000000" uuid="7770c1fd-7bd4-550e-b1d6-da75d1c1e8eb"/>
+				</rectangle>
+				<staticText>
+					<reportElement x="0" y="0" width="320" height="22" forecolor="#FFFFFF" uuid="b6a6a7cf-5ef8-535d-8376-95ae54c7c5b3"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle">
+						<font size="12" isBold="true"/>
+					</textElement>
+					<text><![CDATA[FICHE DE FACTURATION]]></text>
+				</staticText>
+			</frame>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement x="40" y="30" width="475" height="14" uuid="041a21c9-3b40-5c82-ab10-786164bad2e7"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="8.5" isItalic="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Demande de numéro d’identification du service mobile maritime (MMSI)"]]></textFieldExpression>
+			</textField>
+			<frame>
+				<reportElement x="12" y="50" width="177" height="42" uuid="a04dd25d-68b2-5b9e-9abe-8f9cdceba48a"/>
+				<box>
+					<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<staticText>
+					<reportElement x="0" y="5" width="177" height="14" uuid="435d0420-3afa-5b67-80a2-1ff24d63286b"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle"/>
+					<text><![CDATA[DOSSIER N°]]></text>
+				</staticText>
+				<textField isBlankWhenNull="true">
+					<reportElement forecolor="#0070C0" x="0" y="19" width="177" height="20" uuid="60e9683b-a81b-5696-8e92-a563619ce0cb"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+						<font size="12" isBold="true"/>
+					</textElement>
+					<textFieldExpression><![CDATA[$F{reference} != null && !$F{reference}.trim().isEmpty() ? $F{reference} : "—"]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement x="189" y="50" width="177" height="42" uuid="e3b3876d-6a2f-58a8-a9c3-06440e5bfdc1"/>
+				<box>
+					<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<staticText>
+					<reportElement x="0" y="5" width="177" height="14" uuid="7545b25d-54e9-5488-b9f1-e33568ad0fa6"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle"/>
+					<text><![CDATA[DATE D’ÉMISSION]]></text>
+				</staticText>
+				<textField isBlankWhenNull="true">
+					<reportElement forecolor="#0070C0" x="0" y="19" width="177" height="20" uuid="56cada81-41ad-5517-b6b8-6d0b42b2698f"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+						<font size="12" isBold="true"/>
+					</textElement>
+					<textFieldExpression><![CDATA[$V{dateEmission}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement x="366" y="50" width="177" height="42" uuid="7d7c99eb-668f-5744-bd76-d45c4c1014dd"/>
+				<box>
+					<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<staticText>
+					<reportElement x="0" y="5" width="177" height="14" uuid="cfb4239f-4a26-516f-b3b2-ebab2a078a0a"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle"/>
+					<text><![CDATA[MONTANT TOTAL]]></text>
+				</staticText>
+				<textField isBlankWhenNull="true">
+					<reportElement forecolor="#0070C0" x="0" y="19" width="177" height="20" uuid="186f5efc-3fb8-5a23-95d1-d8cc0dc083d9"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+						<font size="12" isBold="true"/>
+					</textElement>
+					<textFieldExpression><![CDATA[$V{totalTexte}]]></textFieldExpression>
+				</textField>
+			</frame>
+		</band>
+		<band height="119" splitType="Prevent">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="0a3fec09-fd29-5957-adc9-c92c95d1ceea"/>
+				<textFieldExpression><![CDATA["1. REDEVABLE"]]></textFieldExpression>
+			</textField>
+			<frame>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="16" uuid="f0ae8656-39fa-5de7-a730-d06d7e24b419"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="8c4d7e16-62ae-5682-8935-0bfe5207b7c8"/>
+					<textFieldExpression><![CDATA["Titulaire de l’autorisation"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="0c17921f-a91b-5fe8-92b2-0a6c9e4f1608"/>
+					<textElement markup="none"/>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($V{titulaire})]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="39" width="531" height="16" uuid="921cce33-9cbb-5dcf-9129-79b1ea9f3fe8"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="9d9460f1-636a-5c17-a2a8-4309bfafcd48"/>
+					<textFieldExpression><![CDATA["N° d’inscription au Registre de Commerce"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="41248c2c-f5f4-54f8-a2d6-0662c9993d95"/>
+					<textElement markup="none"/>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($F{tradeRegisterNumber})]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="55" width="531" height="16" uuid="75df8ac3-5f0d-54c8-a76d-282b1567fb66"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="f8d29a93-e9cc-56cd-8b87-32e7d820b616"/>
+					<textFieldExpression><![CDATA["Adresse"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="bb9252ff-fcda-5a4d-8dad-4ff5072fd572"/>
+					<textElement markup="none"/>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($F{address} != null && !$F{address}.trim().isEmpty() ? $F{address} : $F{applicantAddress})]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="71" width="531" height="16" uuid="bf977b51-01d4-525c-b700-e0087a3fef53"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="4503e3f2-a392-5498-98d3-f1e6d64f6855"/>
+					<textFieldExpression><![CDATA["Téléphone"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="f7445766-5e0f-5301-8fac-a745ccd3d5a6"/>
+					<textElement markup="none"/>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($F{phone} != null && !$F{phone}.trim().isEmpty() ? $F{phone} : $F{applicantPhone})]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="87" width="531" height="16" uuid="29ae7c00-d426-5e37-b426-19351db37881"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="c899c28e-5448-5b1d-8042-9f5eebe57e95"/>
+					<textFieldExpression><![CDATA["E-mail"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="13951f54-d824-537d-8320-eda5ac5007a8"/>
+					<textElement markup="none"/>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($F{email} != null && !$F{email}.trim().isEmpty() ? $F{email} : $F{applicantEmail})]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="103" width="531" height="16" uuid="e8c85e6a-a4fd-55e4-bd23-edfc7ea7a3c0"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="dd5c966a-5b72-5001-b637-51093ce7b2de"/>
+					<textFieldExpression><![CDATA["Représenté par"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="780bc7ba-a037-513a-a4ba-9a1aef327e7b"/>
+					<textElement markup="none"/>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($F{applicantName} == null || $F{applicantName}.trim().isEmpty() ? null : $F{applicantName} + ($F{qualification} != null && !$F{qualification}.trim().isEmpty() ? ", " + $F{qualification} : ""))]]></textFieldExpression>
+				</textField>
+			</frame>
+		</band>
+		<band height="87" splitType="Prevent">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="accf650d-6cd8-5c99-b7b3-e0ca47e08e2c"/>
+				<textFieldExpression><![CDATA["2. OBJET DE LA FACTURATION"]]></textFieldExpression>
+			</textField>
+			<frame>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="16" uuid="b809a303-2d37-55f0-99c5-eaa6df536378"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="f8551641-12a7-5270-ad0e-b305fdf8dc4b"/>
+					<textFieldExpression><![CDATA["Nature de la demande"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="6ad7551f-7c63-5446-87ba-1aa86a2badc0"/>
+					<textElement markup="none"/>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($F{natureDemande} == null ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{natureDemande}, $F{natureDemande})) + ("RENOUVELLEMENT".equals($F{natureDemande}) && $F{referenceAutorisationAnterieure} != null && !$F{referenceAutorisationAnterieure}.trim().isEmpty() ? " (autorisation " + $F{referenceAutorisationAnterieure} + ")" : ""))]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="39" width="531" height="16" uuid="db2261a6-08d1-5015-9371-3a6de63e61d0"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="ed3f0eaf-dbbf-523b-a5ab-fb112621e349"/>
+					<textFieldExpression><![CDATA["Catégorie de station"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="b5235702-6807-56c8-86f4-5baf4d9ce8a3"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$V{categorieLibelle} == null ? "—" : $V{categorieLibelle}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="55" width="531" height="16" uuid="96d181f1-b383-5678-8dd9-492ef925ff75"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="4b2ada4a-e665-5790-9b37-3e21c26bc226"/>
+					<textFieldExpression><![CDATA["Mobile (nom et immatriculation)"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="8dfc8c21-8d64-52f9-9a16-8d72abcdb392"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[((java.util.function.BiFunction<String, String, String>) (n, i) -> {
+  String a = n == null ? "" : n.trim();
+  String b = i == null ? "" : i.trim();
+  return a.isEmpty() && b.isEmpty() ? "—" : a.isEmpty() ? b : b.isEmpty() ? a : a + " (" + b + ")";
+}).apply($F{nomMobile}, $F{immatriculationMobile})]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="71" width="531" height="16" uuid="cad59737-3981-5dff-8b18-10911ab1e9da"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="05a7f064-85d1-5487-a0fc-b9abe3b330b9"/>
+					<textFieldExpression><![CDATA["Numéro MMSI attribué"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="1023f46f-fe94-57ab-b9d8-2497334a7c4e"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$V{mmsi} == null ? "—" : $V{mmsi}]]></textFieldExpression>
+				</textField>
+			</frame>
+		</band>
+		<band height="103" splitType="Stretch">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="24f1d2bb-cc57-5083-bddd-c29c6fb9107c"/>
+				<textFieldExpression><![CDATA["3. DÉTAIL DES FRAIS"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="12" y="25" width="531" height="14" uuid="28bee39f-a507-5051-b307-3cfe55ccaabe">
+					<printWhenExpression><![CDATA[$V{nombreLignes} == 0]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="8" isItalic="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Aucun frais n’est renseigné pour ce dossier."]]></textFieldExpression>
+			</textField>
+			<componentElement>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="36" isRemoveLineWhenBlank="true" uuid="e93bc38b-f816-5504-9d8c-e920c15ee830">
+					<property name="com.jaspersoft.studio.layout" value="com.jaspersoft.studio.editor.layout.VerticalRowLayout"/>
+					<printWhenExpression><![CDATA[$V{nombreLignes} > 0]]></printWhenExpression>
+				</reportElement>
+				<jr:table xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd">
+					<datasetRun subDataset="dsLignes" uuid="a3bf12dd-a4d8-5e27-9c79-9579173c7602">
+						<datasetParameter name="DEVISE">
+							<datasetParameterExpression><![CDATA[$V{devise}]]></datasetParameterExpression>
+						</datasetParameter>
+						<dataSourceExpression><![CDATA[((java.util.function.Function<String, net.sf.jasperreports.engine.JRDataSource>) t -> {
+    try {
+      net.sf.jasperreports.engine.data.JsonDataSource d = new net.sf.jasperreports.engine.data.JsonDataSource(
+          new java.io.ByteArrayInputStream(t.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      d.setLocale(java.util.Locale.ROOT);
+      return d;
+    } catch (net.sf.jasperreports.engine.JRException e) { throw new RuntimeException(e); }
+  }).apply($V{lignesJson})]]></dataSourceExpression>
+					</datasetRun>
+					<jr:column width="26" uuid="3c4b403d-a48e-5ec6-b8b5-9d212893b178">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="26" height="18" uuid="6e881c75-6899-5d64-bae9-938b0eebe9a6"/>
+								<text><![CDATA[N°]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="26" height="18" uuid="657162f9-7df3-560a-bc0b-c49375825a28"/>
+								<textFieldExpression><![CDATA[$V{REPORT_COUNT}]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="215" uuid="69cda5c8-b850-5b86-ba9d-b77c2adadec6">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="215" height="18" uuid="cf7c06b6-8c7e-512d-8cc7-8d74be88e86f"/>
+								<text><![CDATA[Désignation]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="215" height="18" uuid="cd44c3b0-8c21-57d6-8fbe-cd22417bf26c"/>
+								<textElement textAlignment="Left" markup="none"/>
+								<textFieldExpression><![CDATA[$F{designation} != null && !$F{designation}.trim().isEmpty() ? $F{designation} : "—"]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="70" uuid="95d4bd13-4cac-5a89-a6e9-d24d3669cb84">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="70" height="18" uuid="99074ca5-e952-5339-b2b8-c9fc2dc84cd0"/>
+								<text><![CDATA[Code nature]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="70" height="18" uuid="f85ea0db-45c6-5b70-a7b6-8cba9429d026"/>
+								<textFieldExpression><![CDATA[$F{codeNature} != null && !$F{codeNature}.trim().isEmpty() ? $F{codeNature} : "—"]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="40" uuid="1368ddcc-833b-5fdf-a87e-c502d1232798">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="40" height="18" uuid="9db179e7-6b4a-5343-9af3-dd5d3765b047"/>
+								<text><![CDATA[Qté]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="40" height="18" uuid="40bbcfa5-6d54-5703-98e4-a15262dff209"/>
+								<textFieldExpression><![CDATA[$F{quantite} == null ? "1"
+: new java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{quantite})]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="85" uuid="547a1e06-7d33-55e2-866e-7ac0b695a62b">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="85" height="18" uuid="6b794b8c-6fa5-562e-84f2-d0e8911405ec"/>
+								<text><![CDATA[Prix unitaire]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="85" height="18" uuid="44a50597-2154-5f7f-b816-9e7b0853ce04"/>
+								<textElement textAlignment="Right" markup="none"/>
+								<textFieldExpression><![CDATA[$F{prixUnitaire} == null ? "—"
+: String.format(java.util.Locale.FRANCE, "%,.0f", $F{prixUnitaire}).replace(' ', ' ') + " " + $P{DEVISE}]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="95" uuid="4f164142-cada-55d2-ae82-ffb210960307">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="95" height="18" uuid="fc252359-5863-5b05-9774-0330e66e75d1"/>
+								<text><![CDATA[Montant]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="95" height="18" uuid="966b4eb5-9e8e-5721-91a4-12f65da9a64a"/>
+								<textElement textAlignment="Right" markup="none">
+									<font isBold="true"/>
+								</textElement>
+								<textFieldExpression><![CDATA[((java.util.function.Supplier<String>) () -> {
+  java.math.BigDecimal m = $F{montant} != null ? $F{montant}
+    : $F{prixUnitaire} == null ? null : $F{prixUnitaire}.multiply($F{quantite} == null ? java.math.BigDecimal.ONE : $F{quantite});
+  return m == null ? "—" : String.format(java.util.Locale.FRANCE, "%,.0f", m).replace(' ', ' ') + " " + $P{DEVISE};
+}).get()]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+				</jr:table>
+			</componentElement>
+			<frame>
+				<reportElement positionType="Float" mode="Opaque" x="12" y="63" width="531" height="18" backcolor="#DEEBF7" uuid="c24bd3ef-a67b-5c54-8942-b4923876a531">
+					<printWhenExpression><![CDATA[$V{nombreLignes} > 0]]></printWhenExpression>
+				</reportElement>
+				<box>
+					<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<staticText>
+					<reportElement x="0" y="0" width="436" height="18" uuid="a14addb2-2a29-5470-8b31-4538ec830efb"/>
+					<box rightPadding="8"/>
+					<textElement textAlignment="Right" verticalAlignment="Middle">
+						<font size="8.5" isBold="true"/>
+					</textElement>
+					<text><![CDATA[TOTAL À PAYER]]></text>
+				</staticText>
+				<textField isBlankWhenNull="true">
+					<reportElement x="436" y="0" width="95" height="18" forecolor="#0070C0" uuid="e33f3a04-4417-53b5-bb59-76dc3876a309"/>
+					<box rightPadding="3">
+						<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					</box>
+					<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
+						<font size="8.5" isBold="true"/>
+					</textElement>
+					<textFieldExpression><![CDATA[$V{totalTexte}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="12" y="85" width="531" height="14" isRemoveLineWhenBlank="true" uuid="476cb690-fbb0-50f0-8e58-1d199c4526d2">
+					<printWhenExpression><![CDATA[$F{montantEnLettres} != null && !$F{montantEnLettres}.trim().isEmpty() && $V{nombreLignes} > 0]]></printWhenExpression>
+				</reportElement>
+				<box leftPadding="10" rightPadding="10"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="styled">
+					<font size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Arrêtée la présente fiche de facturation à la somme de : <b>"
++ net.sf.jasperreports.engine.util.JRStringUtil.xmlEncode($F{montantEnLettres}.trim()) + "</b>"]]></textFieldExpression>
+			</textField>
+		</band>
+		<band height="164" splitType="Prevent">
+			<textField isBlankWhenNull="true">
+				<reportElement x="12" y="8" width="265" height="18" uuid="9c2997cd-d64d-54be-96a3-5e09303d4e76"/>
+				<box>
+					<topPen lineWidth="1.0"/>
+					<leftPen lineWidth="1.0"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="styled">
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA["ÉTABLIE PAR : " + ($V{agent} != null ? "<b>" + net.sf.jasperreports.engine.util.JRStringUtil.xmlEncode($V{agent}) + "</b>" : "LE SERVICE COMPTABILITÉ")]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="277" y="8" width="266" height="18" uuid="482510c9-ffd4-52d1-94c0-804dbeb5208a"/>
+				<box>
+					<topPen lineWidth="1.0"/>
+					<leftPen lineWidth="1.0"/>
+					<rightPen lineWidth="1.0"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA["VISA DU CHEF DE CENTRE DU GUICHET UNIQUE"]]></textFieldExpression>
+			</textField>
+			<rectangle>
+				<reportElement mode="Transparent" x="12" y="26" width="265" height="58" uuid="95b7e570-bed4-5cdd-9bd7-3a68b4489eef"/>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Transparent" x="277" y="26" width="266" height="58" uuid="a47f563d-d4e8-5431-8599-42cea7a09053"/>
+			</rectangle>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
+				<reportElement mode="Transparent" x="20" y="30" width="249" height="50" uuid="ae46cdcb-6184-529a-a848-7ef056f1b100">
+					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
+					<printWhenExpression><![CDATA[$V{signatureAgent} != null]]></printWhenExpression>
+				</reportElement>
+				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
+    $V{signatureAgent}.trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+			</image>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
+				<reportElement mode="Transparent" x="285" y="30" width="250" height="50" uuid="98d93cfa-f27a-5fee-a5d7-cf3596471eb7">
+					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
+					<printWhenExpression><![CDATA[($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty())]]></printWhenExpression>
+				</reportElement>
+				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
+    $F{signatureChefCentre}.trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+			</image>
+			<textField isBlankWhenNull="true">
+				<reportElement x="190" y="90" width="175" height="12" uuid="e5d85e78-fb41-556f-b292-82ad75706169"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Signature Électronique Unique"]]></textFieldExpression>
+			</textField>
+			<componentElement>
+				<reportElement positionType="Float" x="249" y="104" width="56" height="56" uuid="0eff1e89-ad57-5f92-b2bf-8354ec0401e8"/>
+				<jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" margin="0" errorCorrectionLevel="H">
+					<jr:codeExpression><![CDATA[((java.util.function.Function<String, String>) q -> q.length() > 300 ? q.substring(0, 300) : q).apply(
+    "ARCEP - FICHE DE FACTURATION - DOSSIER MMSI N " + ($F{reference} != null ? $F{reference} : "")
+    + ($V{total} != null ? " - MONTANT " + $V{total}.setScale(0, java.math.RoundingMode.HALF_UP).toPlainString() + " " + $V{devise} : ""))]]></jr:codeExpression>
+				</jr:QRCode>
+			</componentElement>
+			<image hAlign="Center" vAlign="Middle" onErrorType="Blank">
+				<reportElement positionType="Float" mode="Opaque" x="269" y="124" width="16" height="16" backcolor="#FFFFFF" uuid="07bb332d-f3ba-53d4-a75e-4854be3d5152"/>
+				<box>
+					<pen lineWidth="0.5" lineColor="#030000"/>
+				</box>
+				<imageExpression><![CDATA[$P{logo-arcep-1}]]></imageExpression>
+			</image>
+		</band>
+	</detail>
+	<pageFooter>
+		<band height="22" splitType="Stretch">
+			<rectangle>
+				<reportElement mode="Opaque" x="0" y="4" width="185" height="3" forecolor="#00B050" backcolor="#00B050" uuid="bac1bd70-8012-5308-942d-639d7162f55f"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="185" y="4" width="185" height="3" forecolor="#FFFF00" backcolor="#FFFF00" uuid="da1c9950-d4fe-5178-8f32-e2e9825e67a9"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="370" y="4" width="185" height="3" forecolor="#0070C0" backcolor="#0070C0" uuid="f784670c-3fac-5563-9259-224a292008df"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<textField isBlankWhenNull="true">
+				<reportElement forecolor="#0070C0" x="0" y="8" width="515" height="10" uuid="f49776d7-a45f-58d3-9635-ec5985249332"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="5.5" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["ARCEP — SIEGE SOCIAL : 1030 AVENUE PAUL MOUKAMBI, KALIKAK | B.P : 50 000 LIBREVILLE | TEL : +241 11 44 68 11/12 | WWW.ARCEP.GA"]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement forecolor="#555555" x="515" y="8" width="26" height="10" uuid="38ac5be3-8839-56bc-9cc0-96f859de20b7"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
+					<font size="6"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER} + " / "]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" evaluationTime="Report">
+				<reportElement forecolor="#555555" x="541" y="8" width="14" height="10" uuid="68b72583-8dc3-5d65-a26c-44b17ba9013b"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="6"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageFooter>
+</jasperReport>

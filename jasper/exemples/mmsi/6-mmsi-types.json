@@ -1,0 +1,57 @@
+{
+ "id": 41,
+ "uuid": "8c1f2a7e-5b3d-4f0e-9a61-2d7c4e9b1a05",
+ "web": false,
+ "reference": "0011-07-10-2026 <&>",
+ "createdDate": null,
+ "sendedDate": "06/10/2026",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "MMSI",
+ "natureDemande": "TRANSFERT",
+ "categorie": "SOUS_MARIN",
+ "nomMobile": 12345,
+ "immatriculationMobile": "GA-POG-2291",
+ "mmsiAttribue": 626000001,
+ "referenceAutorisationAnterieure": null,
+ "conclusion": "   ",
+ "fraisDossier": "75000.50",
+ "deviseFrais": "EUR",
+ "client": {
+  "clientName": "M. Personne PHYSIQUE",
+  "company": "  "
+ },
+ "applicant": {
+  "nationality": "XX"
+ },
+ "besoins": {
+  "besoin": "NAVIRE_BESOINS_LOCAUX"
+ },
+ "rapportTechnique": null,
+ "attestations": [
+  {
+   "reference": "ATT-SPÉCIALE & <1>",
+   "sysdateCreated": "pas une date"
+  }
+ ],
+ "idsPostAttachments": "31,32,3,2",
+ "labelsPostAttachments": "Certificat d’immatriculation du navire,Permis de navigabilité,Pièce d’identité du demandeur,Reçu de paiement des frais de dossier",
+ "labelsMissingPostAttachments": null,
+ "signataire": null,
+ "signataireKcId": null,
+ "wfProcessID": "7d2e9c40-c4a1-11f1-8b2f-c603a845aff6",
+ "classId": 47,
+ "className": "picosoft.biz.arcep.domain.mmsi.DemandeMmsi",
+ "activityName": "Orientation du Dossier",
+ "assignee": "Service Numérotation",
+ "traitedBy": "agent.technique",
+ "sidTraitedBy": null,
+ "agentDecision": "Agent Numérotation (test)",
+ "codeNatureFraisDossier": null,
+ "endProcess": false,
+ "state": "En cours",
+ "numberOfattachments": 4,
+ "userPermission": "WRITE",
+ "step": 3,
+ "commentaire": null
+}

@@ -1,0 +1,112 @@
+{
+ "id": 41,
+ "uuid": "8c1f2a7e-5b3d-4f0e-9a61-2d7c4e9b1a05",
+ "web": false,
+ "reference": "0009-07-10-2026",
+ "createdDate": "2026-10-06T09:12:40Z",
+ "sendedDate": "2026-10-06T09:12:40Z",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "MMSI",
+ "natureDemande": "RENOUVELLEMENT",
+ "categorie": "AIDE_NAVIGATION",
+ "nomMobile": "« L’Étoile de Mayumba » & Fils <Navire> \"Le Large\" — chalutier-congélateur de pêche hauturière armé à Port-Gentil, ex-« Nyanga II », ex-« Ogooué III » « L’Étoile de Mayumba » & Fils <Navire> \"Le Large\" — chalutier-congélateur de pêche hauturière armé à Po",
+ "immatriculationMobile": "   ",
+ "mmsiAttribue": "   ",
+ "referenceAutorisationAnterieure": null,
+ "conclusion": "Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l’émetteur, de la portée et du message 21 conforme. Bouée AIS & feu <secteur 2> \"Cap Lopez\" : contrôle de l [FIN DE LA CONCLUSION]",
+ "fraisDossier": null,
+ "deviseFrais": null,
+ "client": {
+  "id": 811,
+  "clientType": "COMPANY",
+  "clientName": null,
+  "qualification": null,
+  "company": "MARINE & PÊCHE <SARL> \"Le Large\" l’Ogooué",
+  "tradeRegisterNumber": "GA-POG-2024-B-01234",
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Port-Gentil, quartier Grand Village, BP 512",
+  "phone": null,
+  "fax": null,
+  "email": null,
+  "website": null,
+  "natureActivite": "Transport maritime de marchandises",
+  "usageEquipement": null,
+  "modeTransport": null
+ },
+ "applicant": {
+  "id": 815,
+  "applicantType": "PERSON",
+  "applicantName": "Jean-Éric O’NEIL & <Cie>",
+  "qualification": null,
+  "company": null,
+  "tradeRegisterNumber": null,
+  "nationality": "CM",
+  "nationalityComplet": null,
+  "address": "Port-Gentil, quartier Grand Village, BP 512",
+  "phone": "+241 06 12 34 56",
+  "fax": null,
+  "email": "p.ndong@sogacab.ga",
+  "website": null
+ },
+ "besoins": [
+  {
+   "besoin": "ATIS"
+  },
+  {
+   "besoin": null
+  },
+  {
+   "besoin": "  "
+  },
+  {
+   "besoin": "ATON_PHYSIQUE_AIS"
+  },
+  {
+   "besoin": "ATIS"
+  },
+  "ATON_VIRTUELLE_AIS",
+  {
+   "besoin": "BESOIN_INCONNU & <x> \"y\""
+  },
+  null,
+  {
+   "besoin": {
+    "x": 1
+   }
+  },
+  42,
+  {
+   "id": 3
+  }
+ ],
+ "rapportTechnique": null,
+ "attestations": [
+  {
+   "id": 3,
+   "reference": null
+  }
+ ],
+ "idsPostAttachments": "31,32,3,2",
+ "labelsPostAttachments": "Certificat d’immatriculation du navire,Permis de navigabilité,Pièce d’identité du demandeur,Reçu de paiement des frais de dossier",
+ "labelsMissingPostAttachments": "Permis de navigabilité;Extrait de casier judiciaire",
+ "signataire": null,
+ "signataireKcId": null,
+ "wfProcessID": "7d2e9c40-c4a1-11f1-8b2f-c603a845aff6",
+ "classId": 47,
+ "className": "picosoft.biz.arcep.domain.mmsi.DemandeMmsi",
+ "activityName": "Orientation du Dossier",
+ "assignee": "Service Numérotation",
+ "traitedBy": "agent.technique",
+ "sidTraitedBy": null,
+ "agentDecision": "   ",
+ "codeNatureFraisDossier": null,
+ "endProcess": false,
+ "state": "En cours",
+ "numberOfattachments": 4,
+ "userPermission": "WRITE",
+ "step": 3,
+ "commentaire": null,
+ "lignesFacturation": []
+}

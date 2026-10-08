@@ -292,3 +292,65 @@ long déborde, la conclusion reste avec les visas, et le texte juridique avec le
 Les modèles sont **générés** par `outils/gen_ussd.py` à partir des modèles Réseau de ce dossier.
 Après une modification d'un modèle Réseau à reporter, relancer `python outils/gen_ussd.py`, qui
 réécrit les quatre fichiers `*Ussd.jrxml`, puis refaire les rendus d'essai.
+
+## Modèles MMSI (Numérotation, 08/10/2026)
+
+Le dossier MMSI (`DemandeMmsi`, circuit `processMmsi`, classe kernel 47) est refait sur l'USSD,
+donc sur le Réseau. Ses quatre modèles, `DechargeMmsi`, `RapportTechniqueMmsi`,
+`FicheFacturationMmsi` et `AttestationMmsi`, se déclarent et se produisent comme ceux de l'USSD
+(tableau ci-dessus, au nom près ; la décision vient de l'écran `detail-mmsi`).
+
+Données propres au MMSI (racine : `DemandeMmsiOutputDTO`) :
+
+- la rubrique 3 du formulaire officiel : `categorie` (station de navire, côtière, d'aéronef, aide à la
+  navigation) et les cases cochées `besoins[]`, imprimées dans l'ordre du formulaire, sans doublon. Le
+  libellé de la ligne suit la catégorie (« Besoins de communications et types d’appels » pour un navire,
+  « Type(s) de station » pour une aide à la navigation…) ;
+- le mobile : `nomMobile` et `immatriculationMobile`, sur une ligne pleine largeur ;
+- le **MMSI attribué** : `mmsiAttribue`, saisi par le technicien à l'Étude, blancs retirés. Le rapport
+  l'imprime ou « — » ; sans MMSI, la décision le signale et porte le bandeau rouge « décision à ne pas
+  signer en l'état » ;
+- la fiche a pour ligne par défaut « Frais de dossier — attribution de numéro MMSI » ;
+- la décision s'intitule « DÉCISION D’ATTRIBUTION DE NUMÉRO MMSI », numéro `attestations[0].reference`
+  imprimé « 0032/ATT/MMSI/ARCEP/2026 ».
+
+**À faire valider par le métier** : le titre et le numéro ; le texte juridique proposé (loi
+n°026/2018, plan national de numérotation, Recommandation UIT-R M.585 ; MMSI propre à la station,
+changements à déclarer, retrait possible) ; la durée de validité (`DUREE_VALIDITE`, « Cinq (05) ans
+renouvelable » repris de l'USSD, alors qu'un MMSI suit en principe la station) ; le libellé du nom et
+de l'immatriculation du mobile, que le formulaire officiel ne nomme pas.
+
+Vérifié sur sept exemples (`exemples/mmsi/`), dans les trois modes, sans échec ni « null » imprimé ;
+un dossier courant et un dossier signé tiennent sur une page pour les quatre modèles. Générés par
+`python outils/gen_mmsi.py`.
+
+## Modèles PQ (Numérotation, 08/10/2026)
+
+Le dossier PQ, bloc de numéros (`DemandePq`, circuit `processPq`, classe kernel 48), est refait sur
+l'USSD. Ses quatre modèles, `DechargePq`, `RapportTechniquePq`, `FicheFacturationPq` et
+`AttestationPq`, se déclarent et se produisent comme ceux de l'USSD (la décision vient de l'écran
+`detail-pq`).
+
+Données propres au PQ (racine : `DemandePqOutputDTO`) :
+
+- `natureActivite`, `typeOperation` (attribution ou **restitution**), `etatUtilisationBlocs`,
+  `referenceAutorisationAnterieure` ;
+- `blocs[]` (`bloc`, `rang`, `blocAttribue`) : triés par rang, imprimés « BPQ sollicité(s) par
+  préférence » ou « BPQ restitué(s) » ;
+- la **décision** n'imprime que les blocs dont `blocAttribue` est renseigné (saisi à l'Étude). Sans
+  bloc attribué : « Aucun bloc attribué » et le bandeau rouge « décision à ne pas signer en l'état » ;
+- la fiche a pour ligne par défaut « Frais de dossier — attribution de bloc de numéros (PQ) » ;
+- la décision s'intitule « DÉCISION D’ATTRIBUTION DE BLOC DE NUMÉROS », numéro imprimé
+  « 0042/ATT/PQ/ARCEP/2026 ».
+
+**À faire valider par le métier** : le titre, le numéro, le texte juridique et la durée de validité,
+comme pour l'USSD ; et surtout la **restitution**. `AttestationPq` est une décision d'attribution :
+pour une restitution, elle s'imprime avec le bandeau « à ne pas signer ». Il faut décider quel acte
+délivrer (un acte de restitution, ou aucun), si une restitution paie des frais de dossier et sous quel
+libellé, et ce que désigne alors `referenceAutorisationAnterieure`. La nature de la demande (Nouvelle,
+Modification, Renouvellement), absente du formulaire officiel PQ, est imprimée comme le DTO la porte.
+
+Vérifié sur sept exemples (`exemples/pq/`, jusqu'à 24 blocs et 8 pièces), dans les trois modes, sans
+échec ni « null » imprimé. Un dossier courant et un dossier signé tiennent sur une page ; dans les cas
+extrêmes, les blocs de fin (section 5 et QR, conclusion et visas, texte juridique et signatures)
+passent ensemble en page 2. Générés par `python outils/gen_pq.py`.
