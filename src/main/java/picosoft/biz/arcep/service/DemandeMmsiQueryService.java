@@ -217,14 +217,16 @@ public class DemandeMmsiQueryService extends QueryService<DemandeMmsi> {
             return page;
         }
         // Un tri sur une propriete de collection est refuse : il produit du SQL
-        // invalide, et reste mal defini (lequel des sites ordonne le dossier ?).
+        // invalide, et reste mal defini (lequel des besoins ordonne le dossier ?).
         //
-        // La liste doit nommer les collections REELLES du service : une garde
-        // qui designe des collections disparues ne garde plus rien, et le tri
-        // passe jusqu'au SQL.
+        // La liste doit nommer les collections REELLES de DemandeMmsi -- `besoins`
+        // (rubrique 3) et `attestations`. La version heritee surveillait
+        // `equipements.`, qui n'existe pas ici : un tri sur besoins.besoin passait
+        // la garde et n'etait arrete que par la liste blanche, avec le message
+        // generique au lieu de SORT_NOT_SUPPORTED.
         for (Sort.Order o : page.getSort()) {
             String prop = o.getProperty();
-            if (prop != null && (prop.startsWith("equipements.")
+            if (prop != null && (prop.startsWith("besoins.")
                     || prop.startsWith("attestations."))) {
                 throw new BadRequestAlertException(MmsiErrors.SORT_NOT_SUPPORTED,
                         MmsiErrors.CLASS, MmsiErrors.SORT_NOT_SUPPORTED);
@@ -275,13 +277,20 @@ public class DemandeMmsiQueryService extends QueryService<DemandeMmsi> {
      *
      * Un parametre de requete errone est une faute de l'appelant, pas une panne
      * du serveur : il doit donner un 400 qui nomme ce qui est accepte.
+     *
+     * Chaque nom est une colonne SIMPLE de DemandeMmsi (ou de son super-type
+     * Auditable). La version heritee, copiee du reseau, annoncait natureReseau
+     * et les quatre champs d'engagement : DemandeMmsi n'en a aucun -- l'engagement
+     * sur l'honneur n'est pas saisi, voir l'en-tete de l'entite --, et ces noms,
+     * acceptes ici, repartaient en 500 dans Spring Data.
      */
     private static final Set<String> TRIS_ACCEPTES = Set.of(
             "id", "reference", "statutDossier", "typeDossier",
-            "natureReseau", "natureDemande", "referenceAutorisationAnterieure",
+            "natureDemande", "referenceAutorisationAnterieure",
+            // rubrique 3 : la categorie de station ; le mobile couvert ; le resultat
+            "categorie", "nomMobile", "immatriculationMobile", "mmsiAttribue",
             "fraisDossier", "deviseFrais",
             "createdDate", "sendedDate", "sysdateCreated", "sysdateUpdated",
-            "engagementNom", "engagementQualite", "engagementLieu", "engagementDate",
             "activityName", "assignee", "state", "endProcess", "step",
             // les alias traduits par mapSortProperty
             "clientCompany", "titulaire");
@@ -299,7 +308,6 @@ public class DemandeMmsiQueryService extends QueryService<DemandeMmsi> {
                 specification = specification.and((root, query, cb) -> { root.join(DemandeMmsi_.client, JoinType.LEFT); return null; });
             } else if (property.startsWith("personnes.")) {
                 specification = specification.and((root, query, cb) -> { root.join(DemandeMmsi_.applicant, JoinType.LEFT); query.distinct(true); return null; });
-            } else if (property.startsWith("sites.")) {
             }
         }
         return specification;

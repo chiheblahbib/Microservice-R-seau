@@ -43,7 +43,8 @@ import java.util.UUID;
  *
  * Le formulaire n'en porte pas, alors que celui du navire -- dont il partage
  * la liste de pieces mot pour mot -- facture 200 000 FCFA plus 700 000 par an.
- * On ne pose donc aucun montant ici.
+ * Le montant des frais de dossier est donc tenu par le referentiel
+ * (FRAIS_DOSSIER_DRRRS / MMSI) et arrete au depot, comme pour l'USSD.
  *
  *
  * L'ENGAGEMENT SUR L'HONNEUR N'EST PAS SAISI
@@ -130,7 +131,9 @@ public class DemandeMmsi extends Auditable implements Serializable {
     /**
      * Le MMSI attribue par l'ARCEP.
      *
-     * Vide au depot : c'est le resultat du dossier. Neuf chiffres dont les
+     * Vide au depot : c'est le resultat du dossier, saisi a l'Etude Technique
+     * (SectionDemande en WRITE) par une decision ou un brouillon, comme
+     * codeAttribue sur les codes USSD. Neuf chiffres dont les
      * trois premiers sont l'indicatif de pays (626 pour le Gabon) -- mais
      * stocke en CHAINE, parce que ces zeros de tete comptent et qu'un MMSI ne
      * se calcule jamais.
@@ -142,15 +145,26 @@ public class DemandeMmsi extends Auditable implements Serializable {
     @Column(name = "reference_autorisation_anterieure")
     private String referenceAutorisationAnterieure;
 
-    // ---------------------------- rubrique 9 ----------------------------
+    /**
+     * Conclusion de l'Etude Technique, saisie par le technicien et envoyee avec sa
+     * decision « Pour Validation ». Le rapport technique la lit dans `data` : il est
+     * produit par l'evenement kernel RapportTechniqueMmsi sur cette transition,
+     * comme la decharge sur l'« Accepter » de la Numerotation. Meme champ que
+     * DemandeReseau.conclusion et DemandeUssd.conclusion.
+     */
+    @Column(name = "conclusion", length = 4000)
+    private String conclusion;
+
+    // ------------------------- frais de dossier -------------------------
 
     /**
      * Frais de dossier retenus, en FCFA.
      *
-     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le bareme
+     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le montant
      * evolue, et un dossier instruit l'an dernier doit continuer d'afficher le
-     * montant qui lui a ete reclame. La valeur est calculee au depot d'apres
-     * RefTarif et les types de reseaux declares.
+     * montant qui lui a ete reclame. La valeur est arretee au depot d'apres le
+     * referentiel (parametre FRAIS_DOSSIER_DRRRS / MMSI) -- voir
+     * DemandeMmsiService.arreterFraisDossier.
      */
     @Column(name = "frais_dossier", precision = 12, scale = 2)
     private BigDecimal fraisDossier;
@@ -190,19 +204,19 @@ public class DemandeMmsi extends Auditable implements Serializable {
     private List<BesoinMmsi> besoins;
 
     /**
-     * Le rapport technique d'instruction, un par dossier.
+     * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Remplace le tableau de controles que ce service avait herite du
-     * formulaire d'aeronef sans jamais pouvoir le remplir -- voir
-     * RapportTechnique. Ouvert au depot, renseigne pendant l'instruction, et
-     * jamais saisi par le demandeur.
+     * Le service ne l'ouvre plus : depuis l'alignement sur le reseau et l'USSD,
+     * le rapport technique est le PDF que produit l'evenement
+     * RapportTechniqueMmsi a partir de `conclusion`. La relation est gardee pour
+     * ne pas toucher a l'entite RapportTechnique, que d'autres types emploient.
      */
     @OneToOne(mappedBy = "demandeMmsi", fetch = FetchType.LAZY,
               cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private RapportTechnique rapportTechnique;
 
     /**
-     * L'autorisation d'exploitation, delivree pour le reseau ENTIER.
+     * L'attribution du MMSI, delivree pour le dossier.
      *
      * Une liste, et non une relation un-a-un : le titre peut etre reemis --
      * renouvellement, correction -- et l'historique doit rester lisible. C'est

@@ -18,22 +18,21 @@ import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
 import picosoft.biz.arcep.client.kernel.model.acl.Permission;
 import picosoft.biz.arcep.client.kernel.model.acl.AclObjectIdentity;
-import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.objects.PublicAttachementDto;
+import picosoft.biz.arcep.client.referentiel.ReferentielInterface;
+import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
+import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.MmsiErrors;
 import picosoft.biz.arcep.domain.mmsi.DemandeMmsi;
 import picosoft.biz.arcep.domain.shared.Commentaire;
-import picosoft.biz.arcep.domain.drrrs.RapportTechnique;
-import picosoft.biz.arcep.service.dto.RapportTechniqueDTO;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeMmsiRepository;
 import picosoft.biz.arcep.service.criteria.DemandeMmsiCriteria;
 import picosoft.biz.arcep.domain.mmsi.enumeration.*;
-import picosoft.biz.arcep.service.dto.DemandeMmsiDTO;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.domain.mmsi.enumeration.CategorieStation;
 import picosoft.biz.arcep.service.dto.BesoinMmsiDTO;
+import picosoft.biz.arcep.service.dto.DemandeMmsiDTO;
 import picosoft.biz.arcep.service.dto.DemandeMmsiInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeMmsiOutputDTO;
 import picosoft.biz.arcep.service.mapper.DemandeMmsiInputMapper;
@@ -48,10 +47,17 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
- * Service metier du dossier parent d'implantation.
+ * Service metier de la demande de numero d'identification du service mobile
+ * maritime (MMSI) pour station radioelectrique de navire.
+ *
+ * TRANSPOSE DE DemandeUssdService, lui-meme transpose de DemandeReseauService,
+ * le modele abouti du DRRRS : meme mecanique de circuit, ligne a ligne. Ne lui
+ * sont propres que les regles du formulaire (exigerPourSoumission), la cle des
+ * frais de dossier au referentiel (MMSI, faute d'annexe tarifaire) et les
+ * enfants a rattacher (les besoins coches). Une correction de la mecanique du
+ * reseau ou de l'USSD est a reporter ici.
  *
  * La transaction canonique reproduit celle de HomologationService :
  *   1. resoudre l'AclClass ;
@@ -75,6 +81,7 @@ public class DemandeMmsiService {
     private final KernelInterface kernelInterface;
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
+    private final ReferentielInterface referentielInterface;
 
     public DemandeMmsiService(DemandeMmsiRepository demandeMmsiRepository,
                                       DemandeMmsiQueryService demandeMmsiQueryService,
@@ -84,7 +91,8 @@ public class DemandeMmsiService {
                                       CommentaireRepository commentaireRepository,
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
-                                      CurrentUser currentUser) {
+                                      CurrentUser currentUser,
+                                      ReferentielInterface referentielInterface) {
         this.demandeMmsiRepository = demandeMmsiRepository;
         this.demandeMmsiQueryService = demandeMmsiQueryService;
         this.demandeMmsiMapper = demandeMmsiMapper;
@@ -94,6 +102,7 @@ public class DemandeMmsiService {
         this.kernelInterface = kernelInterface;
         this.workflowService = workflowService;
         this.currentUser = currentUser;
+        this.referentielInterface = referentielInterface;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -130,6 +139,24 @@ public class DemandeMmsiService {
         return demandeMmsiMapper.toDto(demandeMmsiRepository.save(entity));
     }
 
+    /**
+     * Pose l'etape courante et note qui traite le dossier.
+     *
+     * Transpose d'AsiService.updateStep, comme DemandeReseauService.updateStep.
+     * Le circuit n'est PAS sollicite : c'est un marquage, pas une transition.
+     * `sid` peut etre nul -- on retombe alors sur le SID de l'employe courant.
+     */
+    public DemandeMmsiDTO updateStep(Long id, Long step, String username, String sid) {
+        DemandeMmsi entity = demandeMmsiRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(MmsiErrors.OBJECT_NOT_FOUND,
+                        MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_FOUND));
+        entity.setStep(step);
+        entity.setAssignee(username);
+        entity.setTraitedBy(username);
+        entity.setSidTraitedBy(sid != null ? sid : currentUser.getEmployeSid());
+        return demandeMmsiMapper.toDto(demandeMmsiRepository.save(entity));
+    }
+
     public Page<DemandeMmsiDTO> findAll(DemandeMmsiCriteria criteria, Pageable pageable, Integer size) {
         return demandeMmsiQueryService.findByCriteria(criteria, pageable, size);
     }
@@ -144,11 +171,42 @@ public class DemandeMmsiService {
      * est precisement ce que la map `components` du circuit decrit.
      */
     public Optional<DemandeMmsiDTO> findOne(Long id) {
+        AclClass aclClass = aclClassOuNull();
         return demandeMmsiRepository.findById(id).map(entity -> {
             DemandeMmsiDTO dto = demandeMmsiMapper.toDto(entity);
-            dto.setUserPermission(permissionSur(entity.getId()));
+            dto.setUserPermission(permissionSur(aclClass, entity.getId()));
+
+            // L'IDENTITE ACL, et pas seulement la permission -- correctif du
+            // reseau du 24/09/2026. C'est cette lecture que le formulaire
+            // appelle (GET /demande-mmsis/{id}) : sans classId, le front ne
+            // demande jamais GetAllAttachement et « Pieces du dossier » reste
+            // vide. Une piece rattachee au kernel se demande par le couple
+            // (classId, objectId).
+            //
+            // Pose seulement si le kernel a repondu : on ne fabrique pas une
+            // identite qu'on n'a pas, meme vide.
+            if (aclClass != null) {
+                dto.setClassId(aclClass.getId());
+                dto.setClassName(aclClass.getClasse());
+            }
             return dto;
         });
+    }
+
+    /**
+     * La classe ACL du dossier MMSI, ou null si le kernel se tait.
+     *
+     * Resolue UNE fois par lecture : `findOne` en a besoin deux fois -- pour
+     * interroger checkSecurity et pour poser l'identite sur le DTO -- et deux
+     * appels rendraient la meme reponse au prix d'un aller-retour de plus.
+     */
+    private AclClass aclClassOuNull() {
+        try {
+            return kernelInterface.getaclClassByClassName(DemandeMmsi.class.getName());
+        } catch (Exception e) {
+            log.warn("classe ACL du dossier MMSI indisponible : {}", e.toString());
+            return null;
+        }
     }
 
     /**
@@ -160,11 +218,9 @@ public class DemandeMmsiService {
      * donnee qu'il n'a pas. Verrouiller sur un silence ferait passer une
      * panne d'infrastructure pour un refus de droits.
      */
-    private String permissionSur(Long id) {
-        if (id == null) { return null; }
+    private String permissionSur(AclClass aclClass, Long id) {
+        if (id == null || aclClass == null) { return null; }
         try {
-            AclClass aclClass = kernelInterface.getaclClassByClassName(DemandeMmsi.class.getName());
-            if (aclClass == null) { return null; }
             return kernelInterface.checkSecurity(aclClass.getSimpleName(), id, currentUser.getSid());
         } catch (Exception e) {
             log.warn("checkSecurity indisponible pour le dossier {} : {}", id, e.toString());
@@ -216,11 +272,11 @@ public class DemandeMmsiService {
     }
 
     /**
-     * Supprime le dossier et ses enfants structurels (client, demandeur, stations,
-     * sites, frequences) par cascade.
+     * Supprime le dossier et ses enfants structurels (demandeur, representant,
+     * besoins coches) par cascade.
      *
      * Refuse si le dossier est engage : un circuit demarre laisse une instance
-     * Flowable et des entrees ACL derriere lui, et une autorisation delivree est
+     * Flowable et des entrees ACL derriere lui, et une attribution delivree est
      * un document qui ne doit pas disparaitre en silence.
      */
     public void delete(Long id) {
@@ -232,62 +288,45 @@ public class DemandeMmsiService {
             throw new BadRequestAlertException(MmsiErrors.OBJECT_ENGAGED,
                     MmsiErrors.CLASS, MmsiErrors.OBJECT_ENGAGED);
         }
-        // Une autorisation delivree est un document officiel : le dossier qui la
+        // Une attribution delivree est un document officiel : le dossier qui la
         // porte ne s'efface pas, meme si son circuit est termine.
         if (entity.getAttestations() != null && !entity.getAttestations().isEmpty()) {
             throw new BadRequestAlertException(MmsiErrors.OBJECT_ENGAGED,
                     MmsiErrors.CLASS, MmsiErrors.OBJECT_ENGAGED);
         }
-        // Pas de garde par site : contrairement aux stations d'une demande
-        // d'implantation, les sites d'un reseau ne portent pas de circuit propre.
-        // Le reseau est autorise d'un bloc, et c'est le circuit du dossier -- teste
-        // juste au-dessus -- qui protege la suppression.
+        // Pas de garde par besoin : les cases cochees ne portent pas de circuit
+        // propre. Le MMSI est attribue au dossier, et c'est le circuit du dossier --
+        // teste juste au-dessus -- qui protege la suppression.
         demandeMmsiRepository.delete(entity);
     }
 
     // -------------------------------------------------------------- workflow
 
     /**
-     * Premier depot : cree le dossier et demarre le circuit parent.
-     */
-    /**
-     * Champs exiges pour SOUMETTRE, et seulement pour soumettre.
+     * Ce qui manque pour soumettre, enonce d'un seul coup.
      *
      * Ces contraintes ne peuvent pas vivre en @NotBlank sur le DTO : le meme DTO
-     * sert au brouillon, qui est legitimement partiel -- on ne perd pas une heure
-     * de saisie parce qu'une coordonnee manque. La distinction brouillon /
+     * sert au brouillon, qui est legitimement partiel. La distinction brouillon /
      * soumission n'existe qu'ici, au niveau du service.
-     *
-     * Le message nomme TOUT ce qui manque en une fois, plutot que de renvoyer
-     * l'utilisateur au premier champ vide et de recommencer au suivant.
-     */
-    /**
-     * Ce qui manque pour soumettre, enonce d'un seul coup.
      *
      * On rassemble TOUS les manques avant de repondre : renvoyer la premiere
      * erreur venue obligerait l'usager a soumettre autant de fois qu'il a
      * d'oublis.
+     *
+     * Seule methode de validation propre au formulaire MMSI, avec appartientAuBloc.
      */
     public void exigerPourSoumission(DemandeMmsiInputDTO input) {
         List<String> manques = new ArrayList<>();
 
-        if (input.getNatureDemande() == null) { manques.add("la nature de la demande"); }
-
-        // Le formulaire exige une copie de l'ancienne autorisation en cas de
-        // renouvellement : sans sa reference, l'instruction ne peut pas la retrouver.
-        if (input.getNatureDemande() == NatureDemande.RENOUVELLEMENT
-                && estVide(input.getReferenceAutorisationAnterieure())) {
-            manques.add("la reference de l'autorisation a renouveler");
-        }
-
-        // Le titulaire peut etre une societe ou un particulier. La raison sociale
+        // ----- le demandeur, rubrique 1
+        //
+        // Le demandeur peut etre une societe ou un particulier. La raison sociale
         // va dans `company`, le nom d'une personne physique dans `clientName` :
-        // n'exiger que le premier interdisait a un particulier de deposer, alors
-        // que le formulaire lui ouvre explicitement ce droit.
+        // n'exiger que le premier interdisait a un particulier de deposer.
         if (input.getClient() == null
                 || (estVide(input.getClient().getCompany())
                     && estVide(input.getClient().getClientName()))) {
-            manques.add("l'identite du titulaire du reseau");
+            manques.add("l'identite du demandeur");
         }
 
         // ----- le representant, rubrique 2
@@ -297,7 +336,7 @@ public class DemandeMmsiService {
         // les prenoms s'y fondent dans `applicantName`, comme chez ASI.
         ApplicantDTO r = input.getApplicant();
         if (r == null) {
-            manques.add("le representant de l'operateur");
+            manques.add("le representant de l'operateur ou de l'exploitant");
         } else {
             if (estVide(r.getApplicantName())) { manques.add("le representant : l'identite"); }
             if (estVide(r.getQualification())) { manques.add("le representant : la fonction"); }
@@ -305,40 +344,55 @@ public class DemandeMmsiService {
             if (estVide(r.getAddress()))       { manques.add("le representant : l'adresse permanente"); }
         }
 
-        // ----- la nature de la demande, rubrique 3
+        // ----- la nature de la demande
+        //
+        // ABSENTE DU FORMULAIRE OFFICIEL, qui n'a ni case « nouvelle demande »
+        // ni case « renouvellement ». Le dossier la porte pourtant, et l'ecran
+        // la pose a NOUVEAU par defaut : l'exiger ne bloque personne. Un
+        // renouvellement doit en revanche nommer le titre anterieur, sans quoi
+        // l'instruction ne peut pas le retrouver. Un seul message par manque :
+        // l'ancienne version annoncait deux fois « la nature de la demande ».
         if (input.getNatureDemande() == null) {
             manques.add("la nature de la demande");
+        } else if (input.getNatureDemande() == NatureDemande.RENOUVELLEMENT
+                && estVide(input.getReferenceAutorisationAnterieure())) {
+            manques.add("la reference de l'autorisation a renouveler");
         }
 
-        // ----- la categorie de station, rubrique 3
+        // ----- la caracteristique de la station, rubrique 3
+        //
+        // Quatre blocs mutuellement exclusifs, A a D : la categorie dit lequel,
+        // les cases cochees disent ce qui y est demande.
         if (input.getCategorie() == null) {
             manques.add("la categorie de station (navire, cotiere, aeronef ou aide a la navigation)");
         }
 
-        // ----- les cases cochees, rubrique 3
-        //
-        // Au moins une : un MMSI se demande pour un besoin precis, et un
-        // dossier qui n'en coche aucun ne dit pas lequel.
+        // Au moins une case : un MMSI se demande pour un besoin precis, et un
+        // dossier qui n'en coche aucune ne dit pas lequel.
         if (input.getBesoins() == null || input.getBesoins().isEmpty()) {
-            manques.add("au moins un besoin de communication (rubrique 3)");
-        } else if (input.getCategorie() != null) {
-            // COHERENCE ENTRE LE BLOC ET LES CASES.
-            //
-            // Le formulaire presente quatre blocs distincts ; cocher une case
-            // du bloc « aeronefs » apres avoir declare une station cotiere est
-            // une erreur de saisie que rien d'autre ne rattraperait. On la
-            // signale ici plutot que par une contrainte en base, qui aurait
-            // refuse les brouillons a moitie remplis.
-            String prefixe = prefixeDeCategorie(input.getCategorie());
-            for (BesoinMmsiDTO b : input.getBesoins()) {
+            manques.add("au moins un besoin coche (rubrique 3)");
+        } else {
+            for (int i = 0; i < input.getBesoins().size(); i++) {
+                BesoinMmsiDTO b = input.getBesoins().get(i);
                 if (b == null || b.getBesoin() == null) {
-                    manques.add("un besoin coche sans valeur");
-                } else if (!b.getBesoin().name().startsWith(prefixe)) {
-                    manques.add("le besoin " + b.getBesoin().name()
-                            + " n'appartient pas au bloc " + input.getCategorie());
+                    manques.add("le besoin n" + (i + 1) + " : la valeur");
+                } else if (input.getCategorie() != null
+                        && !appartientAuBloc(b.getBesoin(), input.getCategorie())) {
+                    // COHERENCE ENTRE LE BLOC ET LES CASES : cocher une case du
+                    // bloc « aeronefs » apres avoir declare une station cotiere
+                    // est une erreur de saisie que rien d'autre ne rattraperait.
+                    // Signalee ici plutot que par une contrainte en base, qui
+                    // aurait refuse les brouillons a moitie remplis.
+                    manques.add("un besoin du bloc " + input.getCategorie().name()
+                            + " a la place de " + b.getBesoin().name());
                 }
             }
         }
+
+        // Le MOBILE (nom, immatriculation) n'est PAS exige : le formulaire ne le
+        // nomme jamais, et les blocs C et D ne portent pas sur un navire. Le MMSI
+        // ATTRIBUE non plus : c'est le resultat du dossier, saisi a l'Etude
+        // Technique.
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
@@ -348,24 +402,22 @@ public class DemandeMmsiService {
     }
 
     /**
-     * Le prefixe des cases qui appartiennent au bloc d'une categorie.
+     * Vrai si la case cochee appartient au bloc de la categorie.
      *
      * Les valeurs de TypeBesoinMmsi sont nommees d'apres leur bloc : NAVIRE_,
-     * COTIERE_, AERONEF_, et pour le bloc D les prefixes ATON_ et ATIS. Le
-     * prefixe suffit donc a verifier l'appartenance, sans table de
-     * correspondance a maintenir a cote de l'enumeration -- ou elle aurait
-     * fini par diverger.
+     * COTIERE_, AERONEF_, et pour le bloc D ATON_ et ATIS. Le nom suffit donc,
+     * sans table de correspondance a maintenir a cote de l'enumeration -- ou
+     * elle aurait fini par diverger. Le bloc D, le seul a melanger deux formes,
+     * est controle lui aussi : l'ancienne version le laissait passer sans examen.
      */
-    private static String prefixeDeCategorie(CategorieStation categorie) {
+    private static boolean appartientAuBloc(TypeBesoinMmsi besoin, CategorieStation categorie) {
+        String nom = besoin.name();
         switch (categorie) {
-            case NAVIRE:  return "NAVIRE_";
-            case COTIERE: return "COTIERE_";
-            case AERONEF: return "AERONEF_";
-            // Le bloc D melange les prefixes ATON_ et ATIS : c'est la seule
-            // categorie dont les valeurs n'en partagent pas un seul. On rend
-            // le prefixe vide, donc on n'y verifie rien -- mieux vaut ne pas
-            // controler que controler faux.
-            default:      return "";
+            case NAVIRE:          return nom.startsWith("NAVIRE_");
+            case COTIERE:         return nom.startsWith("COTIERE_");
+            case AERONEF:         return nom.startsWith("AERONEF_");
+            case AIDE_NAVIGATION: return nom.startsWith("ATON_") || "ATIS".equals(nom);
+            default:              return true;
         }
     }
 
@@ -420,31 +472,94 @@ public class DemandeMmsiService {
         }
     }
 
-    /**
-     * Les frais de dossier, rubrique 9 du formulaire : un FORFAIT de
-     * 200 000 FCFA par mmsi.
-     *
-     * Pas de grille par service comme le reseau -- l'annexe de ce formulaire
-     * ne connait qu'un montant. Il est arrete au depot et conserve sur le
-     * dossier : un bareme qui change ne doit pas reecrire un dossier deja
-     * instruit.
-     */
+    /** Montant des frais de dossier MMSI dans le referentiel : type et cle du parametre. */
+    private static final String TYPE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
+    private static final String CLE_FRAIS_MMSI = "MMSI";
     private static final String DEVISE_PAR_DEFAUT = "XAF";
 
     /**
-     * Ce formulaire N'A PAS D'ANNEXE TARIFAIRE.
+     * Arrete le montant des frais de dossier, au DEPOT et une seule fois.
      *
-     * Frappant, parce qu'il partage mot pour mot la liste de pieces du
-     * formulaire de station a bord d'un navire, lequel facture 200 000 FCFA
-     * plus 700 000 par an. Le silence est peut-etre un oubli ; ce n'est pas a
-     * l'application de le combler. On ne pose donc aucun montant.
+     * Le formulaire MMSI n'a pas d'annexe tarifaire -- celui du navire, dont il
+     * partage la liste de pieces, en a une, mais elle ne s'applique pas ici : le
+     * montant est celui que tient le referentiel (parametre de type
+     * FRAIS_DOSSIER_DRRRS, cle MMSI, en XAF). Il est arrete ICI, et nulle part
+     * ailleurs : le laisser au navigateur reviendrait a laisser le demandeur
+     * fixer le prix de sa propre demande.
+     *
+     * Le montant n'est pose que s'il est absent : un dossier deja depose garde
+     * le sien, faute de quoi une revision du referentiel reecrirait le prix de
+     * dossiers deja instruits, voire deja payes.
+     *
+     * Un parametre absent ou illisible, ou un referentiel muet, ne bloque PAS le
+     * depot : le dossier part sans montant et c'est journalise (log.warn).
      */
     void arreterFraisDossier(DemandeMmsiInputDTO input) {
-        if (input.getDeviseFrais() == null) {
+        if (input.getFraisDossier() == null) {
+            input.setFraisDossier(fraisDossierDuReferentiel());
+        }
+        if (estVide(input.getDeviseFrais())) {
             input.setDeviseFrais(DEVISE_PAR_DEFAUT);
         }
     }
 
+    /**
+     * Le montant tenu par le referentiel, ou null s'il n'y est pas, s'il est
+     * illisible ou si le referentiel ne repond pas -- chaque cas est journalise.
+     */
+    private BigDecimal fraisDossierDuReferentiel() {
+        List<ParametreDTO> lignes;
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_FRAIS_DOSSIER, CLE_FRAIS_MMSI);
+            lignes = (page == null || page.getContent() == null) ? List.of() : page.getContent();
+        } catch (Exception e) {
+            log.warn("Frais de dossier MMSI : referentiel injoignable (parametre {} / {}) : {}. "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_MMSI, e.getMessage());
+            return null;
+        }
+
+        String valeur = lignes.stream()
+                .filter(p -> CLE_FRAIS_MMSI.equals(p.getCle()))
+                .map(ParametreDTO::getValeur)
+                .filter(v -> v != null && !v.isBlank())
+                .findFirst()
+                .orElse(null);
+        if (valeur == null) {
+            log.warn("Frais de dossier MMSI absents du referentiel (parametre {} / {}). "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_MMSI);
+            return null;
+        }
+
+        BigDecimal montant = montantOuNull(valeur);
+        if (montant == null) {
+            log.warn("Frais de dossier MMSI illisibles dans le referentiel (parametre {} / {}) : « {} ». "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_MMSI, valeur);
+        }
+        return montant;
+    }
+
+    /**
+     * « 50 000 » devient 50000 : les espaces, insecables compris, sont ignores.
+     * Tout autre caractere, ou un montant negatif, rend la valeur illisible (null).
+     */
+    private static BigDecimal montantOuNull(String valeur) {
+        StringBuilder chiffres = new StringBuilder();
+        for (char c : valeur.toCharArray()) {
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) {
+                chiffres.append(c);
+            }
+        }
+        try {
+            BigDecimal montant = new BigDecimal(chiffres.toString());
+            return montant.signum() < 0 ? null : montant;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Premier depot : cree le dossier et demarre le circuit processMmsi.
+     */
     public DemandeMmsiOutputDTO initAndSubmit(DemandeMmsiInputDTO input, AclClass aclClass) throws Exception {
         exigerPourSoumission(input);
         if (aclClass == null) {
@@ -470,10 +585,9 @@ public class DemandeMmsiService {
             output.setReference(entity.getReference());
         }
 
-        ouvrirRapportTechnique(entity);
-
         publierPiecesJointes(input, output, entity, aclClass);
 
+        output.setAgentDecision(currentUser.nomPourCommentaire());
         BpmJob bpmJob = workflowService._initAndNextTask(aclClass.getFwProcess(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -488,12 +602,10 @@ public class DemandeMmsiService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeMmsiOutputDTO submit(DemandeMmsiInputDTO input, AclClass aclClass) throws Exception {
-        exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(MmsiErrors.ACL_CLASS_NOT_FOUND,
                     MmsiErrors.CLASS, MmsiErrors.ACL_CLASS_NOT_FOUND);
         }
-        exigerPiecesObligatoires(input, aclClass);
         if (input.getId() == null) {
             throw new BadRequestAlertException(MmsiErrors.OBJECT_NOT_VALID,
                     MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_VALID);
@@ -502,6 +614,16 @@ public class DemandeMmsiService {
         DemandeMmsi entity = demandeMmsiRepository.findById(input.getId())
                 .orElseThrow(() -> new BadRequestAlertException(MmsiErrors.OBJECT_NOT_FOUND,
                         MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_FOUND));
+
+        // Le dossier complet n'est exige qu'a la saisie -- premiere tache, ou
+        // retour de la Numerotation. Aux etapes suivantes (Numerotation, Chef
+        // Centre, Technique...) l'agent decide sur un dossier deja complet et
+        // n'en renvoie pas forcement tout le graphe : comme isValidHomologation,
+        // on ne rejoue pas la validation de depot.
+        if (enSaisie(entity)) {
+            exigerPourSoumission(input);
+            exigerPiecesObligatoires(input, aclClass);
+        }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
         // seul. Repris d'AsiService.submitAsi : sans WRITE ni INH_WRITE la
@@ -531,6 +653,14 @@ public class DemandeMmsiService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
+        // La variable `data` que lisent les ecouteurs du circuit -- dont la decharge,
+        // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
+        output.setAgentDecision(currentUser.nomPourCommentaire());
+        // La fiche de facturation, produite sur le « Pour Validation » de l'Ordre de
+        // Recette, imprime le code comptable des frais de dossier tenu par le referentiel.
+        if (aLOrdreDeRecette(entity)) {
+            output.setCodeNatureFraisDossier(codeNatureFraisDossier());
+        }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -559,14 +689,73 @@ public class DemandeMmsiService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
-        // le brouillon n'est visible que de son auteur tant qu'il n'est pas soumis
+        // Le brouillon n'est visible que de son auteur TANT QU'IL N'EST PAS SOUMIS.
+        // Une fois le circuit demarre, les droits appartiennent au moteur : les
+        // reecrire ici retirerait le groupe de la tache en cours (ex. ChefCentre)
+        // et le dossier sortirait de ses listes « en cours ». Meme garde que
+        // HomologationService.saveHomologationAsDraft (wfProcessID == null).
+        boolean circuitDemarre = entity.getWfProcessID() != null;
         entity = persistAndApplySecurity(entity,
-                Arrays.asList(currentUser.getEmployeSid()), new ArrayList<>(), aclClass);
+                circuitDemarre ? null : Arrays.asList(currentUser.getEmployeSid()),
+                circuitDemarre ? null : new ArrayList<>(), aclClass);
 
         return demandeMmsiOutputMapper.toDto(entity);
     }
 
     // ------------------------------------------------------------- internes
+
+    /** Cle de la tache de saisie dans processMmsi.bpmn20.xml (meme id que processUssd et processReseau). */
+    private static final String TACHE_SAISIE = "Task_saisie";
+
+    /** Vrai si la tache active du dossier est la saisie (ou s'il n'a pas de tache active connue). */
+    private boolean enSaisie(DemandeMmsi entity) {
+        if (entity.getWfProcessID() == null) {
+            return true;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Établir l'Ordre de Recette » dans processMmsi.bpmn20.xml. */
+    private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
+
+    /** Code comptable des frais de dossier dans le referentiel (meme cle que le front). */
+    private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
+    private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER";
+
+    /** Vrai si la tache active du dossier est l'Ordre de Recette (la Comptabilite decide). */
+    private boolean aLOrdreDeRecette(DemandeMmsi entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * Le code nature des frais de dossier, tel que le referentiel le tient ; null
+     * s'il n'y est pas ou si le referentiel ne repond pas. La decision n'en depend
+     * pas : la fiche imprime alors « — » dans la colonne Code nature.
+     */
+    private String codeNatureFraisDossier() {
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_CODE_COMPTABLE, CLE_FRAIS_DOSSIER);
+            if (page == null || page.getContent() == null) {
+                return null;
+            }
+            return page.getContent().stream()
+                    .filter(p -> CLE_FRAIS_DOSSIER.equals(p.getCle()))
+                    .map(ParametreDTO::getValeur)
+                    .filter(v -> v != null && !v.isBlank())
+                    .map(String::trim)
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Code comptable {} injoignable dans le referentiel : {}. "
+                    + "La fiche de facturation l'imprimera « — ».", CLE_FRAIS_DOSSIER, e.getMessage());
+            return null;
+        }
+    }
 
     private DemandeMmsi toEntityOrLoad(DemandeMmsiInputDTO input) {
         if (input.getId() != null) {
@@ -639,66 +828,26 @@ public class DemandeMmsiService {
         return persiste;
     }
 
-
-    /**
-     * Pose les references retour sur tout le graphe avant persistance.
-     *
-     * Indispensable : la cascade PERSIST/MERGE ecrit bien les enfants, mais c'est
-     * l'enfant qui porte la FK. Sans ce cablage ils sont persistes en orphelins,
-     * et la reponse HTTP parait pourtant correcte puisqu'elle serialise le graphe
-     * en memoire, pas ce qui est relu de la base.
-     */
     /**
      * Repose la cle etrangere sur chaque enfant.
      *
      * MapStruct construit les enfants sans connaitre leur parent : sans ce
      * passage, la cascade les insererait avec une cle nulle et la base les
      * refuserait -- ou pire, les accepterait detaches du dossier.
-     */
-    /**
-     * Ouvre le rapport technique du dossier, s'il n'en a pas deja un.
      *
-     * Appele au depot, quand le circuit demarre : c'est la que l'instruction
-     * commence, donc que le rapport a lieu d'exister. Il est cree vide -- la
-     * conclusion est le travail de l'instructeur --, mais avec sa classe ACL
-     * et sa reference, sans lesquelles il ne pourrait pas porter de pieces.
-     *
-     * Silencieux si la classe n'est pas declaree au kernel : un referentiel
-     * incomplet ne doit pas faire echouer un depot. Le rapport sera ouvert au
-     * depot suivant, une fois la classe declaree.
+     * Le rapport technique n'est plus ouvert par ce service, mais la relation
+     * existe encore sur l'entite et dans les DTO : s'il en arrive un, il est
+     * rattache plutot que persiste orphelin.
      */
-    private void ouvrirRapportTechnique(DemandeMmsi entity) {
-        if (entity.getRapportTechnique() != null) {
-            return;
-        }
-        AclClass classeRapport =
-                kernelInterface.getaclClassByClassName(RapportTechnique.class.getName());
-        if (classeRapport == null) {
-            log.warn("classe ACL absente pour {} : rapport technique non ouvert",
-                    RapportTechnique.class.getName());
-            return;
-        }
-        RapportTechnique rapport = new RapportTechnique();
-        rapport.setClassId(classeRapport.getId());
-        rapport.setDateRapport(ZonedDateTime.now());
-        rapport.setReference(kernelInterface.getSequenceNumberByClass(
-                new JSONObject(new RapportTechniqueDTO()).toString(),
-                classeRapport.getClasse()));
-        rapport.setDemandeMmsi(entity);
-        entity.setRapportTechnique(rapport);
-    }
-
     private void rattacherEnfants(DemandeMmsi entity) {
         if (entity.getClient() != null) {
             entity.getClient().setDemandeMmsi(entity);
         }
         if (entity.getApplicant() != null) {
-
             entity.getApplicant().setDemandeMmsi(entity);
-
         }
         if (entity.getBesoins() != null) {
-            entity.getBesoins().forEach(e -> e.setDemandeMmsi(entity));
+            entity.getBesoins().forEach(b -> b.setDemandeMmsi(entity));
         }
         if (entity.getRapportTechnique() != null) {
             entity.getRapportTechnique().setDemandeMmsi(entity);

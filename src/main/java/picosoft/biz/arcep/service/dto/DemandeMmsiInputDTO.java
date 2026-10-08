@@ -36,9 +36,8 @@ public class DemandeMmsiInputDTO implements Serializable {
     private String statutDossier;
 
     /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
+     * Pose par le front. Le circuit ne le teste plus depuis le retrait de
+     * Gw_signataire (processMmsi transpose de processUssd, lui-meme de processReseau v27).
      */
     private String typeDossier;
 
@@ -57,6 +56,9 @@ public class DemandeMmsiInputDTO implements Serializable {
 
     private String referenceAutorisationAnterieure;
 
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
     private BigDecimal fraisDossier;
 
     private String deviseFrais;
@@ -65,12 +67,13 @@ public class DemandeMmsiInputDTO implements Serializable {
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 3 : les besoins coches, dans le bloc de la categorie. */
     private List<BesoinMmsiDTO> besoins;
 
     /**
-     * Le rapport d'instruction. Renseigne par l'ARCEP, jamais par le
-     * demandeur -- voir RapportTechnique.
+     * Ancien rapport d'instruction (entite RapportTechnique). Le service ne
+     * l'ouvre plus : le rapport technique sort de `conclusion` par l'evenement
+     * RapportTechniqueMmsi, comme pour le reseau et l'USSD.
      */
     private RapportTechniqueDTO rapportTechnique;
 
