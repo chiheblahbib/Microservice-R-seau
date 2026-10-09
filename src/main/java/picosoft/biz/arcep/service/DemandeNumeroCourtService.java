@@ -18,24 +18,21 @@ import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
 import picosoft.biz.arcep.client.kernel.model.acl.Permission;
 import picosoft.biz.arcep.client.kernel.model.acl.AclObjectIdentity;
-import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.objects.PublicAttachementDto;
+import picosoft.biz.arcep.client.referentiel.ReferentielInterface;
+import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
+import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.NumeroCourtErrors;
 import picosoft.biz.arcep.domain.numerocourt.DemandeNumeroCourt;
 import picosoft.biz.arcep.domain.shared.Commentaire;
-import picosoft.biz.arcep.domain.drrrs.RapportTechnique;
-import picosoft.biz.arcep.service.dto.RapportTechniqueDTO;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeNumeroCourtRepository;
 import picosoft.biz.arcep.service.criteria.DemandeNumeroCourtCriteria;
 import picosoft.biz.arcep.domain.numerocourt.enumeration.*;
-import picosoft.biz.arcep.service.dto.DemandeNumeroCourtDTO;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.domain.numerocourt.enumeration.ModeExploitation;
-import picosoft.biz.arcep.domain.numerocourt.enumeration.NatureActivite;
-import picosoft.biz.arcep.domain.numerocourt.enumeration.TypeNumeroCourt;
 import picosoft.biz.arcep.service.dto.NumeroRattachementCourtDTO;
+import picosoft.biz.arcep.service.dto.DemandeNumeroCourtDTO;
 import picosoft.biz.arcep.service.dto.DemandeNumeroCourtInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeNumeroCourtOutputDTO;
 import picosoft.biz.arcep.service.mapper.DemandeNumeroCourtInputMapper;
@@ -50,10 +47,17 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
- * Service metier du dossier parent d'implantation.
+ * Service metier de la demande d'attribution d'un numero court.
+ *
+ * TRANSPOSE DE DemandeUssdService, lui-meme transpose de DemandeReseauService,
+ * le modele abouti du DRRRS : meme mecanique de circuit, ligne a ligne. Ne lui
+ * sont propres que les regles du formulaire (exigerPourSoumission), la
+ * redevance annuelle de l'annexe TARIFS (arreterRedevanceAnnuelle) et les
+ * enfants a rattacher (les numeros de rattachement). Le montant des frais de
+ * dossier vient du referentiel, comme pour l'USSD. Une correction de la
+ * mecanique du reseau ou de l'USSD est a reporter ici.
  *
  * La transaction canonique reproduit celle de HomologationService :
  *   1. resoudre l'AclClass ;
@@ -77,6 +81,7 @@ public class DemandeNumeroCourtService {
     private final KernelInterface kernelInterface;
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
+    private final ReferentielInterface referentielInterface;
 
     public DemandeNumeroCourtService(DemandeNumeroCourtRepository demandeNumeroCourtRepository,
                                       DemandeNumeroCourtQueryService demandeNumeroCourtQueryService,
@@ -86,7 +91,8 @@ public class DemandeNumeroCourtService {
                                       CommentaireRepository commentaireRepository,
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
-                                      CurrentUser currentUser) {
+                                      CurrentUser currentUser,
+                                      ReferentielInterface referentielInterface) {
         this.demandeNumeroCourtRepository = demandeNumeroCourtRepository;
         this.demandeNumeroCourtQueryService = demandeNumeroCourtQueryService;
         this.demandeNumeroCourtMapper = demandeNumeroCourtMapper;
@@ -96,6 +102,7 @@ public class DemandeNumeroCourtService {
         this.kernelInterface = kernelInterface;
         this.workflowService = workflowService;
         this.currentUser = currentUser;
+        this.referentielInterface = referentielInterface;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -132,6 +139,24 @@ public class DemandeNumeroCourtService {
         return demandeNumeroCourtMapper.toDto(demandeNumeroCourtRepository.save(entity));
     }
 
+    /**
+     * Pose l'etape courante et note qui traite le dossier.
+     *
+     * Transpose d'AsiService.updateStep, comme DemandeReseauService.updateStep.
+     * Le circuit n'est PAS sollicite : c'est un marquage, pas une transition.
+     * `sid` peut etre nul -- on retombe alors sur le SID de l'employe courant.
+     */
+    public DemandeNumeroCourtDTO updateStep(Long id, Long step, String username, String sid) {
+        DemandeNumeroCourt entity = demandeNumeroCourtRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(NumeroCourtErrors.OBJECT_NOT_FOUND,
+                        NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_FOUND));
+        entity.setStep(step);
+        entity.setAssignee(username);
+        entity.setTraitedBy(username);
+        entity.setSidTraitedBy(sid != null ? sid : currentUser.getEmployeSid());
+        return demandeNumeroCourtMapper.toDto(demandeNumeroCourtRepository.save(entity));
+    }
+
     public Page<DemandeNumeroCourtDTO> findAll(DemandeNumeroCourtCriteria criteria, Pageable pageable, Integer size) {
         return demandeNumeroCourtQueryService.findByCriteria(criteria, pageable, size);
     }
@@ -146,11 +171,42 @@ public class DemandeNumeroCourtService {
      * est precisement ce que la map `components` du circuit decrit.
      */
     public Optional<DemandeNumeroCourtDTO> findOne(Long id) {
+        AclClass aclClass = aclClassOuNull();
         return demandeNumeroCourtRepository.findById(id).map(entity -> {
             DemandeNumeroCourtDTO dto = demandeNumeroCourtMapper.toDto(entity);
-            dto.setUserPermission(permissionSur(entity.getId()));
+            dto.setUserPermission(permissionSur(aclClass, entity.getId()));
+
+            // L'IDENTITE ACL, et pas seulement la permission -- correctif du
+            // reseau du 24/09/2026. C'est cette lecture que le formulaire
+            // appelle (GET /demande-numerocourts/{id}) : sans classId, le front ne
+            // demande jamais GetAllAttachement et « Pieces du dossier » reste
+            // vide. Une piece rattachee au kernel se demande par le couple
+            // (classId, objectId).
+            //
+            // Pose seulement si le kernel a repondu : on ne fabrique pas une
+            // identite qu'on n'a pas, meme vide.
+            if (aclClass != null) {
+                dto.setClassId(aclClass.getId());
+                dto.setClassName(aclClass.getClasse());
+            }
             return dto;
         });
+    }
+
+    /**
+     * La classe ACL du dossier de numero court, ou null si le kernel se tait.
+     *
+     * Resolue UNE fois par lecture : `findOne` en a besoin deux fois -- pour
+     * interroger checkSecurity et pour poser l'identite sur le DTO -- et deux
+     * appels rendraient la meme reponse au prix d'un aller-retour de plus.
+     */
+    private AclClass aclClassOuNull() {
+        try {
+            return kernelInterface.getaclClassByClassName(DemandeNumeroCourt.class.getName());
+        } catch (Exception e) {
+            log.warn("classe ACL du dossier de numero court indisponible : {}", e.toString());
+            return null;
+        }
     }
 
     /**
@@ -162,11 +218,9 @@ public class DemandeNumeroCourtService {
      * donnee qu'il n'a pas. Verrouiller sur un silence ferait passer une
      * panne d'infrastructure pour un refus de droits.
      */
-    private String permissionSur(Long id) {
-        if (id == null) { return null; }
+    private String permissionSur(AclClass aclClass, Long id) {
+        if (id == null || aclClass == null) { return null; }
         try {
-            AclClass aclClass = kernelInterface.getaclClassByClassName(DemandeNumeroCourt.class.getName());
-            if (aclClass == null) { return null; }
             return kernelInterface.checkSecurity(aclClass.getSimpleName(), id, currentUser.getSid());
         } catch (Exception e) {
             log.warn("checkSecurity indisponible pour le dossier {} : {}", id, e.toString());
@@ -218,11 +272,11 @@ public class DemandeNumeroCourtService {
     }
 
     /**
-     * Supprime le dossier et ses enfants structurels (client, demandeur, stations,
-     * sites, frequences) par cascade.
+     * Supprime le dossier et ses enfants structurels (operateur, representant,
+     * numeros de rattachement) par cascade.
      *
      * Refuse si le dossier est engage : un circuit demarre laisse une instance
-     * Flowable et des entrees ACL derriere lui, et une autorisation delivree est
+     * Flowable et des entrees ACL derriere lui, et une attribution delivree est
      * un document qui ne doit pas disparaitre en silence.
      */
     public void delete(Long id) {
@@ -234,62 +288,45 @@ public class DemandeNumeroCourtService {
             throw new BadRequestAlertException(NumeroCourtErrors.OBJECT_ENGAGED,
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_ENGAGED);
         }
-        // Une autorisation delivree est un document officiel : le dossier qui la
+        // Une attribution delivree est un document officiel : le dossier qui la
         // porte ne s'efface pas, meme si son circuit est termine.
         if (entity.getAttestations() != null && !entity.getAttestations().isEmpty()) {
             throw new BadRequestAlertException(NumeroCourtErrors.OBJECT_ENGAGED,
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_ENGAGED);
         }
-        // Pas de garde par site : contrairement aux stations d'une demande
-        // d'implantation, les sites d'un reseau ne portent pas de circuit propre.
-        // Le reseau est autorise d'un bloc, et c'est le circuit du dossier -- teste
-        // juste au-dessus -- qui protege la suppression.
+        // Pas de garde par numero de rattachement : ces numeros ne portent pas de
+        // circuit propre. Le numero court est attribue d'un bloc, et c'est le
+        // circuit du dossier -- teste juste au-dessus -- qui protege la suppression.
         demandeNumeroCourtRepository.delete(entity);
     }
 
     // -------------------------------------------------------------- workflow
 
     /**
-     * Premier depot : cree le dossier et demarre le circuit parent.
-     */
-    /**
-     * Champs exiges pour SOUMETTRE, et seulement pour soumettre.
+     * Ce qui manque pour soumettre, enonce d'un seul coup.
      *
      * Ces contraintes ne peuvent pas vivre en @NotBlank sur le DTO : le meme DTO
-     * sert au brouillon, qui est legitimement partiel -- on ne perd pas une heure
-     * de saisie parce qu'une coordonnee manque. La distinction brouillon /
+     * sert au brouillon, qui est legitimement partiel. La distinction brouillon /
      * soumission n'existe qu'ici, au niveau du service.
-     *
-     * Le message nomme TOUT ce qui manque en une fois, plutot que de renvoyer
-     * l'utilisateur au premier champ vide et de recommencer au suivant.
-     */
-    /**
-     * Ce qui manque pour soumettre, enonce d'un seul coup.
      *
      * On rassemble TOUS les manques avant de repondre : renvoyer la premiere
      * erreur venue obligerait l'usager a soumettre autant de fois qu'il a
-     * d'oublis.
+     * d'oublis. Chaque manque n'est nomme qu'une fois.
+     *
+     * Seule methode de validation propre au formulaire du numero court.
      */
     public void exigerPourSoumission(DemandeNumeroCourtInputDTO input) {
         List<String> manques = new ArrayList<>();
 
-        if (input.getNatureDemande() == null) { manques.add("la nature de la demande"); }
-
-        // Le formulaire exige une copie de l'ancienne autorisation en cas de
-        // renouvellement : sans sa reference, l'instruction ne peut pas la retrouver.
-        if (input.getNatureDemande() == NatureDemande.RENOUVELLEMENT
-                && estVide(input.getReferenceAutorisationAnterieure())) {
-            manques.add("la reference de l'autorisation a renouveler");
-        }
-
+        // ----- l'operateur, rubrique 1
+        //
         // Le titulaire peut etre une societe ou un particulier. La raison sociale
         // va dans `company`, le nom d'une personne physique dans `clientName` :
-        // n'exiger que le premier interdisait a un particulier de deposer, alors
-        // que le formulaire lui ouvre explicitement ce droit.
+        // n'exiger que le premier interdisait a un particulier de deposer.
         if (input.getClient() == null
                 || (estVide(input.getClient().getCompany())
                     && estVide(input.getClient().getClientName()))) {
-            manques.add("l'identite du titulaire du reseau");
+            manques.add("l'identite de l'operateur");
         }
 
         // ----- le representant, rubrique 2
@@ -310,6 +347,12 @@ public class DemandeNumeroCourtService {
         // ----- la nature de la demande, rubrique 3
         if (input.getNatureDemande() == null) {
             manques.add("la nature de la demande");
+        } else if (input.getNatureDemande() == NatureDemande.RENOUVELLEMENT
+                && estVide(input.getReferenceAutorisationAnterieure())) {
+            // Le formulaire exige une copie de la decision en cas de
+            // renouvellement (piece k) : sans sa reference, l'instruction ne
+            // peut pas la retrouver.
+            manques.add("la reference de l'autorisation a renouveler");
         }
 
         // ----- la nature de l'activite, rubrique 3
@@ -326,19 +369,8 @@ public class DemandeNumeroCourtService {
 
         // ----- la specification de services, rubrique 4
         if (input.getTypeNumero() == null) {
-            // Sans lui, aucune redevance ne peut etre arretee.
+            // Sans lui, aucune redevance annuelle ne peut etre arretee.
             manques.add("le type de numero (classique ou gold)");
-        }
-        if (input.getTypeExploitation() == null) {
-            manques.add("le type d'exploitation");
-        }
-        if (input.getModeExploitation() == null) {
-            manques.add("le mode d'exploitation (numero normal ou vert)");
-        } else if (input.getModeExploitation() == ModeExploitation.NORMAL
-                && input.getTypeFacturation() == null) {
-            // Un numero normal fait payer l'appelant : il faut dire comment.
-            // La question ne se pose pas pour un numero vert.
-            manques.add("le type de facturation du numero normal");
         }
 
         // Au moins un numero de rattachement : un numero court qui n'aboutit
@@ -352,6 +384,18 @@ public class DemandeNumeroCourtService {
                     manques.add("le numero de rattachement n" + (i + 1));
                 }
             }
+        }
+
+        if (input.getTypeExploitation() == null) {
+            manques.add("le type d'exploitation");
+        }
+        if (input.getModeExploitation() == null) {
+            manques.add("le mode d'exploitation (numero normal ou vert)");
+        } else if (input.getModeExploitation() == ModeExploitation.NORMAL
+                && input.getTypeFacturation() == null) {
+            // Un numero normal fait payer l'appelant : il faut dire comment.
+            // La question ne se pose pas pour un numero vert.
+            manques.add("le type de facturation du numero normal");
         }
 
         // ----- le trafic, rubrique 4 : quatre cases, au moins une cochee
@@ -429,50 +473,158 @@ public class DemandeNumeroCourtService {
         }
     }
 
+    /** Montant des frais de dossier du numero court dans le referentiel : type et cle du parametre. */
+    private static final String TYPE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
+    private static final String CLE_FRAIS_NUMEROCOURT = "NUMEROCOURT";
+    private static final String DEVISE_PAR_DEFAUT = "XAF";
+
     /**
-     * Les frais de dossier, rubrique 9 du formulaire : un FORFAIT de
-     * 200 000 FCFA par numerocourt.
+     * Arrete le montant des frais de dossier, au DEPOT et une seule fois.
      *
-     * Pas de grille par service comme le reseau -- l'annexe de ce formulaire
-     * ne connait qu'un montant. Il est arrete au depot et conserve sur le
-     * dossier : un bareme qui change ne doit pas reecrire un dossier deja
-     * instruit.
+     * Le formulaire du numero court ne chiffre pas les frais de dossier (il en
+     * reclame seulement le recu, piece j) : le montant est celui que tient le
+     * referentiel (parametre de type FRAIS_DOSSIER_DRRRS, cle NUMEROCOURT, en
+     * XAF). Il est arrete ICI, et nulle part ailleurs : le laisser au navigateur
+     * reviendrait a laisser le demandeur fixer le prix de sa propre demande.
+     *
+     * Le montant n'est pose que s'il est absent : un dossier deja depose garde
+     * le sien, faute de quoi une revision du referentiel reecrirait le prix de
+     * dossiers deja instruits, voire deja payes.
+     *
+     * Un parametre absent ou illisible, ou un referentiel muet, ne bloque PAS le
+     * depot : le dossier part sans montant et c'est journalise (log.warn).
+     *
+     * La REDEVANCE ANNUELLE de l'annexe TARIFS n'entre pas dans ce calcul : c'est
+     * le loyer du numero attribue, pas un frais de dossier -- voir
+     * arreterRedevanceAnnuelle.
      */
+    void arreterFraisDossier(DemandeNumeroCourtInputDTO input) {
+        if (input.getFraisDossier() == null) {
+            input.setFraisDossier(fraisDossierDuReferentiel());
+        }
+        if (estVide(input.getDeviseFrais())) {
+            input.setDeviseFrais(DEVISE_PAR_DEFAUT);
+        }
+    }
+
     /**
-     * L'annexe tarifaire, qui ne connait que deux lignes :
+     * Le montant tenu par le referentiel, ou null s'il n'y est pas, s'il est
+     * illisible ou si le referentiel ne repond pas -- chaque cas est journalise.
+     */
+    private BigDecimal fraisDossierDuReferentiel() {
+        List<ParametreDTO> lignes;
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_FRAIS_DOSSIER, CLE_FRAIS_NUMEROCOURT);
+            lignes = (page == null || page.getContent() == null) ? List.of() : page.getContent();
+        } catch (Exception e) {
+            log.warn("Frais de dossier numero court : referentiel injoignable (parametre {} / {}) : {}. "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_NUMEROCOURT, e.getMessage());
+            return null;
+        }
+
+        String valeur = lignes.stream()
+                .filter(p -> CLE_FRAIS_NUMEROCOURT.equals(p.getCle()))
+                .map(ParametreDTO::getValeur)
+                .filter(v -> v != null && !v.isBlank())
+                .findFirst()
+                .orElse(null);
+        if (valeur == null) {
+            log.warn("Frais de dossier numero court absents du referentiel (parametre {} / {}). "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_NUMEROCOURT);
+            return null;
+        }
+
+        BigDecimal montant = montantOuNull(valeur);
+        if (montant == null) {
+            log.warn("Frais de dossier numero court illisibles dans le referentiel (parametre {} / {}) : « {} ». "
+                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_NUMEROCOURT, valeur);
+        }
+        return montant;
+    }
+
+    /**
+     * « 50 000 » devient 50000 : les espaces, insecables compris, sont ignores.
+     * Tout autre caractere, ou un montant negatif, rend la valeur illisible (null).
+     */
+    private static BigDecimal montantOuNull(String valeur) {
+        StringBuilder chiffres = new StringBuilder();
+        for (char c : valeur.toCharArray()) {
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) {
+                chiffres.append(c);
+            }
+        }
+        try {
+            BigDecimal montant = new BigDecimal(chiffres.toString());
+            return montant.signum() < 0 ? null : montant;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * L'annexe TARIFS du formulaire, qui ne connait que deux lignes :
      *
      *     Classique    4 000 000 FCFA de redevance annuelle
      *     Gold        10 000 000 FCFA de redevance annuelle
      *
-     * Pas de frais de DOSSIER : l'annexe n'en porte pas. `fraisDossier` reste
-     * donc vide -- y recopier la redevance melangerait deux choses que le
-     * formulaire distingue, un droit d'entree et un loyer annuel.
+     * C'est le loyer du numero attribue, distinct des frais de dossier (que
+     * porte l'ordre de recette) : y recopier l'un dans l'autre melangerait deux
+     * choses que le formulaire distingue, un droit d'entree et un loyer annuel.
      */
     private static final BigDecimal REDEVANCE_CLASSIQUE = new BigDecimal("4000000");
     private static final BigDecimal REDEVANCE_GOLD = new BigDecimal("10000000");
-    private static final String DEVISE_PAR_DEFAUT = "XAF";
 
     /**
-     * Arrete la redevance annuelle, une fois pour toutes.
+     * Arrete la redevance annuelle, au DEPOT et une seule fois -- PROPRE AU
+     * NUMERO COURT, l'USSD n'ayant pas d'annexe tarifaire.
      *
      * Ne fait rien si elle est deja posee : un dossier repris garde le montant
-     * qui lui a ete reclame, meme si le bareme a change depuis.
+     * qui lui a ete annonce, meme si le bareme a change depuis. Seule exception,
+     * un CHANGEMENT DE TYPE de numero -- voir suivreLeTypeDeNumero.
      *
      * Sans type de numero, on ne pose RIEN : la soumission l'exige de toute
-     * facon, et deviner « classique » ferait facturer 4 millions un gold a
-     * 10.
+     * facon, et deviner « classique » ferait annoncer 4 millions pour un gold
+     * a 10.
      */
-    void arreterFraisDossier(DemandeNumeroCourtInputDTO input) {
+    void arreterRedevanceAnnuelle(DemandeNumeroCourtInputDTO input) {
         if (input.getRedevanceAnnuelle() == null && input.getTypeNumero() != null) {
             input.setRedevanceAnnuelle(
                     input.getTypeNumero() == TypeNumeroCourt.GOLD
                             ? REDEVANCE_GOLD : REDEVANCE_CLASSIQUE);
         }
-        if (input.getDeviseFrais() == null) {
-            input.setDeviseFrais(DEVISE_PAR_DEFAUT);
+    }
+
+    /**
+     * La redevance deja arretee suit le type de numero quand il CHANGE.
+     *
+     * Un dossier depose peut revenir a la saisie (« Pour Verification » de la
+     * Numerotation, « Retourner » vers le deposant web) : la rubrique 4 y est
+     * de nouveau modifiable. Le front n'envoie jamais la redevance et le
+     * partialUpdate ignore les null : sans ce recalcul, un dossier passe de
+     * classique a gold garderait ses 4 millions, et le dossier, le rapport
+     * technique et l'attestation annonceraient « Gold » a 4 000 000 FCFA.
+     *
+     * A appeler AVANT le partialUpdate, tant que l'entite porte encore
+     * l'ancien type : dans submit ET dans toEntityOrLoad, car un brouillon
+     * enregistre entre le retour et la soumission ecrit deja le nouveau type,
+     * et submit ne verrait alors plus de changement.
+     *
+     * Un type inchange laisse le montant tel quel : un dossier repris garde
+     * celui qui lui a ete annonce. Un dossier sans redevance (brouillon jamais
+     * depose) n'est pas touche : elle s'arrete au depot, pas avant.
+     */
+    private void suivreLeTypeDeNumero(DemandeNumeroCourt entity, DemandeNumeroCourtInputDTO input) {
+        if (entity.getRedevanceAnnuelle() != null
+                && input.getTypeNumero() != null
+                && input.getTypeNumero() != entity.getTypeNumero()) {
+            input.setRedevanceAnnuelle(null);
+            arreterRedevanceAnnuelle(input);
         }
     }
 
+    /**
+     * Premier depot : cree le dossier et demarre le circuit processNumeroCourt.
+     */
     public DemandeNumeroCourtOutputDTO initAndSubmit(DemandeNumeroCourtInputDTO input, AclClass aclClass) throws Exception {
         exigerPourSoumission(input);
         if (aclClass == null) {
@@ -484,6 +636,7 @@ public class DemandeNumeroCourtService {
         input.setCreatedDate(ZonedDateTime.now());
         input.setSendedDate(ZonedDateTime.now());
         arreterFraisDossier(input);
+        arreterRedevanceAnnuelle(input);
 
         DemandeNumeroCourt entity = toEntityOrLoad(input);
         entity = demandeNumeroCourtRepository.save(entity);
@@ -498,10 +651,9 @@ public class DemandeNumeroCourtService {
             output.setReference(entity.getReference());
         }
 
-        ouvrirRapportTechnique(entity);
-
         publierPiecesJointes(input, output, entity, aclClass);
 
+        output.setAgentDecision(currentUser.nomPourCommentaire());
         BpmJob bpmJob = workflowService._initAndNextTask(aclClass.getFwProcess(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -516,12 +668,10 @@ public class DemandeNumeroCourtService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeNumeroCourtOutputDTO submit(DemandeNumeroCourtInputDTO input, AclClass aclClass) throws Exception {
-        exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(NumeroCourtErrors.ACL_CLASS_NOT_FOUND,
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.ACL_CLASS_NOT_FOUND);
         }
-        exigerPiecesObligatoires(input, aclClass);
         if (input.getId() == null) {
             throw new BadRequestAlertException(NumeroCourtErrors.OBJECT_NOT_VALID,
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_VALID);
@@ -530,6 +680,16 @@ public class DemandeNumeroCourtService {
         DemandeNumeroCourt entity = demandeNumeroCourtRepository.findById(input.getId())
                 .orElseThrow(() -> new BadRequestAlertException(NumeroCourtErrors.OBJECT_NOT_FOUND,
                         NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_FOUND));
+
+        // Le dossier complet n'est exige qu'a la saisie -- premiere tache, ou
+        // retour de la Numerotation. Aux etapes suivantes (Numerotation, Chef
+        // Centre, Technique...) l'agent decide sur un dossier deja complet et
+        // n'en renvoie pas forcement tout le graphe : comme isValidHomologation,
+        // on ne rejoue pas la validation de depot.
+        if (enSaisie(entity)) {
+            exigerPourSoumission(input);
+            exigerPiecesObligatoires(input, aclClass);
+        }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
         // seul. Repris d'AsiService.submitAsi : sans WRITE ni INH_WRITE la
@@ -550,6 +710,12 @@ public class DemandeNumeroCourtService {
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_AUTHORIZED);
         }
 
+        // Le numero attribue (champ simple) et la conclusion, saisis a l'Etude
+        // technique, arrivent ici avec le reste du graphe, comme les
+        // codes[].codeAttribue de l'USSD.
+        // Un type de numero change au retour a la saisie emporte la redevance
+        // (avant le partialUpdate, qui ecraserait l'ancien type).
+        suivreLeTypeDeNumero(entity, input);
         demandeNumeroCourtInputMapper.partialUpdate(entity, input);
         entity = demandeNumeroCourtRepository.save(entity);
 
@@ -559,6 +725,14 @@ public class DemandeNumeroCourtService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
+        // La variable `data` que lisent les ecouteurs du circuit -- dont la decharge,
+        // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
+        output.setAgentDecision(currentUser.nomPourCommentaire());
+        // La fiche de facturation, produite sur le « Pour Validation » de l'Ordre de
+        // Recette, imprime le code comptable des frais de dossier tenu par le referentiel.
+        if (aLOrdreDeRecette(entity)) {
+            output.setCodeNatureFraisDossier(codeNatureFraisDossier());
+        }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -587,20 +761,81 @@ public class DemandeNumeroCourtService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
-        // le brouillon n'est visible que de son auteur tant qu'il n'est pas soumis
+        // Le brouillon n'est visible que de son auteur TANT QU'IL N'EST PAS SOUMIS.
+        // Une fois le circuit demarre, les droits appartiennent au moteur : les
+        // reecrire ici retirerait le groupe de la tache en cours (ex. ChefCentre)
+        // et le dossier sortirait de ses listes « en cours ». Meme garde que
+        // HomologationService.saveHomologationAsDraft (wfProcessID == null).
+        boolean circuitDemarre = entity.getWfProcessID() != null;
         entity = persistAndApplySecurity(entity,
-                Arrays.asList(currentUser.getEmployeSid()), new ArrayList<>(), aclClass);
+                circuitDemarre ? null : Arrays.asList(currentUser.getEmployeSid()),
+                circuitDemarre ? null : new ArrayList<>(), aclClass);
 
         return demandeNumeroCourtOutputMapper.toDto(entity);
     }
 
     // ------------------------------------------------------------- internes
 
+    /** Cle de la tache de saisie dans processNumeroCourt.bpmn20.xml (meme id que processReseau). */
+    private static final String TACHE_SAISIE = "Task_saisie";
+
+    /** Vrai si la tache active du dossier est la saisie (ou s'il n'a pas de tache active connue). */
+    private boolean enSaisie(DemandeNumeroCourt entity) {
+        if (entity.getWfProcessID() == null) {
+            return true;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Établir l'Ordre de Recette » dans processNumeroCourt.bpmn20.xml. */
+    private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
+
+    /** Code comptable des frais de dossier dans le referentiel (meme cle que le front). */
+    private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
+    private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER";
+
+    /** Vrai si la tache active du dossier est l'Ordre de Recette (la Comptabilite decide). */
+    private boolean aLOrdreDeRecette(DemandeNumeroCourt entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * Le code nature des frais de dossier, tel que le referentiel le tient ; null
+     * s'il n'y est pas ou si le referentiel ne repond pas. La decision n'en depend
+     * pas : la fiche imprime alors « — » dans la colonne Code nature.
+     */
+    private String codeNatureFraisDossier() {
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_CODE_COMPTABLE, CLE_FRAIS_DOSSIER);
+            if (page == null || page.getContent() == null) {
+                return null;
+            }
+            return page.getContent().stream()
+                    .filter(p -> CLE_FRAIS_DOSSIER.equals(p.getCle()))
+                    .map(ParametreDTO::getValeur)
+                    .filter(v -> v != null && !v.isBlank())
+                    .map(String::trim)
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Code comptable {} injoignable dans le referentiel : {}. "
+                    + "La fiche de facturation l'imprimera « — ».", CLE_FRAIS_DOSSIER, e.getMessage());
+            return null;
+        }
+    }
+
     private DemandeNumeroCourt toEntityOrLoad(DemandeNumeroCourtInputDTO input) {
         if (input.getId() != null) {
             Optional<DemandeNumeroCourt> existant = demandeNumeroCourtRepository.findById(input.getId());
             if (existant.isPresent()) {
                 DemandeNumeroCourt entity = existant.get();
+                // Brouillon d'un dossier revenu a la saisie : voir suivreLeTypeDeNumero.
+                suivreLeTypeDeNumero(entity, input);
                 demandeNumeroCourtInputMapper.partialUpdate(entity, input);
                 return entity;
             }
@@ -667,66 +902,26 @@ public class DemandeNumeroCourtService {
         return persiste;
     }
 
-
-    /**
-     * Pose les references retour sur tout le graphe avant persistance.
-     *
-     * Indispensable : la cascade PERSIST/MERGE ecrit bien les enfants, mais c'est
-     * l'enfant qui porte la FK. Sans ce cablage ils sont persistes en orphelins,
-     * et la reponse HTTP parait pourtant correcte puisqu'elle serialise le graphe
-     * en memoire, pas ce qui est relu de la base.
-     */
     /**
      * Repose la cle etrangere sur chaque enfant.
      *
      * MapStruct construit les enfants sans connaitre leur parent : sans ce
      * passage, la cascade les insererait avec une cle nulle et la base les
      * refuserait -- ou pire, les accepterait detaches du dossier.
-     */
-    /**
-     * Ouvre le rapport technique du dossier, s'il n'en a pas deja un.
      *
-     * Appele au depot, quand le circuit demarre : c'est la que l'instruction
-     * commence, donc que le rapport a lieu d'exister. Il est cree vide -- la
-     * conclusion est le travail de l'instructeur --, mais avec sa classe ACL
-     * et sa reference, sans lesquelles il ne pourrait pas porter de pieces.
-     *
-     * Silencieux si la classe n'est pas declaree au kernel : un referentiel
-     * incomplet ne doit pas faire echouer un depot. Le rapport sera ouvert au
-     * depot suivant, une fois la classe declaree.
+     * Le rapport technique n'est plus ouvert par ce service, mais la relation
+     * existe encore sur l'entite et dans les DTO : s'il en arrive un, il est
+     * rattache plutot que persiste orphelin.
      */
-    private void ouvrirRapportTechnique(DemandeNumeroCourt entity) {
-        if (entity.getRapportTechnique() != null) {
-            return;
-        }
-        AclClass classeRapport =
-                kernelInterface.getaclClassByClassName(RapportTechnique.class.getName());
-        if (classeRapport == null) {
-            log.warn("classe ACL absente pour {} : rapport technique non ouvert",
-                    RapportTechnique.class.getName());
-            return;
-        }
-        RapportTechnique rapport = new RapportTechnique();
-        rapport.setClassId(classeRapport.getId());
-        rapport.setDateRapport(ZonedDateTime.now());
-        rapport.setReference(kernelInterface.getSequenceNumberByClass(
-                new JSONObject(new RapportTechniqueDTO()).toString(),
-                classeRapport.getClasse()));
-        rapport.setDemandeNumeroCourt(entity);
-        entity.setRapportTechnique(rapport);
-    }
-
     private void rattacherEnfants(DemandeNumeroCourt entity) {
         if (entity.getClient() != null) {
             entity.getClient().setDemandeNumeroCourt(entity);
         }
         if (entity.getApplicant() != null) {
-
             entity.getApplicant().setDemandeNumeroCourt(entity);
-
         }
         if (entity.getNumerosRattachement() != null) {
-            entity.getNumerosRattachement().forEach(e -> e.setDemandeNumeroCourt(entity));
+            entity.getNumerosRattachement().forEach(n -> n.setDemandeNumeroCourt(entity));
         }
         if (entity.getRapportTechnique() != null) {
             entity.getRapportTechnique().setDemandeNumeroCourt(entity);

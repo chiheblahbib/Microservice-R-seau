@@ -28,14 +28,17 @@ import java.util.UUID;
  * engagement (6).
  *
  *
- * LE TYPE DE NUMERO COMMANDE LE TARIF
+ * LE TYPE DE NUMERO COMMANDE LA REDEVANCE ANNUELLE
  *
- * L'annexe ne connait que deux lignes :
+ * L'annexe TARIFS ne connait que deux lignes :
  *
  *     Classique   4 000 000 FCFA de redevance annuelle
  *     Gold       10 000 000 FCFA de redevance annuelle
  *
- * C'est la SEULE donnee du formulaire dont depend un montant. Voir
+ * Voir DemandeNumeroCourtService.arreterRedevanceAnnuelle. Les FRAIS DE
+ * DOSSIER, eux, ne sont pas chiffres par le formulaire (il en reclame
+ * seulement le recu) : leur montant est tenu par le referentiel
+ * (FRAIS_DOSSIER_DRRRS / NUMEROCOURT) et arrete au depot -- voir
  * DemandeNumeroCourtService.arreterFraisDossier.
  *
  *
@@ -149,7 +152,10 @@ public class DemandeNumeroCourt extends Auditable implements Serializable {
     @Column(name = "numero_souhaite")
     private String numeroSouhaite;
 
-    /** Le numero reellement attribue par l'ARCEP. Vide au depot. */
+    /**
+     * Le numero reellement attribue par l'ARCEP. Vide au depot ; saisi a
+     * l'Etude technique, par une soumission ou un brouillon.
+     */
     @Column(name = "numero_attribue")
     private String numeroAttribue;
 
@@ -216,24 +222,35 @@ public class DemandeNumeroCourt extends Auditable implements Serializable {
     private String referenceAutorisationAnterieure;
 
     /**
-     * Redevance annuelle retenue, en FCFA.
+     * Redevance annuelle retenue, en FCFA : le tarif de l'annexe, d'apres le
+     * type de numero.
      *
-     * Le seul montant de ce formulaire : il n'y a pas de frais de dossier a
-     * l'annexe. `fraisDossier` reste donc vide, et c'est cette colonne qui
-     * porte le tarif.
+     * Ce n'est pas un frais de dossier mais le loyer du numero attribue : elle
+     * n'entre pas dans l'ordre de recette, qui porte `fraisDossier`.
      */
     @Column(name = "redevance_annuelle", precision = 12, scale = 2)
     private java.math.BigDecimal redevanceAnnuelle;
+
+    /**
+     * Conclusion de l'Etude Technique, saisie par le technicien et envoyee avec sa
+     * decision « Pour Validation ». Le rapport technique la lit dans `data` : il est
+     * produit par l'evenement kernel RapportTechniqueNumeroCourt sur cette
+     * transition, comme la decharge sur l'« Accepter » de la Numerotation. Meme
+     * champ que DemandeReseau.conclusion et DemandeUssd.conclusion.
+     */
+    @Column(name = "conclusion", length = 4000)
+    private String conclusion;
 
     // ---------------------------- rubrique 9 ----------------------------
 
     /**
      * Frais de dossier retenus, en FCFA.
      *
-     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le bareme
+     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le montant
      * evolue, et un dossier instruit l'an dernier doit continuer d'afficher le
-     * montant qui lui a ete reclame. La valeur est calculee au depot d'apres
-     * RefTarif et les types de reseaux declares.
+     * montant qui lui a ete reclame. La valeur est arretee au depot d'apres le
+     * referentiel (parametre FRAIS_DOSSIER_DRRRS / NUMEROCOURT) -- voir
+     * DemandeNumeroCourtService.arreterFraisDossier.
      */
     @Column(name = "frais_dossier", precision = 12, scale = 2)
     private BigDecimal fraisDossier;
@@ -273,19 +290,20 @@ public class DemandeNumeroCourt extends Auditable implements Serializable {
     private List<NumeroRattachement> numerosRattachement;
 
     /**
-     * Le rapport technique d'instruction, un par dossier.
+     * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Remplace le tableau de controles que ce service avait herite du
-     * formulaire d'aeronef sans jamais pouvoir le remplir -- voir
-     * RapportTechnique. Ouvert au depot, renseigne pendant l'instruction, et
-     * jamais saisi par le demandeur.
+     * Le service ne l'ouvre plus : depuis l'alignement sur le reseau, le
+     * rapport technique est le PDF que produit l'evenement
+     * RapportTechniqueNumeroCourt a partir de `conclusion`. La relation est
+     * gardee pour ne pas toucher a l'entite RapportTechnique, que d'autres
+     * types emploient.
      */
     @OneToOne(mappedBy = "demandeNumeroCourt", fetch = FetchType.LAZY,
               cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private RapportTechnique rapportTechnique;
 
     /**
-     * L'autorisation d'exploitation, delivree pour le reseau ENTIER.
+     * L'attribution du numero, delivree au passage de « Pour Signature ».
      *
      * Une liste, et non une relation un-a-un : le titre peut etre reemis --
      * renouvellement, correction -- et l'historique doit rester lisible. C'est

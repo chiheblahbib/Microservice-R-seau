@@ -36,9 +36,9 @@ public class DemandeNumeroCourtInputDTO implements Serializable {
     private String statutDossier;
 
     /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
+     * Pose par le front. Le circuit ne le teste plus depuis le retrait de
+     * Gw_signataire (processNumeroCourt transpose de processUssd, lui-meme
+     * transpose de processReseau v27).
      */
     private String typeDossier;
 
@@ -61,7 +61,7 @@ public class DemandeNumeroCourtInputDTO implements Serializable {
     /** Absent des rubriques ; facultatif -- voir DemandeNumeroCourt. */
     private String numeroSouhaite;
 
-    /** Attribue par l'ARCEP, vide au depot. */
+    /** Attribue par l'ARCEP, vide au depot ; saisi a l'Etude technique. */
     private String numeroAttribue;
 
     private TypeExploitation typeExploitation;
@@ -89,9 +89,16 @@ public class DemandeNumeroCourtInputDTO implements Serializable {
 
     private String referenceAutorisationAnterieure;
 
-    /** Le seul montant du formulaire ; fraisDossier reste vide. */
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
+    /**
+     * Redevance annuelle de l'annexe TARIFS (classique ou gold), arretee au
+     * depot d'apres le type de numero. Distincte des frais de dossier.
+     */
     private BigDecimal redevanceAnnuelle;
 
+    /** Frais de dossier, arretes au depot d'apres le referentiel. */
     private BigDecimal fraisDossier;
 
     private String deviseFrais;
@@ -100,12 +107,13 @@ public class DemandeNumeroCourtInputDTO implements Serializable {
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 4 : les numeros longs ou fixes de rattachement. */
     private List<NumeroRattachementCourtDTO> numerosRattachement;
 
     /**
-     * Le rapport d'instruction. Renseigne par l'ARCEP, jamais par le
-     * demandeur -- voir RapportTechnique.
+     * Ancien rapport d'instruction (entite RapportTechnique). Le service ne
+     * l'ouvre plus : le rapport technique sort de `conclusion` par l'evenement
+     * RapportTechniqueNumeroCourt, comme pour le reseau.
      */
     private RapportTechniqueDTO rapportTechnique;
 

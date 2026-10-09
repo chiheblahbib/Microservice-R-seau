@@ -19,6 +19,20 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DemandeNumeroCourtOutputDTO implements Serializable {
 
+    /**
+     * FIGE avant l'alignement sur le reseau, comme sur DemandeUssdOutputDTO.
+     *
+     * Flowable range ce DTO, serialise en Java, dans la variable `data` de
+     * chaque instance processNumeroCourt. Sans valeur explicite, tout champ
+     * ajoute change l'identifiant calcule et rend illisibles les dossiers deja
+     * en circuit (InvalidClassException a la tache suivante). La valeur est
+     * celle que la JVM calculait sur la classe d'avant l'ajout de
+     * agentDecision, codeNatureFraisDossier et conclusion (serialver, le
+     * 08/10/2026) : les `data` deja serialisees restent lisibles. Elle ne doit
+     * plus changer.
+     */
+    private static final long serialVersionUID = 8514852485934162962L;
+
     private Long id;
 
     private UUID uuid;
@@ -35,9 +49,9 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
     private String statutDossier;
 
     /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
+     * Pose par le front. Le circuit ne le teste plus depuis le retrait de
+     * Gw_signataire (processNumeroCourt transpose de processUssd, lui-meme
+     * transpose de processReseau v27).
      */
     private String typeDossier;
 
@@ -60,7 +74,7 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
     /** Absent des rubriques ; facultatif -- voir DemandeNumeroCourt. */
     private String numeroSouhaite;
 
-    /** Attribue par l'ARCEP, vide au depot. */
+    /** Attribue par l'ARCEP, vide au depot ; saisi a l'Etude technique. */
     private String numeroAttribue;
 
     private TypeExploitation typeExploitation;
@@ -88,9 +102,16 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
 
     private String referenceAutorisationAnterieure;
 
-    /** Le seul montant du formulaire ; fraisDossier reste vide. */
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
+    /**
+     * Redevance annuelle de l'annexe TARIFS (classique ou gold), arretee au
+     * depot d'apres le type de numero. Distincte des frais de dossier.
+     */
     private BigDecimal redevanceAnnuelle;
 
+    /** Frais de dossier, arretes au depot d'apres le referentiel. */
     private BigDecimal fraisDossier;
 
     private String deviseFrais;
@@ -99,12 +120,13 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 4 : les numeros longs ou fixes de rattachement. */
     private List<NumeroRattachementCourtDTO> numerosRattachement;
 
     /**
-     * Le rapport d'instruction. Renseigne par l'ARCEP, jamais par le
-     * demandeur -- voir RapportTechnique.
+     * Ancien rapport d'instruction (entite RapportTechnique). Le service ne
+     * l'ouvre plus : le rapport technique sort de `conclusion` par l'evenement
+     * RapportTechniqueNumeroCourt, comme pour le reseau.
      */
     private RapportTechniqueDTO rapportTechnique;
 
@@ -112,7 +134,7 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
      * Les autorisations deja delivrees.
      *
      * INDISPENSABLE au diagramme, et pas seulement informatif : la garde
-     * d'idempotence posee sur la passerelle de signature teste
+     * d'idempotence posee sur le flux « Pour Signature » teste
      * ${empty data.attestations}. Sans ce champ sur le DTO serialise dans la
      * variable `data`, l'expression leverait une PropertyNotFoundException a
      * l'execution -- et le circuit se bloquerait au moment de signer.
@@ -133,6 +155,25 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
     private String assignee;
     private String traitedBy;
     private String sidTraitedBy;
+
+    /**
+     * Nom de l'agent qui prend la decision en cours, pose par le service juste
+     * avant de faire avancer le circuit ; jamais persiste.
+     *
+     * `assignee` ne peut pas tenir ce role : c'est le LIBELLE de l'etape
+     * (flowable:assignee, « Service Numerotation »). La decharge, emise a
+     * l'« Accepter » de la Numerotation, imprime ce nom comme agent recepteur.
+     */
+    private String agentDecision;
+
+    /**
+     * Code comptable (code nature) des frais de dossier, lu dans le referentiel
+     * (parametre CODE_COMPTABLE / FRAIS_DOSSIER) et pose par le service au
+     * « Pour Validation » de l'Ordre de Recette ; jamais persiste. La fiche de
+     * facturation, produite sur cette transition, l'imprime sur la ligne des frais.
+     */
+    private String codeNatureFraisDossier;
+
     private Boolean endProcess;
     private String state;
     private Long numberOfattachments;
