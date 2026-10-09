@@ -354,3 +354,35 @@ Vérifié sur sept exemples (`exemples/pq/`, jusqu'à 24 blocs et 8 pièces), da
 échec ni « null » imprimé. Un dossier courant et un dossier signé tiennent sur une page ; dans les cas
 extrêmes, les blocs de fin (section 5 et QR, conclusion et visas, texte juridique et signatures)
 passent ensemble en page 2. Générés par `python outils/gen_pq.py`.
+
+## Modèles Numéro Court (Numérotation, 09/10/2026)
+
+Le dossier Numéro Court (`DemandeNumeroCourt`, circuit `processNumeroCourt`, classe kernel 49) est
+refait sur l'USSD. Ses quatre modèles, `DechargeNumeroCourt`, `RapportTechniqueNumeroCourt`,
+`FicheFacturationNumeroCourt` et `AttestationNumeroCourt`, se déclarent et se produisent comme ceux
+de l'USSD (la décision vient de l'écran `detail-numerocourt`).
+
+Données propres au Numéro Court (racine : `DemandeNumeroCourtOutputDTO`) :
+
+- rubrique 3 du formulaire officiel : `natureActivite` (et sa précision si « Autre »), `porteeReseau`,
+  `periodeAttribution` (période souhaitée, en texte libre) ;
+- rubrique 4, spécification de services : `typeNumero` (Classique ou Gold), `numeroSouhaite`,
+  `numerosRattachement[]`, `typeExploitation`, `modeExploitation` (le type de facturation ne
+  s'imprime que pour un numéro normal), le trafic (quatre cases et la précision) et le point focal ;
+- `redevanceAnnuelle` (4 000 000 ou 10 000 000 FCFA selon le type), imprimée sur le rapport et la
+  décision ;
+- le **numéro attribué** vient seulement de `numeroAttribue`, saisi à l'Étude ; rien n'est déduit du
+  numéro souhaité. Sans lui : « Aucun numéro court attribué » et le bandeau rouge « décision à ne pas
+  signer en l'état » ;
+- la fiche a pour ligne par défaut « Frais de dossier — attribution de numéro court » ;
+- la décision s'intitule « DÉCISION D’ATTRIBUTION DE NUMÉRO COURT », numéro imprimé
+  « 0047/ATT/NC/ARCEP/2026 ».
+
+**À faire valider par le métier** : le titre, le numéro et le texte juridique proposé ; la durée de
+validité (`DUREE_VALIDITE`, cinq ans par défaut), alors que le demandeur indique une période souhaitée
+et que le dossier n'a pas de champ pour la période accordée ; la **redevance annuelle**, codée en dur
+dans le back, imprimée mais facturée par aucun document du circuit (qui l'émet, et quand ?).
+
+Vérifié sur six exemples (`exemples/numerocourt/`), dans les trois modes, sans échec ni « null »
+imprimé ; un dossier courant, un renouvellement signé et un dossier en cours tiennent sur une page.
+Générés par `python outils/gen_numerocourt.py`.

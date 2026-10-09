@@ -1,0 +1,174 @@
+{
+ "id": 41,
+ "uuid": "7c1f3a52-2b0e-4f0c-9a43-5d1e6b0c9e11",
+ "web": false,
+ "reference": "0005-09-10-2026",
+ "createdDate": "2026-10-08T09:12:40Z",
+ "sendedDate": "2026-10-08T09:12:40Z",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "NUMEROCOURT",
+ "natureDemande": "MODIFICATION",
+ "natureActivite": "AUTRE",
+ "natureActivitePrecision": "Plateforme de relation client multicanale (centre d’appels, serveur vocal interactif, messagerie et rappel automatique) exploitée pour le compte d’établissements publics et privés sur l’ensemble du territoire national, avec reroutage vers les centres régionaux Plateforme de relation client multicanale (centre d’appels, serveur vocal interactif, messagerie et rappel automatique) exploitée pour le compte d’établissements publics et privés sur l’ensemble du territoire national, avec reroutage vers les centres régionaux ",
+ "porteeReseau": "EXTENSION_RESEAU",
+ "periodeAttribution": "Dix (10) ans, soit jusqu’au 31 décembre 2036, avec une revue à mi-parcours en 2031 pour tenir compte de l’évolution du trafic et du plan de numérotation",
+ "typeNumero": "GOLD",
+ "numeroSouhaite": "8686",
+ "numeroAttribue": "8787",
+ "typeExploitation": "SERVICE_PUBLIC",
+ "modeExploitation": "NORMAL",
+ "typeFacturation": "TARIF_SURTAXE",
+ "traficDonnees": true,
+ "traficVoix": true,
+ "traficSms": true,
+ "traficAutres": true,
+ "traficAutresPrecision": "Messagerie instantanée, rappel automatique, télécopie et serveur vocal interactif multilingue (français, fang, punu, nzébi, myènè), consultation des comptes",
+ "pointFocalNom": "NDONG-OBIANG-MEYE",
+ "pointFocalPrenoms": "Marie-Christine Jeanne-Aurélie",
+ "pointFocalEmail": "marie-christine.ndong-obiang-meye@direction-relation-client.gabontelecom.ga",
+ "pointFocalTelephone": "+241 77 12 34 56 / +241 66 98 76 54",
+ "referenceAutorisationAnterieure": null,
+ "conclusion": "Le numéro gold 8686 sollicité est déjà attribué ; le numéro 8787, de même forme et libre au plan national de numérotation, est proposé. Les douze numéros de rattachement déclarés appartiennent au titulaire. Le numéro gold 8686 sollicité est déjà attribué ; le numéro 8787, de même forme et libre au plan national de numérotation, est proposé. Les douze numéros de rattachement déclarés appartiennent au titulaire. Le numéro gold 8686 sollicité est déjà attribué ; le numéro 8787, de même forme et libre au plan national de numérotation, est proposé. Les douze numéros de rattachement déclarés appartiennent au titulaire. Le numéro gold 8686 sollicité est déjà attribué ; le numéro 8787, de même forme et libre au plan national de numérotation, est proposé. Les douze numéros de rattachement déclarés appartiennent au titulaire. Avis favorable.",
+ "redevanceAnnuelle": 10000000,
+ "fraisDossier": 150000,
+ "deviseFrais": "XAF",
+ "client": {
+  "id": 802,
+  "clientType": "COMPANY",
+  "clientName": null,
+  "qualification": null,
+  "company": "COMPAGNIE GABONAISE DE SERVICES DE RELATION CLIENT ET DE TÉLÉSERVICES MULTICANAUX — CGSRC SA",
+  "tradeRegisterNumber": "GA-LBV-2026-B-99999",
+  "nationality": null,
+  "nationalityComplet": null,
+  "address": "Immeuble Les Arcades, 3e étage, boulevard Triomphal Omar Bongo, quartier Louis, BP 12 345, Libreville, Estuaire, République gabonaise",
+  "phone": "+241 01 23 45 67",
+  "fax": null,
+  "email": null,
+  "website": null,
+  "natureActivite": "Opérateur de communications électroniques",
+  "usageEquipement": null,
+  "modeTransport": null
+ },
+ "applicant": {
+  "id": 806,
+  "applicantType": "COMPANY",
+  "applicantName": "Jean TEST-DECHARGE",
+  "qualification": "Directeur technique",
+  "company": null,
+  "tradeRegisterNumber": null,
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, Quartier Louis, BP 1234",
+  "phone": null,
+  "fax": null,
+  "email": "test.decharge@example.com",
+  "website": null
+ },
+ "numerosRattachement": [
+  {
+   "id": 1,
+   "numero": "011 76 01 03",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 2,
+   "numero": "011 76 02 06",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 3,
+   "numero": "011 76 03 09",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 4,
+   "numero": "011 76 04 12",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 5,
+   "numero": "011 76 05 15",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 6,
+   "numero": "011 76 06 18",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 7,
+   "numero": "011 76 07 21",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 8,
+   "numero": "011 76 08 24",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 9,
+   "numero": "011 76 09 27",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 10,
+   "numero": "011 76 10 30",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 11,
+   "numero": "011 76 11 33",
+   "demandeNumeroCourtId": 41
+  },
+  {
+   "id": 12,
+   "numero": "011 76 12 36",
+   "demandeNumeroCourtId": 41
+  }
+ ],
+ "rapportTechnique": null,
+ "attestations": [
+  {
+   "id": 13,
+   "reference": "0048-09-10-2026",
+   "sysdateCreated": "2026-10-09T11:40:00+01:00[Africa/Libreville]"
+  }
+ ],
+ "idsPostAttachments": "26,3,2",
+ "labelsPostAttachments": "Architecture du réseau,Liste récapitulative globale du matériel,Liste des installateurs par type de matériel,Copie de la pièce d’identité du responsable de l’entreprise,Deux (2) photos d’identité du responsable de l’entreprise,Copie de l’agrément de commerce ou fiche circuit de l’entreprise,Copie du reçu de paiement des frais de dossier,Une lettre adressée au Président du Conseil de Régulation",
+ "labelsMissingPostAttachments": "Extrait de casier judiciaire de moins de trois (03) mois,Justificatif des homologations des équipements",
+ "signataire": null,
+ "signataireKcId": null,
+ "wfProcessID": "9a7d2c10-a4f1-11f1-8d2e-c603a845aff6",
+ "classId": 49,
+ "className": "picosoft.biz.arcep.domain.numerocourt.DemandeNumeroCourt",
+ "activityName": "Orientation du Dossier",
+ "assignee": "Service Numérotation",
+ "traitedBy": "agent.technique",
+ "sidTraitedBy": null,
+ "agentDecision": "Agent Numérotation (test)",
+ "codeNatureFraisDossier": "24",
+ "endProcess": false,
+ "state": "En cours",
+ "numberOfattachments": 3,
+ "userPermission": "WRITE",
+ "step": null,
+ "commentaire": null,
+ "signaturePresidence": "data:image/png;base64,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",
+ "signatureChefCentre": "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",
+ "signatureAgentTechnique": "iVBORw0KGgoAAAANSUhEUgAAAWgAAACMCAYAAABRRzP1AAAHE0lEQVR4nO3d0Y3bVhAFUNtICy4iJaaClJgiWMQG/nDg2NYuKZF8d2bOAQz4w94lR8PL4aMofX57e/sEQJ4vqzcAgN8T0AChBDRAKAENEEpAA4QS0AChBDRAKAENEEpAA4QS0AChBDRAKAENEEpAA4QS0AChBDRAKAENEEpAA4QS0AChBDRAKAENEEpAA4QS0AChBDRAKAENEEpAA4QS0AChBDRAKAHNp69//vX27Y9SQBYBPdzPwSyoIYeA5j/CGbII6MEeBbKghgwCGiCUgB7qoynZFA3rCWiAUAJ6oL3TsSka1hLQAKEE9DCPpuLtn78/H/n3wPVGBbQn5n7vUTgDa40JaE/MfTwNm6Ihy4iAFs6PmZ4h14iAfmTS+urefTVFQ472AT0phI8yPUO2L9PDeUKAH91Hwc1ZfefG/GtaBzTnhvCEkxnncN/nHG0D+kiYdA6ezvtGvU9J1I/HtAxoTfD69OxmIVdxfA4P6PdCZ9L6qgOB1J4zTQ8N6KOPMn/0/7o5coKaPkULkeP1uuP/TNIqoL3YaqG38uwZjhy7AwJ6b4NMnQyfWd6ZWqsf9+/737vv85VXrnt6T30bB/SzSxsdaXT1S+y3PfeA9G7DgH7mRZ02Gb5yoppUK18Fdp5HfWPJY1hAP2J65gjfNHPflatpekhAv7K0MSXAz9jPSVP0nrp13u+9zqiBabpxQF91kFQ9+Kpud2Ltjtzc4v+O1swNxKYB/YiD6ppadK2rLzI4r2bP9sjeJY+vw4aQL9MbpMul+8rtrVarj7b9SA9V3vdnXbnPpukGAT3xoHhG14l3RThbj76v39xALB7Qj7xyeVX5RHDndlav1SuTsxPevc8bbJY86gW0B1L2ESbHemhvvbqcoJ6xYh+34Q+3lAro1WtfiVYdNCnbcvea89GfPcEdx842dJouFdArGqTii171ZFMlnCfWN+HKdRv4eR5lAjqhQdKsbMbKU/R3Hn/fJ+k13Ya9Ha9EQN9V7OmhM/FBlDt+V1cre20bMk2XCOhHJodRQvNVOaFdtT0T3nqXfOW6DbiBGB/QdzdIldBJPWgm3RQ8+2elqdDz33Re8ogO6KpFnVSX5BPa1eFcoQZXSDwpbU2n6eiAXtUgiQ3YcZs7hPMz21FB8tLGpGk6NqATGyThhU3YhvSDdkU4d1qPrra9nW8gRgZ0leKlSAvIla/jysk59XWYuH9bk7fjRQb0IwlvivepcbkSljUS+6b6levkaTouoLs1yNVS6pIYTCm1qRAEFbZv4g3EqIBOK1JS6KTVZvKDKNVODK/qsj9bwSWPqIDu3iDd67LqhJZ2UKWd3PeYcuW6FZumYwI6tUFW//60hkmTsO5c/fVM2547bEWm6YiATihEtW1ODaE7J8f0cK7+1rukWk69gRgR0FMbZI/VDZIqPZyTt6nCletdtvC34y0P6AoNkraemFSbFfWqEs6p/ZPy+5NsodP00oDWIOrTPZwrHgOV63nlNL2iLssn6CoNkjIFJdbmrnpVDue09egKV66rJNVgWUBrkOfqQ+aBVGl79dbxaXrVa7ckoKs2yOoDbPXvX7m9SQ+idLgS+52qNe1ck6gljtXFeNbZB1fCwXqlo/vXvR537qcr11q5dHtAa5BZJ69XVV53fmTV9k850XVya0B3aJAVbyGbWq+O4Zy41NGlph1FLHFoEPWZFM4fueupy0k1req2gO7UIFdNP92m52frNSWc73rrXde+muCWgNYgz+sYTO+ZEs7f+VhUYpc4Kh94Z29795PYnil6WjjfsR7d6cp1ossDelqDnBm0XWu01/T9v+LJS2q5NKA1iDrtnRS7PIhS4VHwabWtbMkSR5cGufLStEuNyHjy8orfQeGA1iCv1amrPQExOUTOOOlP66nOLgnoSQ1yxRQtoDi7p6b3VVW3LnFokLknsj19oD9er4Mr115OD+iJDXLmvnWu03um7veZV2ZTT/id/XHmD9Mgv9Yj6TMXkgjka/pKrXu5ZYnDwahOnHvc/HyCn3jlOsFpAT29QY5MytOnZ+p/mSnFAnrP15fzfv3UhyO98VEw66n6Tl/i+DGopzXIs583Ac+afuXa3WVr0BpErXA80eAD+zu58zMVmGXv0GM46kNA38SlKGf4KHyFcy8CGiCUgL6AS1Hu7K+pN+UnOPVJQmBtSNOLCfoi1gqBVwlogFAC+kI+VhN4hYC+kXVCyPI1/NmEz29v0dsHhEsPucqDk3dxQIjqQcf5BDStCLk1kqfQygQ0vxBy6wg6fiSgLyTo1hBydBEf0EJuDSEH68UHdHWCDmgd0EIOmMj7oAFCeZIQIJSABggloAFCCWiAUAIaIJSABggloAFCCWiAUAIaIJSABggloAFCCWiAUAIaIJSABggloAFCCWiAUAIaIJSABggloAE+ZfoXVHH+VTY10GkAAAAASUVORK5CYII=",
+ "lignesFacturation": [
+  {
+   "designation": "Frais de dossier — attribution de numéro court",
+   "codeNature": "24",
+   "quantite": 1,
+   "prixUnitaire": 150000,
+   "montant": 150000
+  }
+ ],
+ "montantEnLettres": "cent cinquante mille francs CFA",
+ "agentComptable": "Agent Comptable (test)",
+ "agentTechnique": "Agent Technique (test)"
+}
