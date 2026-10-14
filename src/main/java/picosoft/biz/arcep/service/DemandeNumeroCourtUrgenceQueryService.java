@@ -217,14 +217,18 @@ public class DemandeNumeroCourtUrgenceQueryService extends QueryService<DemandeN
             return page;
         }
         // Un tri sur une propriete de collection est refuse : il produit du SQL
-        // invalide, et reste mal defini (lequel des sites ordonne le dossier ?).
+        // invalide, et reste mal defini (lequel des numeros de rattachement
+        // ordonne le dossier ?).
         //
-        // La liste doit nommer les collections REELLES du service : une garde
-        // qui designe des collections disparues ne garde plus rien, et le tri
-        // passe jusqu'au SQL.
+        // La liste doit nommer les collections REELLES de DemandeNumeroCourtUrgence
+        // -- `numerosRattachement` (rubrique 4) et `attestations`. La version
+        // heritee surveillait `equipements.`, qui n'existe pas ici : un tri sur
+        // numerosRattachement.numero passait la garde et n'etait arrete que par
+        // la liste blanche, avec le message generique au lieu de
+        // SORT_NOT_SUPPORTED.
         for (Sort.Order o : page.getSort()) {
             String prop = o.getProperty();
-            if (prop != null && (prop.startsWith("equipements.")
+            if (prop != null && (prop.startsWith("numerosRattachement.")
                     || prop.startsWith("attestations."))) {
                 throw new BadRequestAlertException(NumeroCourtUrgenceErrors.SORT_NOT_SUPPORTED,
                         NumeroCourtUrgenceErrors.CLASS, NumeroCourtUrgenceErrors.SORT_NOT_SUPPORTED);
@@ -275,13 +279,23 @@ public class DemandeNumeroCourtUrgenceQueryService extends QueryService<DemandeN
      *
      * Un parametre de requete errone est une faute de l'appelant, pas une panne
      * du serveur : il doit donner un 400 qui nomme ce qui est accepte.
+     *
+     * Chaque nom est une colonne SIMPLE de DemandeNumeroCourtUrgence (ou de son
+     * super-type Auditable). La version heritee, copiee du reseau, annoncait
+     * natureReseau et les quatre champs d'engagement : DemandeNumeroCourtUrgence
+     * n'en a aucun -- l'engagement sur l'honneur n'est pas saisi, voir l'en-tete
+     * de l'entite --, et ces noms, acceptes ici, repartaient en 500 dans Spring
+     * Data. Meme correctif que DemandeNumeroCourtUrgenceQueryService.
      */
     private static final Set<String> TRIS_ACCEPTES = Set.of(
             "id", "reference", "statutDossier", "typeDossier",
-            "natureReseau", "natureDemande", "referenceAutorisationAnterieure",
+            // rubrique 3 : nature de l'activite, nouveau reseau ou extension, periode
+            "natureDemande", "natureActivite", "porteeReseau", "periodeAttribution",
+            "referenceAutorisationAnterieure",
+            // rubrique 4 : le numero souhaite, le numero attribue, l'exploitation
+            "numeroSouhaite", "numeroAttribue", "typeExploitation", "pointFocalNom",
             "fraisDossier", "deviseFrais",
             "createdDate", "sendedDate", "sysdateCreated", "sysdateUpdated",
-            "engagementNom", "engagementQualite", "engagementLieu", "engagementDate",
             "activityName", "assignee", "state", "endProcess", "step",
             // les alias traduits par mapSortProperty
             "clientCompany", "titulaire");
@@ -299,7 +313,6 @@ public class DemandeNumeroCourtUrgenceQueryService extends QueryService<DemandeN
                 specification = specification.and((root, query, cb) -> { root.join(DemandeNumeroCourtUrgence_.client, JoinType.LEFT); return null; });
             } else if (property.startsWith("personnes.")) {
                 specification = specification.and((root, query, cb) -> { root.join(DemandeNumeroCourtUrgence_.applicant, JoinType.LEFT); query.distinct(true); return null; });
-            } else if (property.startsWith("sites.")) {
             }
         }
         return specification;

@@ -36,9 +36,8 @@ public class DemandeNumeroCourtUrgenceInputDTO implements Serializable {
     private String statutDossier;
 
     /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
+     * Pose par le front. Le circuit ne le teste plus depuis le retrait de
+     * Gw_signataire (processNumeroCourtUrgence transpose de processUssd).
      */
     private String typeDossier;
 
@@ -81,6 +80,9 @@ public class DemandeNumeroCourtUrgenceInputDTO implements Serializable {
 
     private String referenceAutorisationAnterieure;
 
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
     private BigDecimal fraisDossier;
 
     private String deviseFrais;
@@ -89,12 +91,13 @@ public class DemandeNumeroCourtUrgenceInputDTO implements Serializable {
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 4 : les numeros longs ou fixes de rattachement. */
     private List<NumeroRattachementUrgenceDTO> numerosRattachement;
 
     /**
-     * Le rapport d'instruction. Renseigne par l'ARCEP, jamais par le
-     * demandeur -- voir RapportTechnique.
+     * Ancien rapport d'instruction (entite RapportTechnique). Le service ne
+     * l'ouvre plus : le rapport technique sort de `conclusion` par l'evenement
+     * RapportTechniqueNumeroCourtUrgence, comme pour l'USSD et le reseau.
      */
     private RapportTechniqueDTO rapportTechnique;
 

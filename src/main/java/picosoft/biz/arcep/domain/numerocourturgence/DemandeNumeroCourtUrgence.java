@@ -35,7 +35,10 @@ import java.util.UUID;
  *   - PAS DE MODE NI DE FACTURATION. Le formulaire tranche lui-meme :
  *     « appels gratuits pour les appelants, aucune facturation a la charge du
  *     titulaire du numero ». Personne ne paie, la question ne se pose pas.
- *   - PAS D'ANNEXE TARIFAIRE. Aucun montant, nulle part.
+ *   - PAS D'ANNEXE TARIFAIRE. Le montant des frais de dossier est tenu par
+ *     le referentiel (FRAIS_DOSSIER_DRRRS / NUMEROCOURTURGENCE) et arrete au
+ *     depot : la gratuite qu'annonce le formulaire porte sur l'exploitation du
+ *     numero, pas sur l'instruction du dossier.
  *
  * Et une chose EN PLUS : la description du service d'urgence, rubrique 4, a
  * qui le formulaire consacre pres de deux pages de lignes.
@@ -146,7 +149,15 @@ public class DemandeNumeroCourtUrgence extends Auditable implements Serializable
     @Column(name = "numero_souhaite")
     private String numeroSouhaite;
 
-    /** Le numero reellement attribue par l'ARCEP. Vide au depot. */
+    /**
+     * Le numero reellement attribue par l'ARCEP. Vide au depot.
+     *
+     * Saisi a l'Etude Technique (SectionDemande y est en WRITE) et enregistre
+     * par la soumission ou le brouillon de cette etape, comme les codes
+     * attribues de l'USSD. Garde A COTE du numero souhaite plutot qu'a sa
+     * place : savoir ce qui a ete demande et ce qui a ete accorde fait partie
+     * du dossier.
+     */
     @Column(name = "numero_attribue")
     private String numeroAttribue;
 
@@ -189,15 +200,26 @@ public class DemandeNumeroCourtUrgence extends Auditable implements Serializable
     @Column(name = "reference_autorisation_anterieure")
     private String referenceAutorisationAnterieure;
 
-    // ---------------------------- rubrique 9 ----------------------------
+    /**
+     * Conclusion de l'Etude Technique, saisie par le technicien et envoyee avec sa
+     * decision « Pour Validation ». Le rapport technique la lit dans `data` : il est
+     * produit par l'evenement kernel RapportTechniqueNumeroCourtUrgence sur cette
+     * transition, comme la decharge sur l'« Accepter » de la Numerotation. Meme
+     * champ que DemandeUssd.conclusion et DemandeReseau.conclusion.
+     */
+    @Column(name = "conclusion", length = 4000)
+    private String conclusion;
+
+    // ------------------------- frais de dossier -------------------------
 
     /**
      * Frais de dossier retenus, en FCFA.
      *
-     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le bareme
+     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le montant
      * evolue, et un dossier instruit l'an dernier doit continuer d'afficher le
-     * montant qui lui a ete reclame. La valeur est calculee au depot d'apres
-     * RefTarif et les types de reseaux declares.
+     * montant qui lui a ete reclame. La valeur est arretee au depot d'apres le
+     * referentiel (parametre FRAIS_DOSSIER_DRRRS / NUMEROCOURTURGENCE) -- voir
+     * DemandeNumeroCourtUrgenceService.arreterFraisDossier.
      */
     @Column(name = "frais_dossier", precision = 12, scale = 2)
     private BigDecimal fraisDossier;
@@ -237,12 +259,13 @@ public class DemandeNumeroCourtUrgence extends Auditable implements Serializable
     private List<NumeroRattachement> numerosRattachement;
 
     /**
-     * Le rapport technique d'instruction, un par dossier.
+     * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Remplace le tableau de controles que ce service avait herite du
-     * formulaire d'aeronef sans jamais pouvoir le remplir -- voir
-     * RapportTechnique. Ouvert au depot, renseigne pendant l'instruction, et
-     * jamais saisi par le demandeur.
+     * Le service ne l'ouvre plus : depuis l'alignement sur l'USSD et le reseau,
+     * le rapport technique est le PDF que produit l'evenement
+     * RapportTechniqueNumeroCourtUrgence a partir de `conclusion`. La relation
+     * est gardee pour ne pas toucher a l'entite RapportTechnique, que d'autres
+     * types emploient.
      */
     @OneToOne(mappedBy = "demandeNumeroCourtUrgence", fetch = FetchType.LAZY,
               cascade = {CascadeType.PERSIST, CascadeType.MERGE})
