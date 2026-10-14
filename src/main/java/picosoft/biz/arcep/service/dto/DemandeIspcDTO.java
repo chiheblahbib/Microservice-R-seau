@@ -56,9 +56,8 @@ public class DemandeIspcDTO implements Serializable {
     private String statutDossier;
 
     /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
+     * Pose par le front. Le circuit ne le teste plus depuis le retrait de
+     * Gw_signataire (processIspc transpose de processUssd, donc du reseau v27).
      */
     private String typeDossier;
 
@@ -99,6 +98,9 @@ public class DemandeIspcDTO implements Serializable {
     /** Le code attribue par l'ARCEP : resultat du dossier, vide au depot. */
     private String codeIspcAttribue;
 
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
     private BigDecimal fraisDossier;
 
     private String deviseFrais;
@@ -107,12 +109,13 @@ public class DemandeIspcDTO implements Serializable {
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 6 : les fonctions du point semaphore dans le reseau. */
     private List<FonctionPointSemaphoreDTO> fonctions;
 
     /**
-     * Le rapport d'instruction. Renseigne par l'ARCEP, jamais par le
-     * demandeur -- voir RapportTechnique.
+     * Ancien rapport d'instruction (entite RapportTechnique). Le service ne
+     * l'ouvre plus : le rapport technique sort de `conclusion` par l'evenement
+     * RapportTechniqueIspc, comme pour le reseau.
      */
     private RapportTechniqueDTO rapportTechnique;
 

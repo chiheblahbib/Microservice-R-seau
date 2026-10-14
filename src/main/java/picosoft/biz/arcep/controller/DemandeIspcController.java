@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
 import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
@@ -19,11 +20,16 @@ import picosoft.biz.arcep.service.dto.DemandeIspcDTO;
 import picosoft.biz.arcep.service.dto.DemandeIspcInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeIspcOutputDTO;
 
+import io.github.jhipster.service.filter.StringFilter;
+
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Dossier de reseau. Mince par construction : il resout l'AclClass
- * et delegue au service, comme les controleurs d'homologation.
+ * Dossier de demande d'attribution d'un code ISPC (code de point semaphore
+ * international). Mince par construction : il resout l'AclClass et delegue au
+ * service, comme les controleurs d'homologation. Memes adresses, a leur nom
+ * pres, que DemandeUssdController, donc que DemandeReseauController.
  */
 @RestController
 @RequestMapping("/api")
@@ -64,25 +70,171 @@ public class DemandeIspcController {
         return ResponseEntity.ok(demandeIspcService.update(id, dto));
     }
 
+    /**
+     * `search` est un RACCOURCI, pas une capacite nouvelle.
+     *
+     * Le filtre existe deja : `DemandeIspcCriteria` porte un `StringFilter
+     * search` que le QueryService traduit en OU sur les colonnes principales.
+     * Un appelant peut donc deja ecrire `?search.contains=foo`. Ce parametre
+     * plat accepte `?search=foo` en plus -- c'est la forme qu'emploie
+     * homologation, et celle que le front connait.
+     */
     @GetMapping("/demande-ispcs")
     public ResponseEntity<Page<DemandeIspcDTO>> getAll(DemandeIspcCriteria criteria,
                                                                Pageable pageable,
-                                                               @RequestParam(value = "size", required = false) Integer size) {
+                                                               @RequestParam(value = "size", required = false) Integer size,
+                                                               @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
         return ResponseEntity.ok(demandeIspcService.findAll(criteria, pageable, size));
     }
 
     /**
-     * Meme requete, restreinte aux dossiers que l'utilisateur courant a le droit de voir.
+     * Le total, sans la page. Homologation en expose un par liste ; le front
+     * s'en sert pour afficher un compteur sans rapatrier de lignes.
+     */
+    @GetMapping("/demande-ispcs/count")
+    public ResponseEntity<Long> countAll(DemandeIspcCriteria criteria,
+                                         @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeIspcQueryService.countByCriteria(criteria));
+    }
+
+    /**
+     * Meme requete, restreinte aux dossiers que l'utilisateur courant a le droit de voir
+     * (ou, avec `uuid`, un autre employe : « Suivi de performance »).
      */
     @GetMapping("/demande-ispcs/mine")
     public ResponseEntity<Page<DemandeIspcDTO>> getMine(DemandeIspcCriteria criteria,
                                                                 Pageable pageable,
                                                                 @RequestParam(value = "size", required = false) Integer size,
                                                                 @RequestParam(value = "masks", required = false) List<Integer> masks,
+                                                                @RequestParam(value = "search", required = false) String search,
                                                                 @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
         List<Integer> masquesEffectifs = (masks == null || masks.isEmpty()) ? List.of(1, 2, 4) : masks;
         return ResponseEntity.ok(demandeIspcQueryService.findByCriteriaAcl(
                 criteria, pageable, size, sidsDe(uuid), masquesEffectifs));
+    }
+
+    @GetMapping("/demande-ispcs/mine/count")
+    public ResponseEntity<Long> countMine(DemandeIspcCriteria criteria,
+                                          @RequestParam(value = "masks", required = false) List<Integer> masks,
+                                          @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        List<Integer> masquesEffectifs = (masks == null || masks.isEmpty()) ? List.of(1, 2, 4) : masks;
+        return ResponseEntity.ok(demandeIspcQueryService.countByCriteriaAcl(
+                criteria, currentUser.getSid(), masquesEffectifs));
+    }
+
+    // ------------------------------------------- les listes nommees d'ASI
+    //
+    // Elles n'ajoutent AUCUNE capacite : `/demande-ispcs/mine?masks=...`
+    // fait deja exactement cela. Ce sont les NOMS qu'emploie homologation, et
+    // que le front d'ASI connait -- d'ou leur presence, pour que les ecrans se
+    // transposent sans reecrire leurs appels.
+    //
+    //   findAllDemandeIspcs        -> masques 1, 2 et 4 (tout ce qu'on peut voir)
+    //   findAllDemandeIspcsEncours -> masque 2 seul (les dossiers en cours)
+
+    @GetMapping("/findAllDemandeIspcs")
+    public ResponseEntity<Page<DemandeIspcDTO>> findAllDemandeIspcs(
+            DemandeIspcCriteria criteria, Pageable pageable,
+            @RequestParam(value = "size", required = false) Integer size,
+            @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeIspcQueryService.findByCriteriaAcl(
+                criteria, pageable, size, currentUser.getSid(), masquesTous()));
+    }
+
+    @GetMapping("/findAllDemandeIspcs/count")
+    public ResponseEntity<Long> countAllDemandeIspcs(
+            DemandeIspcCriteria criteria,
+            @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeIspcQueryService.countByCriteriaAcl(
+                criteria, currentUser.getSid(), masquesTous()));
+    }
+
+    @GetMapping("/findAllDemandeIspcsEncours")
+    public ResponseEntity<Page<DemandeIspcDTO>> findAllDemandeIspcsEncours(
+            DemandeIspcCriteria criteria, Pageable pageable,
+            @RequestParam(value = "size", required = false) Integer size,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeIspcQueryService.findByCriteriaAcl(
+                criteria, pageable, size, sidsDe(uuid), masquesEnCours()));
+    }
+
+    @GetMapping("/findAllDemandeIspcsEncours/count")
+    public ResponseEntity<Long> countAllDemandeIspcsEncours(
+            DemandeIspcCriteria criteria,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeIspcQueryService.countByCriteriaAcl(
+                criteria, sidsDe(uuid), masquesEnCours()));
+    }
+
+    /**
+     * Change l'etape du dossier et note qui le traite.
+     *
+     * En GET, comme chez homologation, bien que la methode ecrive. La forme est
+     * heritee ; elle est conservee pour que le front n'ait pas deux conventions
+     * a suivre selon le module.
+     */
+    @GetMapping("/updateStepDemandeIspc")
+    public ResponseEntity<DemandeIspcDTO> updateStep(
+            @RequestParam(value = "idDossier") Long idDossier,
+            @RequestParam(value = "step") Long step,
+            @RequestParam(value = "username") String username,
+            @RequestParam(value = "sid", required = false) String sid) {
+        return ResponseEntity.ok(demandeIspcService.updateStep(idDossier, step, username, sid));
+    }
+
+    // ------------------------------------------------------------- internes
+
+    /**
+     * `search` est lu a la main (appliquerRecherche) : on l'ote du binding pour
+     * que `?search=foo` ne tente pas de construire un StringFilter depuis une
+     * chaine. Meme garde que HomologationController.initBinder.
+     */
+    @InitBinder
+    public void initBinder(WebDataBinder binder) {
+        if (binder.getTarget() instanceof DemandeIspcCriteria) {
+            binder.setDisallowedFields("search");
+        }
+    }
+
+    /**
+     * Les dossiers d'un autre employe (« Suivi de performance » du Chef Centre),
+     * sinon ceux de l'utilisateur courant -- comme findAllHomologationsEncours.
+     */
+    private List<String> sidsDe(String uuid) {
+        if (uuid != null && !uuid.isBlank()) {
+            return kernelInterface.getSids(uuid);
+        }
+        return currentUser.getSid();
+    }
+
+    private void appliquerRecherche(DemandeIspcCriteria criteria, String search) {
+        if (search != null && !search.isBlank()) {
+            StringFilter sf = new StringFilter();
+            sf.setContains(search.trim());
+            criteria.setSearch(sf);
+        }
+    }
+
+    private List<Integer> masquesTous() {
+        List<Integer> m = new ArrayList<>();
+        m.add(1); m.add(2); m.add(4);
+        return m;
+    }
+
+    private List<Integer> masquesEnCours() {
+        List<Integer> m = new ArrayList<>();
+        m.add(2);
+        return m;
     }
 
     @GetMapping("/demande-ispcs/{id}")
@@ -120,7 +272,7 @@ public class DemandeIspcController {
     @PreAuthorize("hasAuthority(@kernelService.ispc_role_canEditIspc())")
     @PatchMapping("/submitDemandeIspc")
     public DemandeIspcOutputDTO submit(@RequestBody @Valid DemandeIspcInputDTO input) throws Exception {
-        demandeIspcService.exigerPourSoumission(input);
+        // La validation de depot est faite par le service, et seulement a la saisie.
         return demandeIspcService.submit(input, aclClass());
     }
 
@@ -154,23 +306,14 @@ public class DemandeIspcController {
      *
      * L'ordre compte : les variables portent les roles, les sequences
      * alimentent la numerotation, et la classe s'appuie sur les deux.
+     *
+     * Ne pose pas fw_process : le rattachement de la classe a processIspc
+     * reste un second geste, a faire dans l'administration du kernel.
      */
-
     @GetMapping("/initClassDemandeIspc")
     public void initClassDemandeIspc() {
         kernelService.initVaraible();
         kernelService.initSequences();
         kernelService.initClassDemandeIspc();
-    }
-
-    /**
-     * Les dossiers d'un autre employe (« Suivi de performance » du Chef Centre),
-     * sinon ceux de l'utilisateur courant -- comme findAllHomologationsEncours.
-     */
-    private List<String> sidsDe(String uuid) {
-        if (uuid != null && !uuid.isBlank()) {
-            return kernelInterface.getSids(uuid);
-        }
-        return currentUser.getSid();
     }
 }

@@ -217,14 +217,16 @@ public class DemandeIspcQueryService extends QueryService<DemandeIspc> {
             return page;
         }
         // Un tri sur une propriete de collection est refuse : il produit du SQL
-        // invalide, et reste mal defini (lequel des sites ordonne le dossier ?).
+        // invalide, et reste mal defini (laquelle des fonctions ordonne le dossier ?).
         //
-        // La liste doit nommer les collections REELLES du service : une garde
-        // qui designe des collections disparues ne garde plus rien, et le tri
-        // passe jusqu'au SQL.
+        // La liste doit nommer les collections REELLES de DemandeIspc -- `fonctions`
+        // (rubrique 6) et `attestations`. La version heritee surveillait
+        // `equipements.`, qui n'existe pas ici : un tri sur fonctions.fonction
+        // passait la garde et n'etait arrete que par la liste blanche, avec le
+        // message generique au lieu de SORT_NOT_SUPPORTED.
         for (Sort.Order o : page.getSort()) {
             String prop = o.getProperty();
-            if (prop != null && (prop.startsWith("equipements.")
+            if (prop != null && (prop.startsWith("fonctions.")
                     || prop.startsWith("attestations."))) {
                 throw new BadRequestAlertException(IspcErrors.SORT_NOT_SUPPORTED,
                         IspcErrors.CLASS, IspcErrors.SORT_NOT_SUPPORTED);
@@ -275,13 +277,24 @@ public class DemandeIspcQueryService extends QueryService<DemandeIspc> {
      *
      * Un parametre de requete errone est une faute de l'appelant, pas une panne
      * du serveur : il doit donner un 400 qui nomme ce qui est accepte.
+     *
+     * Chaque nom est une colonne SIMPLE de DemandeIspc (ou de son super-type
+     * Auditable). La version heritee, copiee du reseau, annoncait natureReseau
+     * et les quatre champs d'engagement : DemandeIspc n'en a aucun -- l'engagement
+     * sur l'honneur n'est pas saisi, voir l'en-tete de l'entite --, et ces noms,
+     * acceptes ici, repartaient en 500 dans Spring Data. Les textes longs
+     * (lieuSemaphoreMpt, conclusion) ne sont pas proposes, comme en USSD.
      */
     private static final Set<String> TRIS_ACCEPTES = Set.of(
             "id", "reference", "statutDossier", "typeDossier",
-            "natureReseau", "natureDemande", "referenceAutorisationAnterieure",
+            "natureDemande", "referenceAutorisationAnterieure",
+            // rubriques 7 a 9 : le point semaphore local
+            "fabricantTypeSemaphore", "adressePhysiqueSemaphore", "dateMiseEnService",
+            // rubriques 11 a 13 : le point semaphore distant, puis le code attribue
+            "semaphoreDistantNomAdresse", "semaphoreDistantEmplacement", "semaphoreDistantCodeIspc",
+            "codeIspcAttribue",
             "fraisDossier", "deviseFrais",
             "createdDate", "sendedDate", "sysdateCreated", "sysdateUpdated",
-            "engagementNom", "engagementQualite", "engagementLieu", "engagementDate",
             "activityName", "assignee", "state", "endProcess", "step",
             // les alias traduits par mapSortProperty
             "clientCompany", "titulaire");
@@ -299,7 +312,6 @@ public class DemandeIspcQueryService extends QueryService<DemandeIspc> {
                 specification = specification.and((root, query, cb) -> { root.join(DemandeIspc_.client, JoinType.LEFT); return null; });
             } else if (property.startsWith("personnes.")) {
                 specification = specification.and((root, query, cb) -> { root.join(DemandeIspc_.applicant, JoinType.LEFT); query.distinct(true); return null; });
-            } else if (property.startsWith("sites.")) {
             }
         }
         return specification;
