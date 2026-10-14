@@ -1,0 +1,824 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+  AttestationIspc : décision d'attribution de code ISPC (DRRRS, DemandeIspc), mise en page comme
+  AttestationReseau (certificat d'une page), générée par l'écran aux signatures.
+  Numéro : attestations[0].reference (séquence kernel « 0084-28-09-2026 ») imprimé « 0084/ATT/ISPC/ARCEP/2026 ».
+  Code ISPC attribué : codeIspcAttribue (champ simple du dossier, saisi à l'Étude technique), rien
+  d'autre, et jamais le code du point sémaphore distant. Sans code attribué, la rubrique 3 le dit et
+  un bandeau rouge sous le titre signale la décision comme à ne pas signer.
+  Le texte juridique et les signatures forment une seule bande : quand le dossier est long, ils
+  passent ensemble en page 2, avec le QR code.
+  Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
+  et signatureChefCentre.
+  Paramètres facultatifs : DATE_SIGNATURE, DUREE_VALIDITE, FUSEAU_HORAIRE, LIBELLES.
+  Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.
+-->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="AttestationIspc" pageWidth="595" pageHeight="842" whenNoDataType="AllSectionsNoDetail" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="10" bottomMargin="10" uuid="85bf3b38-b4ac-5daf-b4f5-7c96c48a1297">
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="One Empty Record"/>
+	<property name="net.sf.jasperreports.awt.ignore.missing.font" value="true"/>
+	<style name="Base" isDefault="true" fontName="Arial" fontSize="8"/>
+	<style name="Section" mode="Opaque" backcolor="#F2F2F2" vTextAlign="Middle" fontName="Arial" fontSize="8" isBold="true">
+		<box leftPadding="12">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Libelle" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="10" bottomPadding="3" rightPadding="4">
+			<bottomPen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Valeur" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="10" bottomPadding="3" rightPadding="6">
+			<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+			<bottomPen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Entete" mode="Opaque" backcolor="#F2F2F2" hTextAlign="Center" vTextAlign="Middle" fontName="Arial" fontSize="7" isBold="true">
+		<box topPadding="2" leftPadding="2" bottomPadding="2" rightPadding="2">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Cellule" hTextAlign="Center" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="3" bottomPadding="3" rightPadding="3">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<subDataset name="dsPoint" uuid="b83e5969-6a65-59be-ac30-7ea49ac64a51">
+		<field name="code" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="code"/>
+			<fieldDescription><![CDATA[code]]></fieldDescription>
+		</field>
+		<field name="fabricant" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="fabricant"/>
+			<fieldDescription><![CDATA[fabricant]]></fieldDescription>
+		</field>
+		<field name="miseEnService" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="miseEnService"/>
+			<fieldDescription><![CDATA[miseEnService]]></fieldDescription>
+		</field>
+	</subDataset>
+	<parameter name="arcepLogo" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « arcepLogo » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="RGUTJ" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « RGUTJ » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="logo-arcep-1" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « logo-arcep-1 » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="FUSEAU_HORAIRE" class="java.lang.String" isForPrompting="false">
+		<parameterDescription><![CDATA[Fuseau dans lequel les dates et heures sont imprimées.]]></parameterDescription>
+		<defaultValueExpression><![CDATA["Africa/Libreville"]]></defaultValueExpression>
+	</parameter>
+	<parameter name="LIBELLES" class="java.util.Map" isForPrompting="false">
+		<parameterDescription><![CDATA[Libellés des énumérations du service ispc (repris de ispc-vocabulaire.ts côté front).]]></parameterDescription>
+		<defaultValueExpression><![CDATA[java.util.stream.Stream.of(new String[][] {
+	{"NOUVEAU", "Nouvelle"},
+	{"MODIFICATION", "Modification"},
+	{"RENOUVELLEMENT", "Renouvellement d’autorisation"},
+	{"STP", "STP"},
+	{"SSP", "SSP"},
+	{"OMC", "OMC"},
+	{"RELAIS_SCCP", "Relais SCCP"},
+	{"SEP", "SEP (SP sans fonction STP)"},
+	{"SCP", "SCP"},
+	{"LR", "LR"},
+	{"ISC", "ISC"},
+	{"GMSC", "GMSC"},
+	{"AUTRE", "Autre"}
+}).collect(java.util.stream.Collectors.toMap(e -> e[0], e -> e[1]))]]></defaultValueExpression>
+	</parameter>
+	<parameter name="DATE_SIGNATURE" class="java.util.Date" isForPrompting="false">
+		<parameterDescription><![CDATA[Date imprimée après « Le : ». Vide : date de génération.]]></parameterDescription>
+	</parameter>
+	<parameter name="DUREE_VALIDITE" class="java.lang.String" isForPrompting="false">
+		<parameterDescription><![CDATA[Durée de validité imprimée sur la décision.]]></parameterDescription>
+		<defaultValueExpression><![CDATA["Cinq (05) ans renouvelable, à compter de la date de signature"]]></defaultValueExpression>
+	</parameter>
+	<queryString language="json">
+		<![CDATA[]]>
+	</queryString>
+	<field name="reference" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="reference"/>
+		<fieldDescription><![CDATA[reference]]></fieldDescription>
+	</field>
+	<field name="sendedDate" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="sendedDate"/>
+		<fieldDescription><![CDATA[sendedDate]]></fieldDescription>
+	</field>
+	<field name="createdDate" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="createdDate"/>
+		<fieldDescription><![CDATA[createdDate]]></fieldDescription>
+	</field>
+	<field name="natureDemande" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="natureDemande"/>
+		<fieldDescription><![CDATA[natureDemande]]></fieldDescription>
+	</field>
+	<field name="referenceAutorisationAnterieure" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="referenceAutorisationAnterieure"/>
+		<fieldDescription><![CDATA[referenceAutorisationAnterieure]]></fieldDescription>
+	</field>
+	<field name="fraisDossier" class="java.math.BigDecimal">
+		<property name="net.sf.jasperreports.json.field.expression" value="fraisDossier"/>
+		<fieldDescription><![CDATA[fraisDossier]]></fieldDescription>
+	</field>
+	<field name="deviseFrais" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="deviseFrais"/>
+		<fieldDescription><![CDATA[deviseFrais]]></fieldDescription>
+	</field>
+	<field name="clientType" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.clientType"/>
+		<fieldDescription><![CDATA[client.clientType]]></fieldDescription>
+	</field>
+	<field name="company" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.company"/>
+		<fieldDescription><![CDATA[client.company]]></fieldDescription>
+	</field>
+	<field name="clientName" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.clientName"/>
+		<fieldDescription><![CDATA[client.clientName]]></fieldDescription>
+	</field>
+	<field name="tradeRegisterNumber" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.tradeRegisterNumber"/>
+		<fieldDescription><![CDATA[client.tradeRegisterNumber]]></fieldDescription>
+	</field>
+	<field name="address" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.address"/>
+		<fieldDescription><![CDATA[client.address]]></fieldDescription>
+	</field>
+	<field name="phone" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.phone"/>
+		<fieldDescription><![CDATA[client.phone]]></fieldDescription>
+	</field>
+	<field name="email" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.email"/>
+		<fieldDescription><![CDATA[client.email]]></fieldDescription>
+	</field>
+	<field name="applicantName" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.applicantName"/>
+		<fieldDescription><![CDATA[applicant.applicantName]]></fieldDescription>
+	</field>
+	<field name="qualification" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.qualification"/>
+		<fieldDescription><![CDATA[applicant.qualification]]></fieldDescription>
+	</field>
+	<field name="nationality" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.nationality"/>
+		<fieldDescription><![CDATA[applicant.nationality]]></fieldDescription>
+	</field>
+	<field name="nationalityComplet" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.nationalityComplet"/>
+		<fieldDescription><![CDATA[applicant.nationalityComplet]]></fieldDescription>
+	</field>
+	<field name="applicantAddress" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.address"/>
+		<fieldDescription><![CDATA[applicant.address]]></fieldDescription>
+	</field>
+	<field name="applicantPhone" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.phone"/>
+		<fieldDescription><![CDATA[applicant.phone]]></fieldDescription>
+	</field>
+	<field name="applicantEmail" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.email"/>
+		<fieldDescription><![CDATA[applicant.email]]></fieldDescription>
+	</field>
+	<field name="assignee" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="assignee"/>
+		<fieldDescription><![CDATA[assignee]]></fieldDescription>
+	</field>
+	<field name="agentDecision" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="agentDecision"/>
+		<fieldDescription><![CDATA[agentDecision]]></fieldDescription>
+	</field>
+	<field name="traitedBy" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="traitedBy"/>
+		<fieldDescription><![CDATA[traitedBy]]></fieldDescription>
+	</field>
+	<field name="agentTechnique" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="agentTechnique"/>
+		<fieldDescription><![CDATA[agentTechnique]]></fieldDescription>
+	</field>
+	<field name="referenceAttestation" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="attestations[0].reference"/>
+		<fieldDescription><![CDATA[attestations[0].reference]]></fieldDescription>
+	</field>
+	<field name="dateAttestation" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="attestations[0].sysdateCreated"/>
+		<fieldDescription><![CDATA[attestations[0].sysdateCreated]]></fieldDescription>
+	</field>
+	<field name="signaturePresidence" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signaturePresidence"/>
+		<fieldDescription><![CDATA[signaturePresidence]]></fieldDescription>
+	</field>
+	<field name="signatureDirecteurCommerce" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureDirecteurCommerce"/>
+		<fieldDescription><![CDATA[signatureDirecteurCommerce]]></fieldDescription>
+	</field>
+	<field name="signatureChefCentre" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureChefCentre"/>
+		<fieldDescription><![CDATA[signatureChefCentre]]></fieldDescription>
+	</field>
+	<field name="fabricantTypeSemaphore" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="fabricantTypeSemaphore"/>
+		<fieldDescription><![CDATA[fabricantTypeSemaphore]]></fieldDescription>
+	</field>
+	<field name="adressePhysiqueSemaphore" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="adressePhysiqueSemaphore"/>
+		<fieldDescription><![CDATA[adressePhysiqueSemaphore]]></fieldDescription>
+	</field>
+	<field name="dateMiseEnService" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="dateMiseEnService"/>
+		<fieldDescription><![CDATA[dateMiseEnService]]></fieldDescription>
+	</field>
+	<field name="lieuSemaphoreMpt" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="lieuSemaphoreMpt"/>
+		<fieldDescription><![CDATA[lieuSemaphoreMpt]]></fieldDescription>
+	</field>
+	<field name="semaphoreDistantNomAdresse" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="semaphoreDistantNomAdresse"/>
+		<fieldDescription><![CDATA[semaphoreDistantNomAdresse]]></fieldDescription>
+	</field>
+	<field name="semaphoreDistantEmplacement" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="semaphoreDistantEmplacement"/>
+		<fieldDescription><![CDATA[semaphoreDistantEmplacement]]></fieldDescription>
+	</field>
+	<field name="semaphoreDistantCodeIspc" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="semaphoreDistantCodeIspc"/>
+		<fieldDescription><![CDATA[semaphoreDistantCodeIspc]]></fieldDescription>
+	</field>
+	<field name="codeIspcAttribue" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="codeIspcAttribue"/>
+		<fieldDescription><![CDATA[codeIspcAttribue]]></fieldDescription>
+	</field>
+	<field name="fonctions" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="fonctions"/>
+		<fieldDescription><![CDATA[fonctions]]></fieldDescription>
+	</field>
+	<variable name="titulaire" class="java.lang.String">
+		<variableExpression><![CDATA[$F{company} != null && !$F{company}.trim().isEmpty() ? $F{company} : $F{clientName}]]></variableExpression>
+	</variable>
+	<variable name="numeroAutorisation" class="java.lang.String">
+		<variableExpression><![CDATA[$F{referenceAttestation} == null ? "……………"
+: $F{referenceAttestation}.matches("\\d+-\\d{2}-\\d{2}-\\d{4}")
+  ? $F{referenceAttestation}.replaceAll("^(\\d+)-\\d{2}-\\d{2}-(\\d{4})$", "$1/ATT/ISPC/ARCEP/$2")
+  : $F{referenceAttestation}]]></variableExpression>
+	</variable>
+	<variable name="dateSignature" class="java.lang.String">
+		<variableExpression><![CDATA[($P{DATE_SIGNATURE} != null ? $P{DATE_SIGNATURE}.toInstant()
+ : $F{dateAttestation} != null && $F{dateAttestation}.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}.*") ? java.time.ZonedDateTime.parse($F{dateAttestation}, java.time.format.DateTimeFormatter.ISO_DATE_TIME.withZone(java.time.ZoneId.of($P{FUSEAU_HORAIRE}))).withZoneSameInstant(java.time.ZoneId.of($P{FUSEAU_HORAIRE})).toInstant()
+ : java.time.Instant.now())
+    .atZone(java.time.ZoneId.of($P{FUSEAU_HORAIRE})).format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", java.util.Locale.FRENCH))]]></variableExpression>
+	</variable>
+	<variable name="fonctionsListe" class="java.lang.String">
+		<variableExpression><![CDATA[((java.util.function.Function<String, String>) t -> {
+  if (t == null || t.trim().isEmpty()) { return ""; }
+  try {
+    com.fasterxml.jackson.databind.JsonNode n = new com.fasterxml.jackson.databind.ObjectMapper().readTree(t);
+    if (n == null || !n.isArray()) { return ""; }
+    java.util.List<String> ordre = java.util.Arrays.asList("STP", "SSP", "OMC", "RELAIS_SCCP", "SEP", "SCP", "LR", "ISC", "GMSC", "AUTRE");
+    java.util.List<String[]> l = new java.util.ArrayList<>();
+    for (com.fasterxml.jackson.databind.JsonNode e : n) {
+      com.fasterxml.jackson.databind.JsonNode f = e != null && e.isObject() ? e.get("fonction") : e;
+      if (f == null || !f.isTextual() || f.asText().trim().isEmpty()) { continue; }
+      String v = f.asText().trim();
+      String libelle = String.valueOf($P{LIBELLES}.getOrDefault(v, v));
+      com.fasterxml.jackson.databind.JsonNode p = e.isObject() ? e.get("precisionAutre") : null;
+      if ("AUTRE".equals(v) && p != null && p.isValueNode() && !p.isNull() && !p.asText().trim().isEmpty()) {
+        libelle = libelle + " : " + p.asText().trim();
+      }
+      boolean deja = false;
+      for (String[] x : l) { deja = deja || x[1].equals(libelle); }
+      if (!deja) { l.add(new String[] { v, libelle }); }
+    }
+    // un « Autre » sans précision n'ajoute rien à un « Autre : ... » précisé
+    boolean precise = false;
+    for (String[] x : l) { precise = precise || ("AUTRE".equals(x[0]) && x[1].contains(" : ")); }
+    if (precise) { l.removeIf(x -> "AUTRE".equals(x[0]) && !x[1].contains(" : ")); }
+    l.sort(java.util.Comparator.<String[]>comparingInt(x -> ordre.indexOf(x[0]) < 0 ? Integer.MAX_VALUE : ordre.indexOf(x[0])));
+    java.util.List<String> libelles = new java.util.ArrayList<>();
+    for (String[] x : l) { libelles.add(x[1]); }
+    return String.join(", ", libelles);
+  } catch (Exception ex) { return ""; }
+}).apply($F{fonctions})]]></variableExpression>
+	</variable>
+	<variable name="dateMiseEnServiceTexte" class="java.lang.String">
+		<variableExpression><![CDATA[((java.util.function.Function<String, String>) t -> {
+  if (t == null || t.trim().isEmpty()) { return null; }
+  String s = t.trim();
+  java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.FRENCH);
+  try {
+    java.time.ZoneId z = java.time.ZoneId.of($P{FUSEAU_HORAIRE});
+    if (s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}.*")) {
+      return java.time.ZonedDateTime.parse(s, java.time.format.DateTimeFormatter.ISO_DATE_TIME.withZone(z)).withZoneSameInstant(z).format(f);
+    }
+    if (s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) { return java.time.LocalDate.parse(s).format(f); }
+  } catch (Exception ex) { }
+  return s;
+}).apply($F{dateMiseEnService})]]></variableExpression>
+	</variable>
+	<variable name="codeIspc" class="java.lang.String">
+		<variableExpression><![CDATA[$F{codeIspcAttribue} == null || $F{codeIspcAttribue}.trim().isEmpty() ? null : $F{codeIspcAttribue}.trim()]]></variableExpression>
+	</variable>
+	<variable name="pointJson" class="java.lang.String">
+		<variableExpression><![CDATA[((java.util.function.Supplier<String>) () -> {
+  try {
+    com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+    com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+    o.put("code", $V{codeIspc});
+    o.put("fabricant", $F{fabricantTypeSemaphore} == null || $F{fabricantTypeSemaphore}.trim().isEmpty() ? null : $F{fabricantTypeSemaphore}.trim());
+    o.put("miseEnService", $V{dateMiseEnServiceTexte});
+    return om.createArrayNode().add(o).toString();
+  } catch (Exception ex) { return "[]"; }
+}).get()]]></variableExpression>
+	</variable>
+	<title>
+		<band height="90" splitType="Stretch">
+			<image scaleImage="RetainShape" hAlign="Left" vAlign="Middle" onErrorType="Blank">
+				<reportElement x="9" y="0" width="118" height="76" uuid="88bce7cd-e12b-5258-a830-aaf15cff65f2"/>
+				<imageExpression><![CDATA[$P{arcepLogo}]]></imageExpression>
+			</image>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" onErrorType="Blank">
+				<reportElement x="465" y="12" width="90" height="56" uuid="f81ce7da-9209-5f08-97c3-e02f5aff8023"/>
+				<imageExpression><![CDATA[$P{RGUTJ}]]></imageExpression>
+			</image>
+			<rectangle>
+				<reportElement mode="Opaque" x="0" y="82" width="185" height="5" forecolor="#00B050" backcolor="#00B050" uuid="a8f67e57-e548-5dab-b0e2-3569363a7415"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="185" y="82" width="185" height="5" forecolor="#FFFF00" backcolor="#FFFF00" uuid="e77ac43b-b313-53da-885a-33c482a06379"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="370" y="82" width="185" height="5" forecolor="#0070C0" backcolor="#0070C0" uuid="bcee23a6-04b2-5628-ad3a-679581aa0f91"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+		</band>
+	</title>
+	<detail>
+		<band height="98" splitType="Prevent">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement forecolor="#008000" x="0" y="2" width="555" height="44" uuid="c1321ba5-17a4-536f-aa25-1ab0367372d2"/>
+				<box topPadding="3" bottomPadding="6">
+					<bottomPen lineWidth="0.5" lineColor="#008000"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="16" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["DÉCISION D’ATTRIBUTION\nDE CODE ISPC"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" mode="Opaque" backcolor="#D9D9D9" x="105" y="54" width="345" height="22" uuid="4807676c-7eed-5bf7-af72-86fd99a60e76"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="styled">
+					<font size="10"/>
+				</textElement>
+				<textFieldExpression><![CDATA["N° : <b>" + net.sf.jasperreports.engine.util.JRStringUtil.xmlEncode($V{numeroAutorisation}) + "</b>"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight">
+				<reportElement positionType="Float" mode="Opaque" x="60" y="78" width="435" height="15" forecolor="#C00000" backcolor="#FDECEA" isRemoveLineWhenBlank="true" uuid="3be5c2c3-6458-5400-8d4f-61cd853e36a3">
+					<printWhenExpression><![CDATA[$V{codeIspc} == null]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="7.5" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Aucun code ISPC attribué n’est saisi sur le dossier : décision à ne pas signer en l’état."]]></textFieldExpression>
+			</textField>
+		</band>
+		<band height="135" splitType="Prevent">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="b61745ec-5868-58f7-a011-1ea4a95bce64"/>
+				<textFieldExpression><![CDATA["1. IDENTIFICATION DU TITULAIRE"]]></textFieldExpression>
+			</textField>
+			<frame>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="16" uuid="347542dc-feb7-51cd-b683-87e2b35514b9"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="8fb45a5a-df2d-5b65-a295-ddc2394f0c77"/>
+					<textFieldExpression><![CDATA["Titulaire (raison sociale)"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="08b1ba53-9d7b-5f87-85d9-881ef26aed61"/>
+					<textElement markup="none"><font isBold="true"/></textElement>
+					<textFieldExpression><![CDATA[$V{titulaire}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="39" width="531" height="16" uuid="aa666476-dbe2-59c4-9f0d-b380a997872d"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="8754e062-db82-5673-aca8-8a7a3e664f14"/>
+					<textFieldExpression><![CDATA["N° d’inscription au Registre de Commerce"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="ccd6e46c-c095-539e-a5d5-aac6750d9d18"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{tradeRegisterNumber}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="55" width="531" height="16" uuid="7785c778-d636-5feb-902a-e1501ec6f87f"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="14ba779a-2321-5bf3-9377-cfa373dc1544"/>
+					<textFieldExpression><![CDATA["Représenté par"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="a37bf06d-2e54-5a0a-8f77-8f10180a7390"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[($F{applicantName} != null ? $F{applicantName} : "—") + ($F{qualification} != null ? ", " + $F{qualification} : "")]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="71" width="531" height="16" uuid="36301fd0-5af6-51e6-b235-573eb6d747c6"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="8fd7d62e-cdce-5186-97f3-808f8658c8a8"/>
+					<textFieldExpression><![CDATA["Nationalité"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="53c8df45-1e0d-5211-a039-5e83cfc1d3ed"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{nationalityComplet} != null ? $F{nationalityComplet}
+: $F{nationality} != null && $F{nationality}.length() == 2
+  ? new java.util.Locale("", $F{nationality}).getDisplayCountry(java.util.Locale.FRENCH)
+  : $F{nationality}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="87" width="531" height="16" uuid="b8bb085f-695b-5e1b-a933-0e4ad77b38f1"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="38a1017d-bd37-5ad2-b0f5-b675ce2612c4"/>
+					<textFieldExpression><![CDATA["Adresse complète"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="70893cea-df04-593a-ae00-2c465e9bd595"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{address} != null ? $F{address} : $F{applicantAddress}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="103" width="531" height="16" uuid="0b4f348d-b682-5900-8bf4-ccf8c16dbd84"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="ed0749de-b03e-59db-9a12-569af9260385"/>
+					<textFieldExpression><![CDATA["Téléphone"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="98db462b-a7a8-5123-8a29-bd6fa018cac0"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{phone} != null ? $F{phone} : $F{applicantPhone}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="119" width="531" height="16" uuid="da287319-3a60-5b4a-b415-d09574edc0bd"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="88523a97-c436-5fb4-bb8a-7d39fe51d7db"/>
+					<textFieldExpression><![CDATA["E-mail"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="06d15f9f-f420-5161-817b-2a37b6ffe9ee"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{applicantEmail} != null ? $F{applicantEmail} : $F{email}]]></textFieldExpression>
+				</textField>
+			</frame>
+		</band>
+		<band height="103" splitType="Prevent">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="15903797-82b6-5d34-9a78-eaad8199c615"/>
+				<textFieldExpression><![CDATA["2. OBJET DE LA DÉCISION"]]></textFieldExpression>
+			</textField>
+			<frame>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="16" uuid="1a550bba-63c7-528f-8803-a60cfc9a7be0"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="2fc5f067-a72a-5465-abb2-287320876691"/>
+					<textFieldExpression><![CDATA["Nature de la demande"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="61236101-d356-5664-84f0-f18f538b4dff"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[($F{natureDemande} == null ? "—" : (String) $P{LIBELLES}.getOrDefault($F{natureDemande}, $F{natureDemande}))
++ ("RENOUVELLEMENT".equals($F{natureDemande}) && $F{referenceAutorisationAnterieure} != null && !$F{referenceAutorisationAnterieure}.trim().isEmpty() ? " (autorisation échue : " + $F{referenceAutorisationAnterieure}.trim() + ")" : "")]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="39" width="531" height="16" uuid="95885277-948a-5d5c-a1eb-acf934472b17"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="41166efb-f7e1-5c80-8ee7-df8463bad587"/>
+					<textFieldExpression><![CDATA["Nature de l’utilisation dans le réseau"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="678b1dc4-0b68-5098-9253-0743081171c2"/>
+					<textElement markup="none"><font isBold="true"/></textElement>
+					<textFieldExpression><![CDATA[$V{fonctionsListe} == null || $V{fonctionsListe}.isEmpty() ? "—" : $V{fonctionsListe}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="55" width="531" height="16" uuid="a89f1f0f-b1f7-507c-b373-e57a357bdd66"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="567e45b2-c1f6-545b-b381-a80210a66db2"/>
+					<textFieldExpression><![CDATA["Adresse physique du point sémaphore"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="99820624-0d7d-510c-b22a-fbf39ce9a8a4"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{adressePhysiqueSemaphore} == null || $F{adressePhysiqueSemaphore}.trim().isEmpty() ? "—" : $F{adressePhysiqueSemaphore}.trim()]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="71" width="531" height="16" uuid="48366837-1e35-53aa-8681-2f8847e282dd"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="07247190-9cd1-5f87-9de9-fd41e24ff866"/>
+					<textFieldExpression><![CDATA["Point sémaphore distant"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="bc8b8217-7fdf-5d72-baff-ce5e251b02b1"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String[], String>) p -> {
+  java.util.List<String> l = new java.util.ArrayList<>();
+  if (p[0] != null && !p[0].trim().isEmpty()) { l.add(p[0].trim()); }
+  if (p[1] != null && !p[1].trim().isEmpty()) { l.add("emplacement : " + p[1].trim()); }
+  if (p[2] != null && !p[2].trim().isEmpty()) { l.add("code ISPC : " + p[2].trim()); }
+  if (l.isEmpty()) { return "—"; }
+  String s = String.join(" — ", l).replaceAll("\\s+", " ");
+  if (!false || s.length() <= 160) { return s; }
+  int i = s.lastIndexOf(' ', 125);
+  return s.substring(0, i > 62 ? i : 125) + " … (texte intégral au dossier)";
+}).apply(new String[] { $F{semaphoreDistantNomAdresse}, $F{semaphoreDistantEmplacement}, $F{semaphoreDistantCodeIspc} })]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="87" width="531" height="16" uuid="30b10f90-5296-5194-af22-f851372d1072"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="44b8072a-9c93-5ab1-8e4e-7db193e21571"/>
+					<textFieldExpression><![CDATA["Durée de validité"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="8834404c-8a65-5727-8981-56e1e5c8c41c"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$P{DUREE_VALIDITE}]]></textFieldExpression>
+				</textField>
+			</frame>
+		</band>
+		<band height="59" splitType="Stretch">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="20de7b1f-cec7-5b1a-be12-fd0887ae0c94"/>
+				<textFieldExpression><![CDATA["3. CODE ISPC ATTRIBUÉ"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="12" y="25" width="531" height="14" uuid="c3cb228b-e2d9-5782-9751-8ea3adcabc6e">
+					<printWhenExpression><![CDATA[$V{codeIspc} == null]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="8" isItalic="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Aucun code ISPC attribué n’est renseigné sur le dossier."]]></textFieldExpression>
+			</textField>
+			<componentElement>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="36" isRemoveLineWhenBlank="true" uuid="f017569f-2e4a-50df-98ee-17ed76fda4a6">
+					<property name="com.jaspersoft.studio.layout" value="com.jaspersoft.studio.editor.layout.VerticalRowLayout"/>
+					<printWhenExpression><![CDATA[$V{codeIspc} != null]]></printWhenExpression>
+				</reportElement>
+				<jr:table xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd">
+					<datasetRun subDataset="dsPoint" uuid="236b3e4e-6750-52a5-bb72-645db676bcb4">
+						<dataSourceExpression><![CDATA[((java.util.function.Function<String, net.sf.jasperreports.engine.JRDataSource>) t -> {
+    try {
+      net.sf.jasperreports.engine.data.JsonDataSource d = new net.sf.jasperreports.engine.data.JsonDataSource(
+          new java.io.ByteArrayInputStream(t.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      d.setLocale(java.util.Locale.ROOT);
+      return d;
+    } catch (net.sf.jasperreports.engine.JRException e) { throw new RuntimeException(e); }
+  }).apply($V{pointJson})]]></dataSourceExpression>
+					</datasetRun>
+					<jr:column width="177" uuid="6be2ae15-0580-5129-88b0-76d116cc6d77">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="177" height="18" uuid="818622c5-d8f9-57da-bd4f-f6d2192b592a"/>
+								<text><![CDATA[Code ISPC attribué]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="177" height="18" uuid="80dd5639-7eed-590c-8772-8ceddd2ae53e"/>
+								<textElement textAlignment="Center" markup="none"><font isBold="true"/></textElement>
+								<textFieldExpression><![CDATA[$F{code} != null ? $F{code} : "—"]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="177" uuid="b6353db4-318a-55d5-8815-87d804d80630">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="177" height="18" uuid="cf920ee6-4117-590f-9b59-05825add5eb8"/>
+								<text><![CDATA[Fabricant / type de point sémaphore]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="177" height="18" uuid="1b8f2970-2976-55c2-877b-a4caaa0857e4"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{fabricant} != null ? $F{fabricant} : "—"]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="177" uuid="731c69f4-a011-50b7-9c49-60abb5e11f5f">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="177" height="18" uuid="006bbc39-011c-57fa-ace7-1d4030dd8218"/>
+								<text><![CDATA[Mise en service (mois/année)]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="177" height="18" uuid="dbb35f83-df92-59ad-a057-f3f2984e2e70"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{miseEnService} != null ? $F{miseEnService} : "—"]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+				</jr:table>
+			</componentElement>
+		</band>
+		<band height="176" splitType="Prevent">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" forecolor="#333333" x="12" y="6" width="531" height="34" uuid="5b7123c6-fc3e-50f6-94ca-30cd13b3b44c"/>
+				<textElement textAlignment="Justified" verticalAlignment="Middle" markup="none">
+					<font size="7" isItalic="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["La présente décision est délivrée en application de la loi n°026/2018 portant réglementation des communications électroniques en République gabonaise, du plan national de numérotation et de la Recommandation UIT-T Q.708 (attribution des codes de points sémaphores internationaux). Le code ISPC attribué est propre au point sémaphore désigné ci-dessus : il ne peut être ni cédé ni utilisé pour un autre point sémaphore. Toute modification des fonctions, du matériel ou de l’emplacement du point sémaphore, ainsi que sa mise hors service définitive, doit être déclarée à l’ARCEP. Un code non exploité conformément à la présente décision peut être retiré par l’ARCEP."]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" forecolor="#00B050" x="330" y="48" width="109" height="16" uuid="71fcfc02-2e09-5707-ae29-a41290e28589"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Fait à : "]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="439" y="48" width="104" height="16" uuid="29d0d551-c8c4-58a9-b7ac-ab41db0f070d"/>
+				<box leftPadding="3"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="9"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Libreville"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" forecolor="#00B050" x="330" y="64" width="109" height="16" uuid="0b71cf3a-a3f0-54fb-8905-8f9222a79075"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Le : "]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="439" y="64" width="104" height="16" uuid="633840b7-8e1a-5076-b35e-fb8af734fbf2"/>
+				<box leftPadding="3"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="9"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{dateSignature}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="12" y="88" width="210" height="20" uuid="95ca3074-9592-535d-a54c-7c1461241787"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["VISA DU CHEF DE CENTRE"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="322" y="88" width="221" height="20" uuid="4fb3d557-15bd-5c5f-9102-cc3bb813ab0b"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["LE PRÉSIDENT DU CONSEIL DE RÉGULATION"]]></textFieldExpression>
+			</textField>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
+				<reportElement positionType="Float" mode="Transparent" x="12" y="114" width="210" height="56" uuid="9fc060f2-4c39-519b-8a25-e224278e37d2">
+					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
+					<printWhenExpression><![CDATA[($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty())]]></printWhenExpression>
+				</reportElement>
+				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
+    ($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty() ? $F{signatureChefCentre} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+			</image>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
+				<reportElement positionType="Float" mode="Transparent" x="322" y="114" width="221" height="56" uuid="7a8d3fc1-c086-5748-ac88-6390eba4500b">
+					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
+					<printWhenExpression><![CDATA[($F{signaturePresidence} != null && !$F{signaturePresidence}.trim().isEmpty()) || ($F{signatureDirecteurCommerce} != null && !$F{signatureDirecteurCommerce}.trim().isEmpty())]]></printWhenExpression>
+				</reportElement>
+				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
+    ($F{signaturePresidence} != null && !$F{signaturePresidence}.trim().isEmpty() ? $F{signaturePresidence} : $F{signatureDirecteurCommerce} != null && !$F{signatureDirecteurCommerce}.trim().isEmpty() ? $F{signatureDirecteurCommerce} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+			</image>
+			<componentElement>
+				<reportElement positionType="Float" x="244" y="88" width="56" height="56" uuid="9257635b-4272-5766-b07d-c3e369f4596f"/>
+				<jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" margin="0" errorCorrectionLevel="H">
+					<jr:codeExpression><![CDATA[((java.util.function.Function<String, String>) q -> q.length() > 300 ? q.substring(0, 300) : q).apply(
+    "ARCEP - ATTRIBUTION CODE ISPC N " + $V{numeroAutorisation} + ($V{codeIspc} != null ? " - ISPC " + $V{codeIspc} : "") + " - TITULAIRE " + ($V{titulaire} != null ? $V{titulaire} : "") + " - DOSSIER " + ($F{reference} != null ? $F{reference} : ""))]]></jr:codeExpression>
+				</jr:QRCode>
+			</componentElement>
+			<image hAlign="Center" vAlign="Middle" onErrorType="Blank">
+				<reportElement positionType="Float" mode="Opaque" x="264" y="108" width="16" height="16" backcolor="#FFFFFF" uuid="a6295894-02b8-5f5c-a085-8d99b4773f13"/>
+				<box>
+					<pen lineWidth="0.5" lineColor="#030000"/>
+				</box>
+				<imageExpression><![CDATA[$P{logo-arcep-1}]]></imageExpression>
+			</image>
+			<textField isBlankWhenNull="true">
+				<reportElement positionType="Float" x="227" y="146" width="90" height="20" uuid="d1a55a89-c38b-5978-9fd0-8142c67296e7"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="6.5" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Signature Électronique Unique"]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<pageFooter>
+		<band height="22" splitType="Stretch">
+			<rectangle>
+				<reportElement mode="Opaque" x="0" y="4" width="185" height="3" forecolor="#00B050" backcolor="#00B050" uuid="4ac2ff34-bb37-5658-961b-0db5270ac1e0"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="185" y="4" width="185" height="3" forecolor="#FFFF00" backcolor="#FFFF00" uuid="fa9b46a4-954f-5dee-89e6-b3b7dc98b70f"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="370" y="4" width="185" height="3" forecolor="#0070C0" backcolor="#0070C0" uuid="22b9a025-775d-5151-a5d8-06cea4ed28f2"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<textField isBlankWhenNull="true">
+				<reportElement forecolor="#0070C0" x="0" y="8" width="515" height="10" uuid="dc6ea4cc-76e2-547f-86db-77c584d49ce6"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="5.5" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["ARCEP — SIEGE SOCIAL : 1030 AVENUE PAUL MOUKAMBI, KALIKAK | B.P : 50 000 LIBREVILLE | TEL : +241 11 44 68 11/12 | WWW.ARCEP.GA"]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement forecolor="#555555" x="515" y="8" width="26" height="10" uuid="c175dcdd-146d-5970-9594-b4b99734a947"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
+					<font size="6"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER} + " / "]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" evaluationTime="Report">
+				<reportElement forecolor="#555555" x="541" y="8" width="14" height="10" uuid="80c504f7-48cc-572a-8585-fdf2b83b9010"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="6"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageFooter>
+</jasperReport>

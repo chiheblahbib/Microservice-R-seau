@@ -1,0 +1,61 @@
+{
+ "id": 61,
+ "uuid": "3b7d9e21-0c4f-4a8e-b2d6-5f1a9c7e4d10",
+ "web": false,
+ "reference": "0009-08-10-2026 <&>",
+ "createdDate": null,
+ "sendedDate": "06/10/2026",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "ISPC",
+ "natureDemande": "TRANSFERT",
+ "referenceAutorisationAnterieure": null,
+ "fabricantTypeSemaphore": 12345,
+ "adressePhysiqueSemaphore": "Centre de commutation d’Owendo, zone industrielle d’Oloumi, Libreville",
+ "dateMiseEnService": "2027-03-01",
+ "lieuSemaphoreMpt": "Centre de transit international de Franceville (mise en service prévue en 2027)",
+ "semaphoreDistantNomAdresse": "Orange Wholesale — passerelle internationale, 10 rue Jules Vallès, Paris",
+ "semaphoreDistantEmplacement": "Paris (France)",
+ "semaphoreDistantCodeIspc": 2018,
+ "codeIspcAttribue": 61234,
+ "conclusion": "   ",
+ "fraisDossier": "75000.50",
+ "deviseFrais": "EUR",
+ "client": {
+  "clientName": "M. Personne PHYSIQUE",
+  "company": "  "
+ },
+ "applicant": {
+  "nationality": "XX"
+ },
+ "fonctions": {
+  "fonction": "STP"
+ },
+ "rapportTechnique": null,
+ "attestations": [
+  {
+   "reference": "ATT-SPÉCIALE & <1>",
+   "sysdateCreated": "pas une date"
+  }
+ ],
+ "idsPostAttachments": "41,42,3,2",
+ "labelsPostAttachments": "Accord d’interconnexion internationale,Fiche technique du point sémaphore,Pièce d’identité du demandeur,Reçu de paiement des frais de dossier",
+ "labelsMissingPostAttachments": null,
+ "signataire": null,
+ "signataireKcId": null,
+ "wfProcessID": "9a4c2e10-c4a1-11f1-8b2f-c603a845aff6",
+ "classId": 51,
+ "className": "picosoft.biz.arcep.domain.ispc.DemandeIspc",
+ "activityName": "Orientation du Dossier",
+ "assignee": "Service Numérotation",
+ "traitedBy": "agent.technique",
+ "sidTraitedBy": null,
+ "agentDecision": "Agent Numérotation (test)",
+ "codeNatureFraisDossier": null,
+ "endProcess": false,
+ "state": "En cours",
+ "numberOfattachments": 4,
+ "userPermission": "WRITE",
+ "step": 3,
+ "commentaire": null
+}

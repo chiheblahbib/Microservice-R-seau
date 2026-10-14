@@ -1,0 +1,121 @@
+{
+ "id": 52,
+ "uuid": "3b9e6d14-58a2-4c1f-b0d7-2e4f6a8c0d21",
+ "web": false,
+ "reference": "0004-09-10-2026",
+ "createdDate": "2026-10-08T10:05:12Z",
+ "sendedDate": "2026-10-08T10:05:12Z",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "NUMEROCOURTURGENCE",
+ "natureDemande": "RENOUVELLEMENT",
+ "natureActivite": "AUTRE",
+ "natureActivitePrecision": "Pompiers & <SDIS> \"guillemets\" 'apostrophes' $P{X} {} </style> <b>non fermé",
+ "porteeReseau": "INCONNUE",
+ "periodeAttribution": "   ",
+ "descriptionService": "Secours <b>incendie</b> & sauvetage — « guillemets » <non fermé\n\n\tsur   deux lignes",
+ "numeroSouhaite": "<1 8> & co",
+ "numeroAttribue": "   ",
+ "typeExploitation": "EXPLOITATION_INCONNUE",
+ "traficDonnees": "true",
+ "traficVoix": false,
+ "traficSms": null,
+ "traficAutres": true,
+ "traficAutresPrecision": "  ",
+ "pointFocalNom": null,
+ "pointFocalPrenoms": "  ",
+ "pointFocalEmail": "<point.focal@exemple.ga>",
+ "pointFocalTelephone": null,
+ "referenceAutorisationAnterieure": "   ",
+ "conclusion": "Avis <b>favorable</b> & réservé — « guillemets » <non fermé",
+ "fraisDossier": null,
+ "deviseFrais": "XAF",
+ "client": {
+  "id": 802,
+  "clientType": "COMPANY",
+  "clientName": null,
+  "qualification": null,
+  "company": "Société & Fils <SARL> \"Test\"",
+  "tradeRegisterNumber": "GA-LBV-2026-B-12345",
+  "nationality": null,
+  "nationalityComplet": null,
+  "address": null,
+  "phone": null,
+  "fax": null,
+  "email": null,
+  "website": null,
+  "natureActivite": "Service public d’urgence médicale",
+  "usageEquipement": null,
+  "modeTransport": null
+ },
+ "applicant": {
+  "id": 806,
+  "applicantType": "COMPANY",
+  "applicantName": "<Jean> & Marie",
+  "qualification": null,
+  "company": null,
+  "tradeRegisterNumber": null,
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, Quartier Louis, BP 1234",
+  "phone": null,
+  "fax": null,
+  "email": null,
+  "website": null
+ },
+ "numerosRattachement": [
+  {
+   "numero": "  "
+  },
+  {
+   "numero": null
+  },
+  {
+   "id": 3
+  },
+  "011 44 18 00",
+  {
+   "numero": "011  44 18 00"
+  },
+  {
+   "numero": "077 & <18>"
+  },
+  12345,
+  {
+   "numero": "077 & <18>"
+  },
+  null,
+  [
+   1,
+   2
+  ]
+ ],
+ "rapportTechnique": null,
+ "attestations": [
+  {
+   "id": 1,
+   "reference": "REF/SPÉCIALE & <2026>",
+   "sysdateCreated": null
+  }
+ ],
+ "idsPostAttachments": "26,3,2",
+ "labelsPostAttachments": "Pièce & <test>,Autre \"pièce\",, ;",
+ "labelsMissingPostAttachments": "Preuve <b>non fermée",
+ "signataire": null,
+ "signataireKcId": null,
+ "wfProcessID": "4c2e8b30-a5f2-11f1-9e3f-c603a845aff6",
+ "classId": 50,
+ "className": "picosoft.biz.arcep.domain.numerocourturgence.DemandeNumeroCourtUrgence",
+ "activityName": "Orientation du Dossier",
+ "assignee": "Service Numérotation",
+ "traitedBy": "agent.technique",
+ "sidTraitedBy": null,
+ "agentDecision": "Agent & <Numérotation>",
+ "codeNatureFraisDossier": null,
+ "endProcess": false,
+ "state": "En cours",
+ "numberOfattachments": 3,
+ "userPermission": "WRITE",
+ "step": null,
+ "commentaire": null
+}

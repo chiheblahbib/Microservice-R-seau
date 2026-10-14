@@ -1,0 +1,169 @@
+{
+ "id": 61,
+ "uuid": "3b7d9e21-0c4f-4a8e-b2d6-5f1a9c7e4d10",
+ "web": false,
+ "reference": "0008-08-10-2026",
+ "createdDate": "2026-10-08T08:40:12Z",
+ "sendedDate": "2026-10-08T08:40:12Z",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "ISPC",
+ "natureDemande": "RENOUVELLEMENT",
+ "referenceAutorisationAnterieure": "0003/ATT/ISPC/ARCEP/2021",
+ "fabricantTypeSemaphore": "Ericsson — STP Blade Cluster (BSC 8.0)",
+ "adressePhysiqueSemaphore": "Centre de commutation d’Owendo, zone industrielle d’Oloumi, Libreville",
+ "dateMiseEnService": "2026-11-30T23:00:00Z",
+ "lieuSemaphoreMpt": "Centre de transit international de Franceville (2027), centre de commutation de Port-Gentil (2028) et nœud régional d’Oyem (2028), reliés au STP d’Owendo par des liaisons SIGTRAN redondées.",
+ "semaphoreDistantNomAdresse": "BICS SA — Boulevard du Roi Albert II 27, 1030 Bruxelles, Belgique",
+ "semaphoreDistantEmplacement": "Bruxelles (Belgique), centre de données de Schaerbeek",
+ "semaphoreDistantCodeIspc": "2-064-1",
+ "codeIspcAttribue": "6-123-5",
+ "conclusion": "Le point sémaphore d’Owendo assure les fonctions STP et GMSC pour le trafic international de l’opérateur. Les essais de signalisation réalisés le 05/10/2026 avec le point distant de BICS (code 2-064-1) sont conformes : établissement des liaisons MTP2, routage MTP3 et traduction d’appellation globale (GTT) vérifiés. Les fonctions cochées sont cohérentes avec l’architecture décrite ; la fonction « Autre » correspond à une passerelle SIGTRAN (M3UA). Le code proposé appartient à la zone 6-123 attribuée au Gabon par l’UIT et n’est utilisé par aucun autre point sémaphore. Avis favorable à l’attribution du code ISPC 6-123-5, sous réserve de la notification au Bureau de la normalisation des télécommunications de l’UIT.",
+ "fraisDossier": 150000,
+ "deviseFrais": "XAF",
+ "client": {
+  "id": 905,
+  "clientType": "COMPANY",
+  "clientName": null,
+  "qualification": null,
+  "company": "GABON TELECOM MOBILE",
+  "tradeRegisterNumber": "GA-LBV-2026-B-99999",
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, Quartier Louis, BP 1234",
+  "phone": "+241 01 23 45 67",
+  "fax": null,
+  "email": "interconnexion@gtm.ga",
+  "website": null,
+  "natureActivite": "Opérateur de réseau mobile",
+  "usageEquipement": null,
+  "modeTransport": null
+ },
+ "applicant": {
+  "id": 906,
+  "applicantType": "PERSON",
+  "applicantName": "Marie OBAME NZE",
+  "qualification": "Directrice technique",
+  "company": null,
+  "tradeRegisterNumber": null,
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, Quartier Louis, BP 1234",
+  "phone": "+241 06 22 33 44",
+  "fax": null,
+  "email": "m.obame@gtm.ga",
+  "website": null
+ },
+ "fonctions": [
+  {
+   "id": 100,
+   "fonction": "AUTRE",
+   "precisionAutre": "Passerelle SIGTRAN (M3UA)",
+   "demandeIspcId": 61
+  },
+  {
+   "id": 101,
+   "fonction": "GMSC",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  },
+  {
+   "id": 102,
+   "fonction": "ISC",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  },
+  {
+   "id": 103,
+   "fonction": "LR",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  },
+  {
+   "id": 104,
+   "fonction": "SCP",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  },
+  {
+   "id": 105,
+   "fonction": "SEP",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  },
+  {
+   "id": 106,
+   "fonction": "RELAIS_SCCP",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  },
+  {
+   "id": 107,
+   "fonction": "OMC",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  },
+  {
+   "id": 108,
+   "fonction": "SSP",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  },
+  {
+   "id": 109,
+   "fonction": "STP",
+   "precisionAutre": null,
+   "demandeIspcId": 61
+  }
+ ],
+ "rapportTechnique": null,
+ "attestations": [
+  {
+   "id": 15,
+   "reference": "0033-08-10-2026",
+   "sysdateCreated": "2026-10-08T11:02:44.18+01:00[Africa/Libreville]"
+  }
+ ],
+ "idsPostAttachments": "41,42,3,2",
+ "labelsPostAttachments": "Accord d’interconnexion internationale signé,Fiche technique du point sémaphore,Copie de la fiche circuit,Copie de la pièce d’identité du demandeur,Reçu de paiement des frais de dossier,Délégation de pouvoir du représentant,Extrait de casier judiciaire de moins de trois mois,Plan de situation du centre de commutation,Schéma de signalisation SS7,Statuts de la société",
+ "labelsMissingPostAttachments": "Attestation d’assurance,Licence d’opérateur de réseau ouvert au public",
+ "signataire": null,
+ "signataireKcId": null,
+ "wfProcessID": "9a4c2e10-c4a1-11f1-8b2f-c603a845aff6",
+ "classId": 51,
+ "className": "picosoft.biz.arcep.domain.ispc.DemandeIspc",
+ "activityName": "Signature du Président",
+ "assignee": "Direction Commerce",
+ "traitedBy": "agent.technique",
+ "sidTraitedBy": null,
+ "agentDecision": "Agent Numérotation (test)",
+ "codeNatureFraisDossier": "24",
+ "endProcess": false,
+ "state": "En cours",
+ "numberOfattachments": 4,
+ "userPermission": "WRITE",
+ "step": 3,
+ "commentaire": null,
+ "signaturePresidence": "data:image/png;base64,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",
+ "signatureChefCentre": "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",
+ "signatureAgentTechnique": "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",
+ "signatureAgentComptable": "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",
+ "lignesFacturation": [
+  {
+   "designation": "Frais de dossier — attribution de code ISPC",
+   "codeNature": "24",
+   "quantite": 1,
+   "prixUnitaire": 150000,
+   "montant": 150000
+  },
+  {
+   "designation": "Frais d’étude technique — liaison internationale",
+   "codeNature": "25",
+   "quantite": 2,
+   "prixUnitaire": 50000
+  }
+ ],
+ "montantEnLettres": "deux cent cinquante mille francs CFA",
+ "agentComptable": "Agent Comptable (test)",
+ "agentTechnique": "Agent Technique (test)"
+}

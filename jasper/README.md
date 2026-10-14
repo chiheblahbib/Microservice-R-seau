@@ -386,3 +386,58 @@ dans le back, imprimée mais facturée par aucun document du circuit (qui l'éme
 Vérifié sur six exemples (`exemples/numerocourt/`), dans les trois modes, sans échec ni « null »
 imprimé ; un dossier courant, un renouvellement signé et un dossier en cours tiennent sur une page.
 Générés par `python outils/gen_numerocourt.py`.
+
+## Modèles Numéro Court Urgences (Numérotation, 14/10/2026)
+
+Le dossier Numéro Court Urgences (`DemandeNumeroCourtUrgence`, circuit `processNumeroCourtUrgence`,
+classe kernel 50) est refait sur l'USSD. Ses quatre modèles, `DechargeNumeroCourtUrgence`,
+`RapportTechniqueNumeroCourtUrgence`, `FicheFacturationNumeroCourtUrgence` et
+`AttestationNumeroCourtUrgence`, se déclarent et se produisent comme ceux de l'USSD (la décision
+vient de l'écran `detail-numerocourturgence`).
+
+Données propres (racine : `DemandeNumeroCourtUrgenceOutputDTO`) : nature de l'activité, portée,
+période souhaitée, `descriptionService`, `numeroSouhaite`, `numerosRattachement[]`, type
+d'exploitation, trafic et point focal. Ni type de numéro, ni redevance : les appels vers un numéro
+d'urgence sont gratuits.
+
+- Le **numéro attribué** vient seulement de `numeroAttribue`, saisi à l'Étude ; sans lui, « Aucun
+  numéro court d’urgence attribué » et le bandeau rouge « décision à ne pas signer en l'état » ;
+- la fiche a pour ligne par défaut « Frais de dossier — attribution de numéro court de service
+  d’urgence » ;
+- la décision s'intitule « DÉCISION D’ATTRIBUTION DE NUMÉRO COURT D’URGENCE », numéro imprimé
+  « 0051/ATT/NCU/ARCEP/2026 ».
+
+**À faire valider par le métier** : le titre, le numéro, le texte juridique proposé (numéro réservé
+aux services d'urgence, gratuit pour les appelants, incessible) et la durée de validité. La décharge
+d'un dossier courant tient sur une page avec une ligne de marge : à partir de quatre pièces ou de six
+numéros de rattachement, la section 5 et le QR passent ensemble en page 2, comme pour l'USSD.
+
+Vérifié sur sept exemples (`exemples/numerocourturgence/`), dans les trois modes, sans échec ni
+« null » imprimé. Générés par `python outils/gen_numerocourturgence.py`.
+
+## Modèles ISPC (Numérotation, 14/10/2026)
+
+Le dossier ISPC, code de point sémaphore international (`DemandeIspc`, circuit `processIspc`, classe
+kernel 51), est refait sur l'USSD. Ses quatre modèles, `DechargeIspc`, `RapportTechniqueIspc`,
+`FicheFacturationIspc` et `AttestationIspc`, se déclarent et se produisent comme ceux de l'USSD (la
+décision vient de l'écran `detail-ispc`).
+
+Données propres (racine : `DemandeIspcOutputDTO`) :
+
+- rubrique 6, `fonctions[]` (`fonction`, `precisionAutre`) : imprimées dans l'ordre du formulaire,
+  sans doublon, sous leur libellé (« Relais SCCP », « SEP (SP sans fonction STP) »…) ;
+- point sémaphore local : `fabricantTypeSemaphore`, `adressePhysiqueSemaphore`, `dateMiseEnService`
+  (imprimée « décembre 2026 », ramenée au fuseau du Gabon), `lieuSemaphoreMpt` ; point distant :
+  `semaphoreDistantNomAdresse`, `semaphoreDistantEmplacement`, `semaphoreDistantCodeIspc` ;
+- le **code attribué** vient seulement de `codeIspcAttribue`, saisi à l'Étude ; sans lui, le bandeau
+  rouge « décision à ne pas signer en l'état » ;
+- la fiche a pour ligne par défaut « Frais de dossier — attribution de code ISPC » ;
+- la décision s'intitule « DÉCISION D’ATTRIBUTION DE CODE ISPC », numéro
+  « <n>/ATT/ISPC/ARCEP/<aaaa> ».
+
+**À faire valider par le métier** : le titre, le numéro, le texte juridique proposé (loi
+n°026/2018, plan national de numérotation, Recommandation UIT-T Q.708 ; code incessible, changements
+à déclarer, retrait possible) et la durée de validité.
+
+Vérifié sur sept exemples (`exemples/ispc/`), dans les trois modes, sans échec ni « null » imprimé ;
+un dossier courant tient sur une page. Générés par `python outils/gen_ispc.py`.
