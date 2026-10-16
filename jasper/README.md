@@ -441,3 +441,30 @@ n°026/2018, plan national de numérotation, Recommandation UIT-T Q.708 ; code i
 
 Vérifié sur sept exemples (`exemples/ispc/`), dans les trois modes, sans échec ni « null » imprimé ;
 un dossier courant tient sur une page. Générés par `python outils/gen_ispc.py`.
+
+## Fiches de facturation : forfait sans quantité, code nature DRRRS (16/10/2026)
+
+Un frais de dossier est un forfait : les sept fiches (Réseau et les six types Numérotation) n'ont
+plus de colonnes « Qté » ni « Prix unitaire » ; le détail se lit N° / Désignation / Code nature /
+Montant. Les fiches Numérotation sont régénérées par leurs outils à partir de la fiche Réseau.
+
+Le code nature n'est plus celui de l'ASI (`CODE_COMPTABLE` / `FRAIS_DOSSIER`) mais
+`CODE_COMPTABLE` / `FRAIS_DOSSIER_DRRRS` (référentiel, id 15), commun à tous les types DRRRS. Sa
+valeur est **provisoire (24)** : la remplacer au référentiel par le code comptable DRRRS.
+
+Au kernel, la mise à jour d'un modèle existant échoue (erreur interne) et sa suppression est
+refusée tant que des fiches produites en dépendent. Les nouvelles fiches sont donc déclarées sous de
+nouveaux noms, et les événements `FicheFacturation<X>` reliés à elles ; les anciens modèles (36, 39,
+43, 47, 51, 55, 59) restent au kernel, inutilisés.
+
+| Événement | Nouveau modèle (id) |
+|---|---|
+| `FicheFacturationReseau` (61) | `FicheFacturationReseauForfait` (61) |
+| `FicheFacturationUssd` (73) | `FicheFacturationUssdForfait` (62) |
+| `FicheFacturationMmsi` (85) | `FicheFacturationMmsiForfait` (63) |
+| `FicheFacturationPq` (97) | `FicheFacturationPqForfait` (64) |
+| `FicheFacturationNumeroCourt` (109) | `FicheFacturationNumeroCourtForfait` (65) |
+| `FicheFacturationNumeroCourtUrgence` (121) | `FicheFacturationNumCourtUrgenceForfait` (66, nom limité à 40 caractères) |
+| `FicheFacturationIspc` (133) | `FicheFacturationIspcForfait` (67) |
+
+Vérifiées avec JasperReports 6.21.2 sur les exemples de chaque type, en trois modes, sans échec.

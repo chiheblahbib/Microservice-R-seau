@@ -4,7 +4,7 @@
   communications électroniques (DRRRS, DemandeReseau), établie par la Comptabilité à l'étape
   « Établir l'Ordre de Recette », dans le style des modèles ASI du kernel (FicheFacturationAsi).
   Données : le JSON du dossier (DemandeReseauOutputDTO), complété par le front :
-    lignesFacturation[] (designation, codeNature, quantite, prixUnitaire, montant),
+    lignesFacturation[] (designation, codeNature, montant ; quantite et prixUnitaire ne sont plus imprimes : un frais de dossier est un forfait),
     montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
   Sans lignesFacturation, la fiche porte une ligne unique : les frais de dossier (fraisDossier).
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
@@ -637,16 +637,16 @@
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:column width="215" uuid="2858b4c1-f205-46c0-9662-0afdfe5c7352">
+					<jr:column width="340" uuid="2858b4c1-f205-46c0-9662-0afdfe5c7352">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="215" height="18" uuid="ff0ec597-3c56-47ab-9567-c74870cac1e0"/>
+								<reportElement style="Entete" x="0" y="0" width="340" height="18" uuid="ff0ec597-3c56-47ab-9567-c74870cac1e0"/>
 								<text><![CDATA[Désignation]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="215" height="18" uuid="5e67e8b6-8c83-4bbb-8627-bd262e5a5e3a"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="340" height="18" uuid="5e67e8b6-8c83-4bbb-8627-bd262e5a5e3a"/>
 								<textElement textAlignment="Left" markup="none"/>
 								<textFieldExpression><![CDATA[$F{designation} != null && !$F{designation}.trim().isEmpty() ? $F{designation} : "—"]]></textFieldExpression>
 							</textField>
@@ -665,38 +665,7 @@
 								<textFieldExpression><![CDATA[$F{codeNature} != null && !$F{codeNature}.trim().isEmpty() ? $F{codeNature} : "—"]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
-					</jr:column>
-					<jr:column width="40" uuid="e5c53400-c41a-4562-a9ca-006cbc5d22a9">
-						<jr:columnHeader height="18">
-							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="40" height="18" uuid="48ee35c9-7096-4909-9bf9-38c5389d3c8e"/>
-								<text><![CDATA[Qté]]></text>
-							</staticText>
-						</jr:columnHeader>
-						<jr:detailCell height="18">
-							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="40" height="18" uuid="59b5213b-7c51-414c-96ba-15cf352c390e"/>
-								<textFieldExpression><![CDATA[$F{quantite} == null ? "1"
-: new java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{quantite})]]></textFieldExpression>
-							</textField>
-						</jr:detailCell>
-					</jr:column>
-					<jr:column width="85" uuid="9bc7e22b-e833-4471-bbf7-680019d08cb7">
-						<jr:columnHeader height="18">
-							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="85" height="18" uuid="207f9207-a92c-449c-a67b-acc87d17f484"/>
-								<text><![CDATA[Prix unitaire]]></text>
-							</staticText>
-						</jr:columnHeader>
-						<jr:detailCell height="18">
-							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="85" height="18" uuid="6b2fc614-5d56-444e-892a-ceb5cbc5fa21"/>
-								<textElement textAlignment="Right" markup="none"/>
-								<textFieldExpression><![CDATA[$F{prixUnitaire} == null ? "—"
-: String.format(java.util.Locale.FRANCE, "%,.0f", $F{prixUnitaire}).replace(' ', ' ') + " " + $P{DEVISE}]]></textFieldExpression>
-							</textField>
-						</jr:detailCell>
-					</jr:column>
+					</jr:column>
 					<jr:column width="95" uuid="ea6b2cf5-3736-4ad8-b1d6-f7b04abfa64b">
 						<jr:columnHeader height="18">
 							<staticText>
