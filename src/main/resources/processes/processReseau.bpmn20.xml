@@ -456,6 +456,7 @@
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
         <flowable:executionListener expression="${createEvent._execute(execution,'RapportTechniqueReseau')}" event="take" />
+        <flowable:executionListener expression="${createEvent._execute(execution,'FicheFacturationReseau')}" event="take" />
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_pour_validation'}</conditionExpression>
     </sequenceFlow>
@@ -495,8 +496,11 @@
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_rapport_verif'}</conditionExpression>
     </sequenceFlow>
-    <!-- FICHE DE FACTURATION : evenement kernel FicheFacturationReseau, meme mecanique ;
-         l'agent comptable (agentDecision) et les frais de dossier viennent de `data`. -->
+    <!-- ORDRE DE RECETTE : événement kernel OrdreRecetteReseau (modèle commun OrdreRecetteDrrrs),
+         établi par la Comptabilité comme l'ordre de recette d'ASI ; l'agent (agentDecision), les
+         frais de dossier (éventuellement ajustés à l'Étude) et leur code comptable
+         (codeNatureFraisDossier) viennent de `data`. La fiche de facturation, elle, est
+         produite à « Pour Validation » de l'Étude technique (FicheFacturationReseau). -->
     <sequenceFlow id="Flow_ordre_validation" name="Pour Validation" sourceRef="Task_ordre_recette" targetRef="Task_validation_ordre">
       <extensionElements>
         <flowable:properties>
@@ -506,7 +510,7 @@
           <flowable:property name="decisionMessageConfirmation" value="Soumettre l'ordre de recette à validation" />
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
-        <flowable:executionListener expression="${createEvent._execute(execution,'FicheFacturationReseau')}" event="take" />
+        <flowable:executionListener expression="${createEvent._execute(execution,'OrdreRecetteReseau')}" event="take" />
       </extensionElements>
     </sequenceFlow>
     <sequenceFlow id="Flow_vers_gw_type" sourceRef="Task_validation_ordre" targetRef="Gw_retour_ordre" />

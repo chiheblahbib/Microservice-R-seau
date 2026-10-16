@@ -175,7 +175,7 @@ public class DemandeMmsi extends Auditable implements Serializable {
     /**
      * Le motif d'un ajustement des frais de dossier.
      *
-     * Saisi a l'Ordre de recette par un agent habilite (particulier_frais_facturation),
+     * Saisi a l'Etude technique par l'agent technique habilite (particulier_frais_facturation),
      * comme le commentaireFraisVignette de la fiche ASI. Vide tant que le montant
      * arrete au depot n'a pas ete modifie.
      */

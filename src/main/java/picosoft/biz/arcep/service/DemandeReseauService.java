@@ -620,9 +620,10 @@ public class DemandeReseauService {
         // La variable `data` que lisent les ecouteurs du circuit -- dont la decharge,
         // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
         output.setAgentDecision(currentUser.nomPourCommentaire());
-        // La fiche de facturation, produite sur le « Pour Validation » de l'Ordre de
-        // Recette, imprime le code comptable des frais de dossier tenu par le referentiel.
-        if (aLOrdreDeRecette(entity)) {
+        // La fiche de facturation (« Pour Validation » de l'Etude technique) et l'ordre de
+        // recette (« Pour Validation » de l'Ordre de Recette) impriment le code comptable des
+        // frais de dossier tenu par le referentiel.
+        if (produitUnDocumentDeFacturation(entity)) {
             output.setCodeNatureFraisDossier(codeNatureFraisDossier());
         }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
@@ -688,13 +689,20 @@ public class DemandeReseauService {
     private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
     private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
 
-    /** Vrai si la tache active du dossier est l'Ordre de Recette (la Comptabilite decide). */
-    private boolean aLOrdreDeRecette(DemandeReseau entity) {
+    /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
+    private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+
+    /**
+     * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
+     * (l'ordre de recette, etabli par la Comptabilite) : les deux impriment le code comptable.
+     */
+    private boolean produitUnDocumentDeFacturation(DemandeReseau entity) {
         if (entity.getWfProcessID() == null) {
             return false;
         }
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
-        return tache != null && TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey());
+        return tache != null && (TACHE_ETUDE_FACTURATION.equals(tache.getTaskDefinitionKey())
+                || TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey()));
     }
 
     /**

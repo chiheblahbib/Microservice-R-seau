@@ -77,7 +77,8 @@
   DemandeMmsi) et range dans jrxml-events :
       * DechargeMmsi, sur « Accepter » de la Numerotation ;
       * RapportTechniqueMmsi, sur « Pour Validation » de l'Etude technique ;
-      * FicheFacturationMmsi, sur « Pour Validation » de l'Ordre de recette.
+      * FicheFacturationMmsi, sur « Pour Validation » de l'Etude technique ;
+      * OrdreRecetteMmsi, sur « Pour Validation » de l'Ordre de recette.
   Notifications au debut des etapes : DepotMmsiNotif, NumeriserMmsiNotif, puis les alias
   generiques du Reseau (OrientationDossierNotif, EducationDossierNotif,
   ValidationDossierNotif, ComptabilisationDossierNotif, SignaturePresidenceNotif,
@@ -485,6 +486,7 @@
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
         <flowable:executionListener expression="${createEvent._execute(execution,'RapportTechniqueMmsi')}" event="take" />
+        <flowable:executionListener expression="${createEvent._execute(execution,'FicheFacturationMmsi')}" event="take" />
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_pour_validation'}</conditionExpression>
     </sequenceFlow>
@@ -524,9 +526,11 @@
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_rapport_verif'}</conditionExpression>
     </sequenceFlow>
-    <!-- FICHE DE FACTURATION : evenement kernel FicheFacturationMmsi, meme mecanique ;
-         l'agent comptable (agentDecision), les frais de dossier (arretes au depot d'apres le
-         referentiel) et leur code comptable (codeNatureFraisDossier) viennent de `data`. -->
+    <!-- ORDRE DE RECETTE : événement kernel OrdreRecetteMmsi (modèle commun OrdreRecetteDrrrs),
+         établi par la Comptabilité comme l'ordre de recette d'ASI ; l'agent (agentDecision), les
+         frais de dossier (éventuellement ajustés à l'Étude) et leur code comptable
+         (codeNatureFraisDossier) viennent de `data`. La fiche de facturation, elle, est
+         produite à « Pour Validation » de l'Étude technique (FicheFacturationMmsi). -->
     <sequenceFlow id="Flow_ordre_validation" name="Pour Validation" sourceRef="Task_ordre_recette" targetRef="Task_validation_ordre">
       <extensionElements>
         <flowable:properties>
@@ -536,7 +540,7 @@
           <flowable:property name="decisionMessageConfirmation" value="Soumettre l'ordre de recette à validation" />
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
-        <flowable:executionListener expression="${createEvent._execute(execution,'FicheFacturationMmsi')}" event="take" />
+        <flowable:executionListener expression="${createEvent._execute(execution,'OrdreRecetteMmsi')}" event="take" />
       </extensionElements>
     </sequenceFlow>
     <sequenceFlow id="Flow_vers_gw_type" sourceRef="Task_validation_ordre" targetRef="Gw_retour_ordre" />

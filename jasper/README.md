@@ -468,3 +468,33 @@ nouveaux noms, et les événements `FicheFacturation<X>` reliés à elles ; les 
 | `FicheFacturationIspc` (133) | `FicheFacturationIspcForfait` (67) |
 
 Vérifiées avec JasperReports 6.21.2 sur les exemples de chaque type, en trois modes, sans échec.
+
+## Ordre de recette commun, fiche à l'Étude technique (16/10/2026)
+
+Aligné sur le `processAsi` déployé (v152) : à l'**Étude Technique**, `SectionFacture`,
+`SectionRapportTechnique` et `AdjustFraisParticulier` sont en écriture — l'agent technique établit
+le rapport **et la fiche de facturation** ; à **« Établir l'Ordre de Recette »**,
+`SecrtionOrdreRecette` — la Comptabilité établit l'**ordre de recette** (modèle ASI
+`OrdredeRecette`, id 11).
+
+Dans les sept circuits DRRRS (Réseau et les six types Numérotation) :
+
+| Événement | Transition | Modèle |
+|---|---|---|
+| `FicheFacturation<Type>` | « Pour Validation » de l'**Étude Technique** (avec `RapportTechnique<Type>`) | `FicheFacturation<Type>Forfait` |
+| `OrdreRecette<Type>` (ids 142 à 148) | « Pour Validation » d'**Établir l'Ordre de Recette** | `OrdreRecetteDrrrs` (id 68), **commun** |
+
+`OrdreRecetteDrrrs.jrxml` est généré par `outils/gen_ordre_recette.py` à partir de
+`FicheFacturationReseau.jrxml` : même en-tête, mêmes cadres et même tableau ; titre « ORDRE DE
+RECETTE », partie versante, objet (le type se lit dans `className`), détail des frais, « Arrêté le
+présent ordre de recette à la somme de … » avec le montant **en lettres calculé par le modèle**
+(règles traditionnelles ; « quatre millions de francs CFA »), note de paiement reprise de
+l'ordre de recette d'ASI, « Établi par » l'agent comptable et visa du Chef de Centre.
+
+Le back pose `codeNatureFraisDossier` sur `data` à l'Étude technique et à l'Ordre de recette
+(`produitUnDocumentDeFacturation`). Vérifié avec JasperReports 6.21.2 sur un exemple par type et un
+dossier minimal, en trois modes, sans échec ; montants éprouvés : 50 000, 71, 1 000, 80 000,
+251 250, 500 000, 4 000 000.
+
+Les dossiers déjà engagés gardent la version de circuit sous laquelle ils ont démarré : fiche à
+l'Ordre de recette, sans ordre de recette.

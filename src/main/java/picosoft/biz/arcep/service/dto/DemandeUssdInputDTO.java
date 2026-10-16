@@ -75,7 +75,7 @@ public class DemandeUssdInputDTO implements Serializable {
 
     private String deviseFrais;
 
-    /** Motif d'un ajustement des frais de dossier, saisi a l'Ordre de recette. */
+    /** Motif d'un ajustement des frais de dossier, saisi a l'Etude technique. */
     private String commentaireFrais;
 
     private ClientDTO client;
