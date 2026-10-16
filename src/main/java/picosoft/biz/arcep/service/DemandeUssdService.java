@@ -115,6 +115,7 @@ public class DemandeUssdService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeUssdDTO save(DemandeUssdDTO dto) {
+        fraisDuServeur(dto.getId(), dto);
         if (dto.getId() != null) {
             Optional<DemandeUssd> existant = demandeUssdRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -130,6 +131,7 @@ public class DemandeUssdService {
     }
 
     public DemandeUssdDTO update(Long id, DemandeUssdDTO dto) {
+        fraisDuServeur(id, dto);
         DemandeUssd entity = demandeUssdRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(UssdErrors.OBJECT_NOT_FOUND,
                         UssdErrors.CLASS, UssdErrors.OBJECT_NOT_FOUND));
@@ -536,9 +538,30 @@ public class DemandeUssdService {
     }
 
     /**
+     * Les frais sont arretes par le serveur, jamais par le navigateur : le montant et la devise recus
+     * sont remplaces par ceux deja enregistres sur le dossier, ou effaces s'il n'en a pas encore.
+     * Sans cela, une requete portant son propre montant fixerait le prix de la demande (le calcul
+     * du depot ne pose un montant que s'il est absent), et le partialUpdate le reecrirait ensuite
+     * a chaque soumission ou brouillon. A appeler en tete de chaque ecriture.
+     */
+    private void fraisDuServeur(DemandeUssdInputDTO input) {
+        DemandeUssd enregistre = input.getId() == null ? null : demandeUssdRepository.findById(input.getId()).orElse(null);
+        input.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
+        input.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
+    }
+
+    /** Meme regle pour les ecritures CRUD (save, update) : voir fraisDuServeur(DemandeUssdInputDTO). */
+    private void fraisDuServeur(Long id, DemandeUssdDTO dto) {
+        DemandeUssd enregistre = id == null ? null : demandeUssdRepository.findById(id).orElse(null);
+        dto.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
+        dto.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
+    }
+
+    /**
      * Premier depot : cree le dossier et demarre le circuit processUssd.
      */
     public DemandeUssdOutputDTO initAndSubmit(DemandeUssdInputDTO input, AclClass aclClass) throws Exception {
+        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(UssdErrors.ACL_CLASS_NOT_FOUND,
@@ -580,6 +603,7 @@ public class DemandeUssdService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeUssdOutputDTO submit(DemandeUssdInputDTO input, AclClass aclClass) throws Exception {
+        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(UssdErrors.ACL_CLASS_NOT_FOUND,
                     UssdErrors.CLASS, UssdErrors.ACL_CLASS_NOT_FOUND);
@@ -653,6 +677,7 @@ public class DemandeUssdService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeUssdOutputDTO saveAsDraft(DemandeUssdInputDTO input, AclClass aclClass) {
+        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(UssdErrors.ACL_CLASS_NOT_FOUND,
                     UssdErrors.CLASS, UssdErrors.ACL_CLASS_NOT_FOUND);

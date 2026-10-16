@@ -116,6 +116,7 @@ public class DemandeMmsiService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeMmsiDTO save(DemandeMmsiDTO dto) {
+        fraisDuServeur(dto.getId(), dto);
         if (dto.getId() != null) {
             Optional<DemandeMmsi> existant = demandeMmsiRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -131,6 +132,7 @@ public class DemandeMmsiService {
     }
 
     public DemandeMmsiDTO update(Long id, DemandeMmsiDTO dto) {
+        fraisDuServeur(id, dto);
         DemandeMmsi entity = demandeMmsiRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(MmsiErrors.OBJECT_NOT_FOUND,
                         MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_FOUND));
@@ -558,9 +560,30 @@ public class DemandeMmsiService {
     }
 
     /**
+     * Les frais sont arretes par le serveur, jamais par le navigateur : le montant et la devise recus
+     * sont remplaces par ceux deja enregistres sur le dossier, ou effaces s'il n'en a pas encore.
+     * Sans cela, une requete portant son propre montant fixerait le prix de la demande (le calcul
+     * du depot ne pose un montant que s'il est absent), et le partialUpdate le reecrirait ensuite
+     * a chaque soumission ou brouillon. A appeler en tete de chaque ecriture.
+     */
+    private void fraisDuServeur(DemandeMmsiInputDTO input) {
+        DemandeMmsi enregistre = input.getId() == null ? null : demandeMmsiRepository.findById(input.getId()).orElse(null);
+        input.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
+        input.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
+    }
+
+    /** Meme regle pour les ecritures CRUD (save, update) : voir fraisDuServeur(DemandeMmsiInputDTO). */
+    private void fraisDuServeur(Long id, DemandeMmsiDTO dto) {
+        DemandeMmsi enregistre = id == null ? null : demandeMmsiRepository.findById(id).orElse(null);
+        dto.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
+        dto.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
+    }
+
+    /**
      * Premier depot : cree le dossier et demarre le circuit processMmsi.
      */
     public DemandeMmsiOutputDTO initAndSubmit(DemandeMmsiInputDTO input, AclClass aclClass) throws Exception {
+        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(MmsiErrors.ACL_CLASS_NOT_FOUND,
@@ -602,6 +625,7 @@ public class DemandeMmsiService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeMmsiOutputDTO submit(DemandeMmsiInputDTO input, AclClass aclClass) throws Exception {
+        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(MmsiErrors.ACL_CLASS_NOT_FOUND,
                     MmsiErrors.CLASS, MmsiErrors.ACL_CLASS_NOT_FOUND);
@@ -675,6 +699,7 @@ public class DemandeMmsiService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeMmsiOutputDTO saveAsDraft(DemandeMmsiInputDTO input, AclClass aclClass) {
+        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(MmsiErrors.ACL_CLASS_NOT_FOUND,
                     MmsiErrors.CLASS, MmsiErrors.ACL_CLASS_NOT_FOUND);

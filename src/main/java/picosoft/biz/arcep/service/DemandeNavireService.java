@@ -106,6 +106,7 @@ public class DemandeNavireService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeNavireDTO save(DemandeNavireDTO dto) {
+        fraisDuServeur(dto.getId(), dto);
         if (dto.getId() != null) {
             Optional<DemandeNavire> existant = demandeNavireRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -121,6 +122,7 @@ public class DemandeNavireService {
     }
 
     public DemandeNavireDTO update(Long id, DemandeNavireDTO dto) {
+        fraisDuServeur(id, dto);
         DemandeNavire entity = demandeNavireRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(NavireErrors.OBJECT_NOT_FOUND,
                         NavireErrors.CLASS, NavireErrors.OBJECT_NOT_FOUND));
@@ -450,7 +452,30 @@ public class DemandeNavireService {
         }
     }
 
+    /**
+     * Les frais sont arretes par le serveur, jamais par le navigateur : le montant, la devise et la redevance recus
+     * sont remplaces par ceux deja enregistres sur le dossier, ou effaces s'il n'en a pas encore.
+     * Sans cela, une requete portant son propre montant fixerait le prix de la demande (le calcul
+     * du depot ne pose un montant que s'il est absent), et le partialUpdate le reecrirait ensuite
+     * a chaque soumission ou brouillon. A appeler en tete de chaque ecriture.
+     */
+    private void fraisDuServeur(DemandeNavireInputDTO input) {
+        DemandeNavire enregistre = input.getId() == null ? null : demandeNavireRepository.findById(input.getId()).orElse(null);
+        input.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
+        input.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
+        input.setRedevanceAnnuelle(enregistre == null ? null : enregistre.getRedevanceAnnuelle());
+    }
+
+    /** Meme regle pour les ecritures CRUD (save, update) : voir fraisDuServeur(DemandeNavireInputDTO). */
+    private void fraisDuServeur(Long id, DemandeNavireDTO dto) {
+        DemandeNavire enregistre = id == null ? null : demandeNavireRepository.findById(id).orElse(null);
+        dto.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
+        dto.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
+        dto.setRedevanceAnnuelle(enregistre == null ? null : enregistre.getRedevanceAnnuelle());
+    }
+
     public DemandeNavireOutputDTO initAndSubmit(DemandeNavireInputDTO input, AclClass aclClass) throws Exception {
+        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(NavireErrors.ACL_CLASS_NOT_FOUND,
@@ -493,6 +518,7 @@ public class DemandeNavireService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeNavireOutputDTO submit(DemandeNavireInputDTO input, AclClass aclClass) throws Exception {
+        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(NavireErrors.ACL_CLASS_NOT_FOUND,
@@ -550,6 +576,7 @@ public class DemandeNavireService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeNavireOutputDTO saveAsDraft(DemandeNavireInputDTO input, AclClass aclClass) {
+        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(NavireErrors.ACL_CLASS_NOT_FOUND,
                     NavireErrors.CLASS, NavireErrors.ACL_CLASS_NOT_FOUND);

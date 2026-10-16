@@ -109,6 +109,7 @@ public class DemandeDeclaratifService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeDeclaratifDTO save(DemandeDeclaratifDTO dto) {
+        fraisDuServeur(dto.getId(), dto);
         if (dto.getId() != null) {
             Optional<DemandeDeclaratif> existant = demandeDeclaratifRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -124,6 +125,7 @@ public class DemandeDeclaratifService {
     }
 
     public DemandeDeclaratifDTO update(Long id, DemandeDeclaratifDTO dto) {
+        fraisDuServeur(id, dto);
         DemandeDeclaratif entity = demandeDeclaratifRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(DeclaratifErrors.OBJECT_NOT_FOUND,
                         DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_FOUND));
@@ -449,7 +451,28 @@ public class DemandeDeclaratifService {
         }
     }
 
+    /**
+     * Les frais sont arretes par le serveur, jamais par le navigateur : le montant et la devise recus
+     * sont remplaces par ceux deja enregistres sur le dossier, ou effaces s'il n'en a pas encore.
+     * Sans cela, une requete portant son propre montant fixerait le prix de la demande (le calcul
+     * du depot ne pose un montant que s'il est absent), et le partialUpdate le reecrirait ensuite
+     * a chaque soumission ou brouillon. A appeler en tete de chaque ecriture.
+     */
+    private void fraisDuServeur(DemandeDeclaratifInputDTO input) {
+        DemandeDeclaratif enregistre = input.getId() == null ? null : demandeDeclaratifRepository.findById(input.getId()).orElse(null);
+        input.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
+        input.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
+    }
+
+    /** Meme regle pour les ecritures CRUD (save, update) : voir fraisDuServeur(DemandeDeclaratifInputDTO). */
+    private void fraisDuServeur(Long id, DemandeDeclaratifDTO dto) {
+        DemandeDeclaratif enregistre = id == null ? null : demandeDeclaratifRepository.findById(id).orElse(null);
+        dto.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
+        dto.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
+    }
+
     public DemandeDeclaratifOutputDTO initAndSubmit(DemandeDeclaratifInputDTO input, AclClass aclClass) throws Exception {
+        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(DeclaratifErrors.ACL_CLASS_NOT_FOUND,
@@ -492,6 +515,7 @@ public class DemandeDeclaratifService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeDeclaratifOutputDTO submit(DemandeDeclaratifInputDTO input, AclClass aclClass) throws Exception {
+        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(DeclaratifErrors.ACL_CLASS_NOT_FOUND,
@@ -549,6 +573,7 @@ public class DemandeDeclaratifService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeDeclaratifOutputDTO saveAsDraft(DemandeDeclaratifInputDTO input, AclClass aclClass) {
+        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(DeclaratifErrors.ACL_CLASS_NOT_FOUND,
                     DeclaratifErrors.CLASS, DeclaratifErrors.ACL_CLASS_NOT_FOUND);
