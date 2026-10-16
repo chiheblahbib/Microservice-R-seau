@@ -122,7 +122,6 @@ public class DemandeNumeroCourtUrgenceService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeNumeroCourtUrgenceDTO save(DemandeNumeroCourtUrgenceDTO dto) {
-        fraisDuServeur(dto.getId(), dto);
         if (dto.getId() != null) {
             Optional<DemandeNumeroCourtUrgence> existant = demandeNumeroCourtUrgenceRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -138,7 +137,6 @@ public class DemandeNumeroCourtUrgenceService {
     }
 
     public DemandeNumeroCourtUrgenceDTO update(Long id, DemandeNumeroCourtUrgenceDTO dto) {
-        fraisDuServeur(id, dto);
         DemandeNumeroCourtUrgence entity = demandeNumeroCourtUrgenceRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(NumeroCourtUrgenceErrors.OBJECT_NOT_FOUND,
                         NumeroCourtUrgenceErrors.CLASS, NumeroCourtUrgenceErrors.OBJECT_NOT_FOUND));
@@ -586,30 +584,9 @@ public class DemandeNumeroCourtUrgenceService {
     }
 
     /**
-     * Les frais sont arretes par le serveur, jamais par le navigateur : le montant et la devise recus
-     * sont remplaces par ceux deja enregistres sur le dossier, ou effaces s'il n'en a pas encore.
-     * Sans cela, une requete portant son propre montant fixerait le prix de la demande (le calcul
-     * du depot ne pose un montant que s'il est absent), et le partialUpdate le reecrirait ensuite
-     * a chaque soumission ou brouillon. A appeler en tete de chaque ecriture.
-     */
-    private void fraisDuServeur(DemandeNumeroCourtUrgenceInputDTO input) {
-        DemandeNumeroCourtUrgence enregistre = input.getId() == null ? null : demandeNumeroCourtUrgenceRepository.findById(input.getId()).orElse(null);
-        input.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
-        input.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
-    }
-
-    /** Meme regle pour les ecritures CRUD (save, update) : voir fraisDuServeur(DemandeNumeroCourtUrgenceInputDTO). */
-    private void fraisDuServeur(Long id, DemandeNumeroCourtUrgenceDTO dto) {
-        DemandeNumeroCourtUrgence enregistre = id == null ? null : demandeNumeroCourtUrgenceRepository.findById(id).orElse(null);
-        dto.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
-        dto.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
-    }
-
-    /**
      * Premier depot : cree le dossier et demarre le circuit processNumeroCourtUrgence.
      */
     public DemandeNumeroCourtUrgenceOutputDTO initAndSubmit(DemandeNumeroCourtUrgenceInputDTO input, AclClass aclClass) throws Exception {
-        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(NumeroCourtUrgenceErrors.ACL_CLASS_NOT_FOUND,
@@ -651,7 +628,6 @@ public class DemandeNumeroCourtUrgenceService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeNumeroCourtUrgenceOutputDTO submit(DemandeNumeroCourtUrgenceInputDTO input, AclClass aclClass) throws Exception {
-        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(NumeroCourtUrgenceErrors.ACL_CLASS_NOT_FOUND,
                     NumeroCourtUrgenceErrors.CLASS, NumeroCourtUrgenceErrors.ACL_CLASS_NOT_FOUND);
@@ -725,7 +701,6 @@ public class DemandeNumeroCourtUrgenceService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeNumeroCourtUrgenceOutputDTO saveAsDraft(DemandeNumeroCourtUrgenceInputDTO input, AclClass aclClass) {
-        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(NumeroCourtUrgenceErrors.ACL_CLASS_NOT_FOUND,
                     NumeroCourtUrgenceErrors.CLASS, NumeroCourtUrgenceErrors.ACL_CLASS_NOT_FOUND);

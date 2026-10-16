@@ -116,7 +116,6 @@ public class DemandeIspcService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeIspcDTO save(DemandeIspcDTO dto) {
-        fraisDuServeur(dto.getId(), dto);
         if (dto.getId() != null) {
             Optional<DemandeIspc> existant = demandeIspcRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -132,7 +131,6 @@ public class DemandeIspcService {
     }
 
     public DemandeIspcDTO update(Long id, DemandeIspcDTO dto) {
-        fraisDuServeur(id, dto);
         DemandeIspc entity = demandeIspcRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(IspcErrors.OBJECT_NOT_FOUND,
                         IspcErrors.CLASS, IspcErrors.OBJECT_NOT_FOUND));
@@ -550,30 +548,9 @@ public class DemandeIspcService {
     }
 
     /**
-     * Les frais sont arretes par le serveur, jamais par le navigateur : le montant et la devise recus
-     * sont remplaces par ceux deja enregistres sur le dossier, ou effaces s'il n'en a pas encore.
-     * Sans cela, une requete portant son propre montant fixerait le prix de la demande (le calcul
-     * du depot ne pose un montant que s'il est absent), et le partialUpdate le reecrirait ensuite
-     * a chaque soumission ou brouillon. A appeler en tete de chaque ecriture.
-     */
-    private void fraisDuServeur(DemandeIspcInputDTO input) {
-        DemandeIspc enregistre = input.getId() == null ? null : demandeIspcRepository.findById(input.getId()).orElse(null);
-        input.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
-        input.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
-    }
-
-    /** Meme regle pour les ecritures CRUD (save, update) : voir fraisDuServeur(DemandeIspcInputDTO). */
-    private void fraisDuServeur(Long id, DemandeIspcDTO dto) {
-        DemandeIspc enregistre = id == null ? null : demandeIspcRepository.findById(id).orElse(null);
-        dto.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
-        dto.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
-    }
-
-    /**
      * Premier depot : cree le dossier et demarre le circuit processIspc.
      */
     public DemandeIspcOutputDTO initAndSubmit(DemandeIspcInputDTO input, AclClass aclClass) throws Exception {
-        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(IspcErrors.ACL_CLASS_NOT_FOUND,
@@ -615,7 +592,6 @@ public class DemandeIspcService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeIspcOutputDTO submit(DemandeIspcInputDTO input, AclClass aclClass) throws Exception {
-        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(IspcErrors.ACL_CLASS_NOT_FOUND,
                     IspcErrors.CLASS, IspcErrors.ACL_CLASS_NOT_FOUND);
@@ -694,7 +670,6 @@ public class DemandeIspcService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeIspcOutputDTO saveAsDraft(DemandeIspcInputDTO input, AclClass aclClass) {
-        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(IspcErrors.ACL_CLASS_NOT_FOUND,
                     IspcErrors.CLASS, IspcErrors.ACL_CLASS_NOT_FOUND);

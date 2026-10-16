@@ -227,6 +227,16 @@ public class DemandeNumeroCourtUrgence extends Auditable implements Serializable
     @Column(name = "devise_frais")
     private String deviseFrais;
 
+    /**
+     * Le motif d'un ajustement des frais de dossier.
+     *
+     * Saisi a l'Ordre de recette par un agent habilite (particulier_frais_facturation),
+     * comme le commentaireFraisVignette de la fiche ASI. Vide tant que le montant
+     * arrete au depot n'a pas ete modifie.
+     */
+    @Column(name = "commentaire_frais", columnDefinition = "text")
+    private String commentaireFrais;
+
     // ------------------------------------------------------------------
     // Le titulaire porte la FK, comme Client le fait pour Asi et pour la
     // demande d'implantation : cette entite n'ajoute donc aucune colonne.

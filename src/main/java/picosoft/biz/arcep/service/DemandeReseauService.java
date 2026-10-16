@@ -113,7 +113,6 @@ public class DemandeReseauService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeReseauDTO save(DemandeReseauDTO dto) {
-        fraisDuServeur(dto.getId(), dto);
         if (dto.getId() != null) {
             Optional<DemandeReseau> existant = demandeReseauRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -129,7 +128,6 @@ public class DemandeReseauService {
     }
 
     public DemandeReseauDTO update(Long id, DemandeReseauDTO dto) {
-        fraisDuServeur(id, dto);
         DemandeReseau entity = demandeReseauRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(ReseauErrors.OBJECT_NOT_FOUND,
                         ReseauErrors.CLASS, ReseauErrors.OBJECT_NOT_FOUND));
@@ -526,28 +524,7 @@ public class DemandeReseauService {
         }
     }
 
-    /**
-     * Les frais sont arretes par le serveur, jamais par le navigateur : le montant et la devise recus
-     * sont remplaces par ceux deja enregistres sur le dossier, ou effaces s'il n'en a pas encore.
-     * Sans cela, une requete portant son propre montant fixerait le prix de la demande (le calcul
-     * du depot ne pose un montant que s'il est absent), et le partialUpdate le reecrirait ensuite
-     * a chaque soumission ou brouillon. A appeler en tete de chaque ecriture.
-     */
-    private void fraisDuServeur(DemandeReseauInputDTO input) {
-        DemandeReseau enregistre = input.getId() == null ? null : demandeReseauRepository.findById(input.getId()).orElse(null);
-        input.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
-        input.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
-    }
-
-    /** Meme regle pour les ecritures CRUD (save, update) : voir fraisDuServeur(DemandeReseauInputDTO). */
-    private void fraisDuServeur(Long id, DemandeReseauDTO dto) {
-        DemandeReseau enregistre = id == null ? null : demandeReseauRepository.findById(id).orElse(null);
-        dto.setFraisDossier(enregistre == null ? null : enregistre.getFraisDossier());
-        dto.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
-    }
-
     public DemandeReseauOutputDTO initAndSubmit(DemandeReseauInputDTO input, AclClass aclClass) throws Exception {
-        fraisDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(ReseauErrors.ACL_CLASS_NOT_FOUND,
@@ -589,7 +566,6 @@ public class DemandeReseauService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeReseauOutputDTO submit(DemandeReseauInputDTO input, AclClass aclClass) throws Exception {
-        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(ReseauErrors.ACL_CLASS_NOT_FOUND,
                     ReseauErrors.CLASS, ReseauErrors.ACL_CLASS_NOT_FOUND);
@@ -663,7 +639,6 @@ public class DemandeReseauService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeReseauOutputDTO saveAsDraft(DemandeReseauInputDTO input, AclClass aclClass) {
-        fraisDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(ReseauErrors.ACL_CLASS_NOT_FOUND,
                     ReseauErrors.CLASS, ReseauErrors.ACL_CLASS_NOT_FOUND);
