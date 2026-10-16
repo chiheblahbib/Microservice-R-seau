@@ -16,6 +16,7 @@ import picosoft.biz.arcep.domain.ussd.DemandeUssd;
 import picosoft.biz.arcep.service.DemandeUssdQueryService;
 import picosoft.biz.arcep.service.DemandeUssdService;
 import picosoft.biz.arcep.service.criteria.DemandeUssdCriteria;
+import picosoft.biz.arcep.service.dto.CodeUssdAttribueDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdOutputDTO;
@@ -241,6 +242,16 @@ public class DemandeUssdController {
         return demandeUssdService.findOne(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Les codes que l'ARCEP a deja attribues sur les autres dossiers que {id} :
+     * l'Etude technique les confronte aux codes sollicites et a ceux qu'elle saisit.
+     */
+    @PreAuthorize("hasAuthority(@kernelService.ussd_role_canReadUssd())")
+    @GetMapping("/demande-ussds/{id}/codes-attribues-ailleurs")
+    public List<CodeUssdAttribueDTO> codesAttribuesAilleurs(@PathVariable Long id) {
+        return demandeUssdService.codesAttribuesAilleurs(id);
     }
 
     @PreAuthorize("hasAuthority(@kernelService.ussd_role_canReadUssd())")

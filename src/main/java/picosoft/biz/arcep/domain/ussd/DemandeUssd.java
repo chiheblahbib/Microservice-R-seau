@@ -230,9 +230,16 @@ public class DemandeUssd extends Auditable implements Serializable {
               cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
     private Applicant applicant;
 
-    /** Rubrique 5 : les codes USSD sollicites, par preference. */
+    /**
+     * Rubrique 5 : les codes USSD sollicites, par preference.
+     *
+     * Relus dans l'ordre de `rang` : sans @OrderBy la base les rend dans l'ordre
+     * qui lui convient, et l'ecran, la decharge, le rapport et la decision
+     * presentaient le deuxieme choix de l'operateur comme son premier.
+     */
     @OneToMany(mappedBy = "demandeUssd", fetch = FetchType.LAZY,
                cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
+    @OrderBy("rang ASC, id ASC")
     private List<CodeUssd> codes;
 
     /**

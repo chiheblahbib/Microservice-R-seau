@@ -27,10 +27,12 @@ import picosoft.biz.arcep.controller.errors.UssdErrors;
 import picosoft.biz.arcep.domain.ussd.DemandeUssd;
 import picosoft.biz.arcep.domain.shared.Commentaire;
 import picosoft.biz.arcep.repository.CommentaireRepository;
+import picosoft.biz.arcep.repository.CodeUssdRepository;
 import picosoft.biz.arcep.repository.DemandeUssdRepository;
 import picosoft.biz.arcep.service.criteria.DemandeUssdCriteria;
 import picosoft.biz.arcep.domain.ussd.enumeration.*;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
+import picosoft.biz.arcep.service.dto.CodeUssdAttribueDTO;
 import picosoft.biz.arcep.service.dto.CodeUssdDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdInputDTO;
@@ -45,6 +47,10 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Optional;
 
@@ -81,6 +87,7 @@ public class DemandeUssdService {
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
     private final ReferentielInterface referentielInterface;
+    private final CodeUssdRepository codeUssdRepository;
 
     public DemandeUssdService(DemandeUssdRepository demandeUssdRepository,
                                       DemandeUssdQueryService demandeUssdQueryService,
@@ -91,7 +98,8 @@ public class DemandeUssdService {
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
                                       CurrentUser currentUser,
-                                      ReferentielInterface referentielInterface) {
+                                      ReferentielInterface referentielInterface,
+                                      CodeUssdRepository codeUssdRepository) {
         this.demandeUssdRepository = demandeUssdRepository;
         this.demandeUssdQueryService = demandeUssdQueryService;
         this.demandeUssdMapper = demandeUssdMapper;
@@ -102,6 +110,7 @@ public class DemandeUssdService {
         this.workflowService = workflowService;
         this.currentUser = currentUser;
         this.referentielInterface = referentielInterface;
+        this.codeUssdRepository = codeUssdRepository;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -116,6 +125,7 @@ public class DemandeUssdService {
      */
     public DemandeUssdDTO save(DemandeUssdDTO dto) {
         fraisDuServeur(dto.getId(), dto);
+        codesDuServeur(dto.getId(), dto);
         if (dto.getId() != null) {
             Optional<DemandeUssd> existant = demandeUssdRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -132,6 +142,7 @@ public class DemandeUssdService {
 
     public DemandeUssdDTO update(Long id, DemandeUssdDTO dto) {
         fraisDuServeur(id, dto);
+        codesDuServeur(id, dto);
         DemandeUssd entity = demandeUssdRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(UssdErrors.OBJECT_NOT_FOUND,
                         UssdErrors.CLASS, UssdErrors.OBJECT_NOT_FOUND));
@@ -348,11 +359,36 @@ public class DemandeUssdService {
         // ----- la nature de la demande, rubrique 3
         if (input.getNatureDemande() == null) {
             manques.add("la nature de la demande");
-        } else if (input.getNatureDemande() == NatureDemande.RENOUVELLEMENT
+        } else if ((input.getNatureDemande() == NatureDemande.RENOUVELLEMENT
+                    || input.getNatureDemande() == NatureDemande.MODIFICATION)
                 && estVide(input.getReferenceAutorisationAnterieure())) {
-            // Le formulaire exige une copie de l'ancienne autorisation en cas de
-            // renouvellement : sans sa reference, l'instruction ne peut pas la retrouver.
-            manques.add("la reference de l'autorisation a renouveler");
+            // Une modification ou un renouvellement porte sur une autorisation
+            // existante : sans sa reference, l'instruction ne peut pas la retrouver.
+            // Meme regle que l'ecran de saisie.
+            manques.add("la reference de l'autorisation anterieure");
+        }
+
+        // ----- le bilan de l'existant, rubrique 4
+        //
+        // Facultatif (un premier demandeur n'a rien a declarer), mais coherent
+        // s'il est rempli : on ne peut pas utiliser plus de codes qu'on n'en a
+        // recus, ni declarer un taux hors de 0 a 100.
+        Integer attribues = input.getCodesAttribues();
+        Integer enUtilisation = input.getCodesEnUtilisation();
+        if (attribues != null && attribues < 0) {
+            manques.add("le nombre de codes deja attribues ne peut pas etre negatif");
+        }
+        if (enUtilisation != null && enUtilisation < 0) {
+            manques.add("le nombre de codes en cours d'utilisation ne peut pas etre negatif");
+        }
+        if (attribues != null && enUtilisation != null && enUtilisation > attribues) {
+            manques.add("les codes en cours d'utilisation (" + enUtilisation
+                    + ") ne peuvent pas depasser les codes deja attribues (" + attribues + ")");
+        }
+        if (input.getTauxUtilisation() != null
+                && (input.getTauxUtilisation().signum() < 0
+                    || input.getTauxUtilisation().compareTo(BigDecimal.valueOf(100)) > 0)) {
+            manques.add("le taux d'utilisation doit etre compris entre 0 et 100 %");
         }
 
         // ----- la nature de l'activite, rubrique 3
@@ -372,10 +408,16 @@ public class DemandeUssdService {
         if (input.getCodes() == null || input.getCodes().isEmpty()) {
             manques.add("au moins un code USSD sollicite (rubrique 5)");
         } else {
+            Set<String> vus = new HashSet<>();
             for (int i = 0; i < input.getCodes().size(); i++) {
                 CodeUssdDTO c = input.getCodes().get(i);
                 if (c == null || estVide(c.getCode())) {
                     manques.add("le code n" + (i + 1) + " : la valeur");
+                } else if (!estCodeUssd(c.getCode())) {
+                    manques.add("le code n" + (i + 1) + " : " + c.getCode()
+                            + " n'est pas un code USSD (forme attendue : *123# ou *123*4#)");
+                } else if (!vus.add(c.getCode())) {
+                    manques.add("le code " + c.getCode() + " est sollicite deux fois");
                 }
             }
         }
@@ -557,11 +599,143 @@ public class DemandeUssdService {
         dto.setDeviseFrais(enregistre == null ? null : enregistre.getDeviseFrais());
     }
 
+    // ------------------------------------------------------------ codes USSD
+
+    /**
+     * La forme d'un code USSD : une etoile (ou un diese), des groupes de chiffres
+     * separes par des etoiles, un diese final -- *123#, *123*4#, #123#.
+     */
+    private static final Pattern SYNTAXE_USSD = Pattern.compile("^[*#][0-9]+(\\*[0-9]+)*#$");
+
+    static boolean estCodeUssd(String code) {
+        return code != null && SYNTAXE_USSD.matcher(code).matches();
+    }
+
+    /** Le code sans ses espaces (« * 123 # » devient « *123# ») ; null s'il ne reste rien. */
+    static String normaliserCode(String code) {
+        if (code == null) {
+            return null;
+        }
+        String net = code.replaceAll("\\s+", "");
+        return net.isEmpty() ? null : net;
+    }
+
+    /**
+     * Ce que le serveur arrete lui-meme sur les codes, avant toute ecriture.
+     *
+     *   - les codes sont normalises (espaces retires), pour que « *123 # » et
+     *     « *123# » ne passent pas pour deux codes ;
+     *   - le NOMBRE de codes sollicites est celui de la liste : le formulaire le
+     *     reclame, mais le saisir a part le laissait diverger de la liste ;
+     *   - le CODE ATTRIBUE n'est ecrit qu'a l'Etude technique. A toute autre etape
+     *     -- depot compris -- il est remis a la valeur enregistree : sans cela, un
+     *     deposant pouvait s'attribuer lui-meme un code, que la decision aurait
+     *     imprime tel quel. Meme principe que fraisDuServeur.
+     */
+    private void codesDuServeur(DemandeUssdInputDTO input) {
+        Integer nombre = codesDuServeur(input.getId(), input.getCodes());
+        if (nombre != null) {
+            input.setNombreCodesSollicites(nombre);
+        }
+    }
+
+    /** Meme regle pour les ecritures CRUD (save, update). */
+    private void codesDuServeur(Long id, DemandeUssdDTO dto) {
+        Integer nombre = codesDuServeur(id, dto.getCodes());
+        if (nombre != null) {
+            dto.setNombreCodesSollicites(nombre);
+        }
+    }
+
+    /** Rend le nombre de codes sollicites, ou null si la requete ne porte pas la liste. */
+    private Integer codesDuServeur(Long id, List<CodeUssdDTO> codes) {
+        if (codes == null) {
+            return null;
+        }
+        DemandeUssd enregistre = id == null ? null : demandeUssdRepository.findById(id).orElse(null);
+        boolean etude = enregistre != null && aLEtudeTechnique(enregistre);
+
+        Map<Long, String> attribuesEnregistres = new HashMap<>();
+        if (enregistre != null && enregistre.getCodes() != null) {
+            enregistre.getCodes().forEach(c -> {
+                if (c.getId() != null) {
+                    attribuesEnregistres.put(c.getId(), c.getCodeAttribue());
+                }
+            });
+        }
+
+        int nombre = 0;
+        for (CodeUssdDTO c : codes) {
+            if (c == null) {
+                continue;
+            }
+            c.setCode(normaliserCode(c.getCode()));
+            if (c.getCode() != null) {
+                nombre++;
+            }
+            c.setCodeAttribue(etude
+                    ? normaliserCode(c.getCodeAttribue())
+                    : (c.getId() == null ? null : attribuesEnregistres.get(c.getId())));
+        }
+        return nombre;
+    }
+
+    /**
+     * Les codes attribues a l'Etude technique : chacun a la forme d'un code USSD,
+     * et aucun n'est attribue deux fois sur le meme dossier.
+     *
+     * Un code laisse vide n'est pas une erreur : c'est un code sollicite que
+     * l'ARCEP n'attribue pas. Un code deja attribue sur un AUTRE dossier n'est pas
+     * refuse ici -- ce dossier a pu etre rejete apres son etude -- mais signale a
+     * l'ecran par codesAttribuesAilleurs.
+     */
+    private void exigerCodesAttribues(List<CodeUssdDTO> codes) {
+        if (codes == null) {
+            return;
+        }
+        List<String> erreurs = new ArrayList<>();
+        Set<String> vus = new HashSet<>();
+        for (int i = 0; i < codes.size(); i++) {
+            CodeUssdDTO c = codes.get(i);
+            String attribue = c == null ? null : c.getCodeAttribue();
+            if (attribue == null) {
+                continue;
+            }
+            if (!estCodeUssd(attribue)) {
+                erreurs.add("le code attribue n" + (i + 1) + " : " + attribue
+                        + " n'est pas un code USSD (forme attendue : *123# ou *123*4#)");
+            } else if (!vus.add(attribue)) {
+                erreurs.add("le code " + attribue + " est attribue deux fois");
+            }
+        }
+        if (!erreurs.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Les codes attribues ne peuvent pas etre enregistres : " + String.join(", ", erreurs),
+                    UssdErrors.CLASS, UssdErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les codes deja attribues sur d'autres dossiers que `id`, pour l'Etude
+     * technique : avant d'attribuer *123#, le technicien voit qu'il l'est deja.
+     */
+    public List<CodeUssdAttribueDTO> codesAttribuesAilleurs(Long id) {
+        return codeUssdRepository.findAttribuesHors(id == null ? -1L : id).stream()
+                .map(c -> new CodeUssdAttribueDTO(
+                        normaliserCode(c.getCodeAttribue()),
+                        c.getDemandeUssd().getId(),
+                        c.getDemandeUssd().getReference(),
+                        c.getDemandeUssd().getActivityName(),
+                        c.getDemandeUssd().getEndProcess()))
+                .collect(Collectors.toList());
+    }
+
     /**
      * Premier depot : cree le dossier et demarre le circuit processUssd.
      */
     public DemandeUssdOutputDTO initAndSubmit(DemandeUssdInputDTO input, AclClass aclClass) throws Exception {
         fraisDuServeur(input);
+        codesDuServeur(input);
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(UssdErrors.ACL_CLASS_NOT_FOUND,
@@ -604,6 +778,7 @@ public class DemandeUssdService {
      */
     public DemandeUssdOutputDTO submit(DemandeUssdInputDTO input, AclClass aclClass) throws Exception {
         fraisDuServeur(input);
+        codesDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(UssdErrors.ACL_CLASS_NOT_FOUND,
                     UssdErrors.CLASS, UssdErrors.ACL_CLASS_NOT_FOUND);
@@ -625,6 +800,11 @@ public class DemandeUssdService {
         if (enSaisie(entity)) {
             exigerPourSoumission(input);
             exigerPiecesObligatoires(input, aclClass);
+        }
+        // A l'Etude technique, les codes attribues partent avec la decision : on
+        // les controle ici, puisqu'ils seront imprimes sur la decision.
+        if (aLEtudeTechnique(entity)) {
+            exigerCodesAttribues(input.getCodes());
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -678,6 +858,7 @@ public class DemandeUssdService {
      */
     public DemandeUssdOutputDTO saveAsDraft(DemandeUssdInputDTO input, AclClass aclClass) {
         fraisDuServeur(input);
+        codesDuServeur(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(UssdErrors.ACL_CLASS_NOT_FOUND,
                     UssdErrors.CLASS, UssdErrors.ACL_CLASS_NOT_FOUND);
@@ -717,6 +898,18 @@ public class DemandeUssdService {
         }
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
         return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Étude Technique » dans processUssd.bpmn20.xml. */
+    private static final String TACHE_ETUDE = "Task_etude";
+
+    /** Vrai si la tache active du dossier est l'Etude technique, ou les codes s'attribuent. */
+    private boolean aLEtudeTechnique(DemandeUssd entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ETUDE.equals(tache.getTaskDefinitionKey());
     }
 
     /** Cle de la tache « Établir l'Ordre de Recette » dans processUssd.bpmn20.xml. */
