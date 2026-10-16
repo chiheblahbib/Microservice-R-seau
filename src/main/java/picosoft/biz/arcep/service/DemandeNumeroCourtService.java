@@ -818,9 +818,10 @@ public class DemandeNumeroCourtService {
     /** Cle de la tache « Établir l'Ordre de Recette » dans processNumeroCourt.bpmn20.xml. */
     private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
 
-    /** Code comptable des frais de dossier dans le referentiel (meme cle que le front). */
+    /** Code comptable des frais de dossier DRRRS dans le referentiel : un seul code pour tous les types
+     *  DRRRS, distinct du FRAIS_DOSSIER de l'ASI (meme cle que le front). */
     private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
-    private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER";
+    private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
 
     /** Vrai si la tache active du dossier est l'Ordre de Recette (la Comptabilite decide). */
     private boolean aLOrdreDeRecette(DemandeNumeroCourt entity) {
