@@ -94,6 +94,8 @@ public class DemandePqDTO implements Serializable {
      * bloc attribue par l'ARCEP (blocAttribue), saisi a l'Etude Technique.
      */
     private List<BlocNumerosDTO> blocs;
+    /** Les blocs que l'ARCEP attribue, saisis a l'Etude technique. */
+    private List<BlocAttributionDTO> attributions;
 
     /**
      * Ancien rapport d'instruction (entite RapportTechnique). Le service ne

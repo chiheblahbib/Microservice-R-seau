@@ -147,29 +147,46 @@ V_BLOCS_LISTE = variable('blocsListe', f'''((java.util.function.Function<String,
   }} catch (Exception ex) {{ return ""; }}
 }}).apply($V{{blocsTries}})''')
 
-# Les blocs que la décision attribue : uniquement ceux dont l'ARCEP a saisi le bloc attribué
-# (blocs[].blocAttribue, à l'Étude technique), comme le rapport technique et l'écran. Aucun
-# bloc n'est déduit des blocs demandés : sans bloc attribué, la décision le dit (même règle que
-# codes[].codeAttribue en USSD).
-V_BLOCS_ATTRIBUES = variable('blocsAttribuesJson', f'''((java.util.function.Function<String, String>) t -> {{
+# Le tableau « Blocs à attribuer » saisi à l'Étude technique (DemandePq.attributions, depuis le
+# 21/10/2026). Le rapport et la décision seulement : la décharge et la fiche, déjà déployées, ne
+# changent pas.
+CHAMP_ATTRIBUTIONS = champ('attributions', 'attributions')
+
+# Les blocs que l'ARCEP attribue : le tableau « Blocs à attribuer » saisi par le technicien à
+# l'Étude technique (attributions[], dans l'ordre du tableau). Un dossier antérieur, qui n'a que
+# le bloc attribué ligne à ligne, est lu dans blocs[].blocAttribue. Aucun bloc n'est déduit des
+# blocs demandés : sans bloc attribué, le rapport et la décision le disent (même règle qu'en USSD).
+V_BLOCS_ATTRIBUES = variable('blocsAttribuesJson', f'''((java.util.function.BiFunction<String, String, String>) (attributions, blocs) -> {{
   try {{
     {OM} om = new {OM}();
-    {JN} n = om.readTree(t);
     com.fasterxml.jackson.databind.node.ArrayNode a = om.createArrayNode();
-    int i = 0;
-    for ({JN} e : n) {{
-      i++;
-      String attribue = e.get("blocAttribue") != null && !e.get("blocAttribue").isNull() ? e.get("blocAttribue").asText().trim() : "";
-      if (attribue.isEmpty()) {{ continue; }}
-      com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
-      o.put("bloc", attribue);
-      o.put("demande", e.get("bloc").asText().trim());
-      o.put("rang", e.get("rang") != null && !e.get("rang").isNull() ? e.get("rang").asInt(i) : i);
-      a.add(o);
+    {JN} n = attributions == null || attributions.trim().isEmpty() ? null : om.readTree(attributions);
+    if (n != null && n.isArray()) {{
+      java.util.List<{JN}> l = new java.util.ArrayList<>();
+      for ({JN} e : n) {{
+        if (e != null && e.isObject() && e.get("bloc") != null && e.get("bloc").isValueNode() && !e.get("bloc").isNull()
+            && !e.get("bloc").asText().trim().isEmpty()) {{ l.add(e); }}
+      }}
+      l.sort(java.util.Comparator.<{JN}>comparingInt(e -> e.get("rang") != null && (e.get("rang").isNumber() || e.get("rang").isTextual())
+          ? e.get("rang").asInt(Integer.MAX_VALUE) : Integer.MAX_VALUE));
+      for ({JN} e : l) {{
+        com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+        o.put("bloc", e.get("bloc").asText().trim());
+        a.add(o);
+      }}
+    }}
+    if (a.size() == 0) {{
+      for ({JN} e : om.readTree(blocs)) {{
+        {JN} c = e.get("blocAttribue");
+        if (c == null || c.isNull() || c.asText().trim().isEmpty()) {{ continue; }}
+        com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+        o.put("bloc", c.asText().trim());
+        a.add(o);
+      }}
     }}
     return a.toString();
   }} catch (Exception ex) {{ return "[]"; }}
-}}).apply($V{{blocsTries}})''')
+}}).apply($F{{attributions}}, $V{{blocsTries}})''')
 
 V_NOMBRE_ATTRIBUES = variable('nombreAttribues', f'''((java.util.function.Function<String, Integer>) t -> {{
   try {{ return new {OM}().readTree(t).size(); }} catch (Exception ex) {{ return 0; }}
@@ -358,6 +375,20 @@ def aucun(y, texte_, print_when):
             f'{T3}</textField>\n')
 
 
+def sous_titre(y, texte_expr, print_when):
+    """Un intitulé à l'intérieur d'une rubrique (« Blocs à attribuer… ») : gras, sans le fond d'une
+    section numérotée ; il ne prend pas de place quand il ne s'imprime pas."""
+    return (f'{T3}<textField textAdjust="StretchHeight" isBlankWhenNull="true">\n'
+            f'{T4}<reportElement positionType="Float" x="12" y="{y}" width="531" height="16" isRemoveLineWhenBlank="true" uuid="@">\n'
+            f'{T5}<printWhenExpression><![CDATA[{print_when}]]></printWhenExpression>\n'
+            f'{T4}</reportElement>\n'
+            f'{T4}<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">\n'
+            f'{T5}<font size="9" isBold="true"/>\n'
+            f'{T4}</textElement>\n'
+            f'{T4}<textFieldExpression><![CDATA[{texte_expr}]]></textFieldExpression>\n'
+            f'{T3}</textField>\n')
+
+
 def sous_dataset(nom, champs):
     corps = ''.join(champ(n, c, k, tab='\t\t') for n, c, k in champs)
     return f'\t<subDataset name="{nom}" uuid="@">\n{corps}\t</subDataset>\n'
@@ -429,8 +460,8 @@ def champs_reseau_hors(s, *noms):
     return s
 
 
-def avec_champs_et_variables(s, variables):
-    s = inserer_avant(s, '\t<variable ', CHAMPS_PQ)
+def avec_champs_et_variables(s, variables, champs_en_plus=''):
+    s = inserer_avant(s, '\t<variable ', CHAMPS_PQ + champs_en_plus)
     return inserer_avant(s, '\t<title>', ''.join(variables))
 
 
@@ -497,8 +528,9 @@ def rapport():
   RapportTechniquePq : rapport technique d'une demande de blocs de numéros (PQ) (DRRRS,
   DemandePq), produit par l'événement kernel du même nom sur « Pour Validation » de l'Étude
   Technique. Même mise en page que RapportTechniqueReseau : caractéristiques de la demande, BPQ
-  sollicités et bloc attribué par l'ARCEP (blocs[].blocAttribue), état d'utilisation des blocs
-  existants, conclusion, visas. Pour une restitution, le tableau liste les BPQ restitués.
+  sollicités puis blocs à attribuer saisis par le technicien (attributions[] ; pour un dossier
+  antérieur, blocs[].blocAttribue), état d'utilisation des blocs existants, conclusion, visas.
+  Pour une restitution, le tableau liste les BPQ restitués, sans blocs à attribuer.
   La conclusion et les visas forment une seule bande : ils changent de page ensemble.
   La conclusion est lue dans « conclusion » (champ du dossier), sinon « rapportTechnique.conclusion ».
   Signatures facultatives (base64) : signatureAgentTechnique, signatureChefCentre.
@@ -507,12 +539,12 @@ def rapport():
     s = retirer(s, 'subDataset', 'dsSites')
     s = retirer(s, 'subDataset', 'dsLiaisons')
     s = inserer_avant(s, '\t<parameter ', sous_dataset('dsBlocs', [('rang', 'rang', 'java.lang.Integer'),
-                                                                     ('bloc', 'bloc', 'java.lang.String'),
-                                                                     ('blocAttribue', 'blocAttribue', 'java.lang.String')]))
+                                                                     ('bloc', 'bloc', 'java.lang.String')])
+                      + sous_dataset('dsAttributions', [('bloc', 'bloc', 'java.lang.String')]))
     s = champs_reseau_hors(s, 'natureReseau', 'natureActivite', 'typesReseau', 'services', 'sites', 'liaisons')
     for v in ['typesLibelle', 'servicesLibelle', 'nombreSites', 'nombreLiaisons', 'nomsSites']:
         s = retirer(s, 'variable', v)
-    s = avec_champs_et_variables(s, VARIABLES_PQ)
+    s = avec_champs_et_variables(s, VARIABLES_PQ + [V_BLOCS_ATTRIBUES, V_NOMBRE_ATTRIBUES], CHAMP_ATTRIBUTIONS)
     tete, b, queue = bandes(s)
     assert len(b) == 6, len(b)
     caract, y = empiler([
@@ -521,24 +553,29 @@ def rapport():
         ligne(0, 'Il s’agit', TYPE_OPERATION),
         ligne(0, 'Nature de la demande', NATURE_DEMANDE),
     ], 10)
-    # Deux tableaux sur la même source, un seul s'imprime : l'attribution montre, en face de
-    # chaque BPQ sollicité, le bloc attribué ou « — » ; la restitution n'a rien à attribuer.
+    # Les BPQ sollicités par préférence, puis les blocs que le technicien attribue (un tableau à
+    # part depuis le 21/10/2026) ; une restitution liste les BPQ rendus et n'attribue rien.
     blocs = (section('"2. BLOCS BPQ " + ($V{restitution} ? "RESTITUÉS" : "SOLLICITÉS") + " (" + $V{nombreBlocs} + ")"', 10)
              + aucun(27, '"Aucun bloc saisi."', '$V{nombreBlocs} == 0')
              + table_blocs(25, 'dsBlocs', '$V{blocsTries}', [
                  ('Rang de préférence', 110, '$F{rang} != null ? String.valueOf($F{rang}) : String.valueOf($V{REPORT_COUNT})', 'Center', False),
-                 ('BPQ sollicité', 210, '$F{bloc} != null ? $F{bloc} : "—"', 'Center', True),
-                 ('Bloc attribué par l’ARCEP', 211, '$F{blocAttribue} != null && !$F{blocAttribue}.trim().isEmpty() ? $F{blocAttribue}.trim() : "—"', 'Center', True),
+                 ('BPQ sollicité', 421, '$F{bloc} != null ? $F{bloc} : "—"', 'Center', True),
              ], '$V{nombreBlocs} > 0 && !$V{restitution}')
              + table_blocs(25, 'dsBlocs', '$V{blocsTries}', [
                  ('N°', 110, '$V{REPORT_COUNT}', 'Center', False),
                  ('BPQ restitué', 421, '$F{bloc} != null ? $F{bloc} : "—"', 'Center', True),
-             ], '$V{nombreBlocs} > 0 && $V{restitution}'))
+             ], '$V{nombreBlocs} > 0 && $V{restitution}')
+             + sous_titre(66, '"Blocs BPQ à attribuer par l’ARCEP (" + $V{nombreAttribues} + ")"', '!$V{restitution}')
+             + aucun(84, '"Aucun bloc à attribuer n’est saisi."', '!$V{restitution} && $V{nombreAttribues} == 0')
+             + table_blocs(82, 'dsAttributions', '$V{blocsAttribuesJson}', [
+                 ('N°', 110, '$V{REPORT_COUNT}', 'Center', False),
+                 ('Bloc BPQ à attribuer', 421, '$F{bloc} != null ? $F{bloc} : "—"', 'Center', True),
+             ], '!$V{restitution} && $V{nombreAttribues} > 0'))
     signes = un(b[5], 'DOSSIER RESEAU N ', 'DOSSIER PQ N ')
     # La partie de longueur variable (blocs, état d'utilisation) précède la conclusion : celle-ci
     # et les visas forment une seule bande Prevent, pour que les visas ne partent jamais seuls.
     assert '"4. CONCLUSION DE L’ÉTUDE TECHNIQUE"' in b[4] and 'DOSSIER TRAITÉ PAR' in signes
-    s = (tete + b[0] + bande(caract, y) + bande(blocs, 62, 'Stretch') + bande_etat_utilisation(3)
+    s = (tete + b[0] + bande(caract, y) + bande(blocs, 122, 'Stretch') + bande_etat_utilisation(3)
          + accoler(b[4], signes) + queue)
     finir(s, 'RapportTechniquePq')
 
@@ -598,8 +635,9 @@ def attestation():
   AttestationPq : décision d'attribution de blocs de numéros (PQ) (DRRRS, DemandePq), mise en page
   comme AttestationReseau (certificat d'une page), générée par l'écran aux signatures.
   Numéro : attestations[0].reference (séquence kernel « 0042-08-10-2026 ») imprimé « 0042/ATT/PQ/ARCEP/2026 ».
-  Blocs attribués : uniquement ceux dont blocs[].blocAttribue est renseigné (saisi à l'Étude
-  technique), comme sur le rapport technique. Sans aucun bloc attribué, la rubrique 3 porte
+  Blocs attribués : le tableau « Blocs à attribuer » saisi par le technicien à l'Étude technique
+  (attributions[]) ; pour un dossier antérieur, les blocs[].blocAttribue renseignés. Les mêmes
+  que sur le rapport technique. Sans aucun bloc attribué, la rubrique 3 porte
   « Aucun bloc attribué » et un bandeau rouge sous le titre signale la décision comme à ne pas
   signer ; de même pour un dossier de restitution, que ce modèle d'attribution ne couvre pas.
   Le texte juridique et les signatures forment une seule bande : quand la liste des blocs est
@@ -611,9 +649,7 @@ def attestation():
     s = retirer(s, 'parameter', 'NOMS_SITES')
     s = retirer(s, 'subDataset', 'dsSites')
     s = retirer(s, 'subDataset', 'dsLiaisons')
-    s = inserer_avant(s, '\t<parameter ', sous_dataset('dsAttribues', [('rang', 'rang', 'java.lang.Integer'),
-                                                                         ('bloc', 'bloc', 'java.lang.String'),
-                                                                         ('demande', 'demande', 'java.lang.String')]))
+    s = inserer_avant(s, '\t<parameter ', sous_dataset('dsAttribues', [('bloc', 'bloc', 'java.lang.String')]))
     s = inserer_avant(s, '\t<queryString', '''	<parameter name="DUREE_VALIDITE" class="java.lang.String" isForPrompting="false">
 		<parameterDescription><![CDATA[Durée de validité imprimée sur la décision.]]></parameterDescription>
 		<defaultValueExpression><![CDATA["Cinq (05) ans renouvelable, à compter de la date de signature"]]></defaultValueExpression>
@@ -623,7 +659,7 @@ def attestation():
     for v in ['typesLibelle', 'servicesLibelle', 'nombreSites', 'nombreLiaisons', 'nomsSites']:
         s = retirer(s, 'variable', v)
     s = un(s, '"$1/AUT/RP/ARCEP/$2"', '"$1/ATT/PQ/ARCEP/$2"')
-    s = avec_champs_et_variables(s, VARIABLES_PQ + [V_BLOCS_ATTRIBUES, V_NOMBRE_ATTRIBUES])
+    s = avec_champs_et_variables(s, VARIABLES_PQ + [V_BLOCS_ATTRIBUES, V_NOMBRE_ATTRIBUES], CHAMP_ATTRIBUTIONS)
     tete, b, queue = bandes(s)
     assert len(b) == 7, len(b)
     titre = un(b[0], '"AUTORISATION D’ÉTABLISSEMENT ET D’EXPLOITATION\\nD’UN RÉSEAU PRIVÉ"', '"DÉCISION D’ATTRIBUTION\\nDE BLOC DE NUMÉROS"')
@@ -652,8 +688,7 @@ def attestation():
              + aucun(25, '"Aucun bloc attribué n’est renseigné sur le dossier."', '$V{nombreAttribues} == 0')
              + table_blocs(23, 'dsAttribues', '$V{blocsAttribuesJson}', [
                  ('N°', 40, '$V{REPORT_COUNT}', 'Center', False),
-                 ('Bloc BPQ attribué', 245, '$F{bloc} != null ? $F{bloc} : "—"', 'Center', True),
-                 ('BPQ sollicité (rang de préférence)', 246, '($F{demande} != null ? $F{demande} : "—") + ($F{rang} != null ? "  (" + $F{rang} + ")" : "")', 'Center', False),
+                 ('Bloc BPQ attribué', 491, '$F{bloc} != null ? $F{bloc} : "—"', 'Center', True),
              ], '$V{nombreAttribues} > 0'))
     legal = b[3]
     m = re.search(r'<textFieldExpression><!\[CDATA\["La présente autorisation.*?"\]\]></textFieldExpression>', legal, re.S)

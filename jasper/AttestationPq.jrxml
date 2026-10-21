@@ -4,8 +4,9 @@
   AttestationPq : décision d'attribution de blocs de numéros (PQ) (DRRRS, DemandePq), mise en page
   comme AttestationReseau (certificat d'une page), générée par l'écran aux signatures.
   Numéro : attestations[0].reference (séquence kernel « 0042-08-10-2026 ») imprimé « 0042/ATT/PQ/ARCEP/2026 ».
-  Blocs attribués : uniquement ceux dont blocs[].blocAttribue est renseigné (saisi à l'Étude
-  technique), comme sur le rapport technique. Sans aucun bloc attribué, la rubrique 3 porte
+  Blocs attribués : le tableau « Blocs à attribuer » saisi par le technicien à l'Étude technique
+  (attributions[]) ; pour un dossier antérieur, les blocs[].blocAttribue renseignés. Les mêmes
+  que sur le rapport technique. Sans aucun bloc attribué, la rubrique 3 porte
   « Aucun bloc attribué » et un bandeau rouge sous le titre signale la décision comme à ne pas
   signer ; de même pour un dossier de restitution, que ce modèle d'attribution ne couvre pas.
   Le texte juridique et les signatures forment une seule bande : quand la liste des blocs est
@@ -46,17 +47,9 @@
 		</box>
 	</style>
 	<subDataset name="dsAttribues" uuid="c08421e7-8d59-5c2e-ae17-90cd10665cd3">
-		<field name="rang" class="java.lang.Integer">
-			<property name="net.sf.jasperreports.json.field.expression" value="rang"/>
-			<fieldDescription><![CDATA[rang]]></fieldDescription>
-		</field>
 		<field name="bloc" class="java.lang.String">
 			<property name="net.sf.jasperreports.json.field.expression" value="bloc"/>
 			<fieldDescription><![CDATA[bloc]]></fieldDescription>
-		</field>
-		<field name="demande" class="java.lang.String">
-			<property name="net.sf.jasperreports.json.field.expression" value="demande"/>
-			<fieldDescription><![CDATA[demande]]></fieldDescription>
 		</field>
 	</subDataset>
 	<parameter name="arcepLogo" class="java.io.InputStream">
@@ -230,6 +223,10 @@
 		<property name="net.sf.jasperreports.json.field.expression" value="blocs"/>
 		<fieldDescription><![CDATA[blocs]]></fieldDescription>
 	</field>
+	<field name="attributions" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="attributions"/>
+		<fieldDescription><![CDATA[attributions]]></fieldDescription>
+	</field>
 	<variable name="titulaire" class="java.lang.String">
 		<variableExpression><![CDATA[$F{company} != null && !$F{company}.trim().isEmpty() ? $F{company} : $F{clientName}]]></variableExpression>
 	</variable>
@@ -305,25 +302,37 @@
 }).apply($V{blocsTries})]]></variableExpression>
 	</variable>
 	<variable name="blocsAttribuesJson" class="java.lang.String">
-		<variableExpression><![CDATA[((java.util.function.Function<String, String>) t -> {
+		<variableExpression><![CDATA[((java.util.function.BiFunction<String, String, String>) (attributions, blocs) -> {
   try {
     com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
-    com.fasterxml.jackson.databind.JsonNode n = om.readTree(t);
     com.fasterxml.jackson.databind.node.ArrayNode a = om.createArrayNode();
-    int i = 0;
-    for (com.fasterxml.jackson.databind.JsonNode e : n) {
-      i++;
-      String attribue = e.get("blocAttribue") != null && !e.get("blocAttribue").isNull() ? e.get("blocAttribue").asText().trim() : "";
-      if (attribue.isEmpty()) { continue; }
-      com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
-      o.put("bloc", attribue);
-      o.put("demande", e.get("bloc").asText().trim());
-      o.put("rang", e.get("rang") != null && !e.get("rang").isNull() ? e.get("rang").asInt(i) : i);
-      a.add(o);
+    com.fasterxml.jackson.databind.JsonNode n = attributions == null || attributions.trim().isEmpty() ? null : om.readTree(attributions);
+    if (n != null && n.isArray()) {
+      java.util.List<com.fasterxml.jackson.databind.JsonNode> l = new java.util.ArrayList<>();
+      for (com.fasterxml.jackson.databind.JsonNode e : n) {
+        if (e != null && e.isObject() && e.get("bloc") != null && e.get("bloc").isValueNode() && !e.get("bloc").isNull()
+            && !e.get("bloc").asText().trim().isEmpty()) { l.add(e); }
+      }
+      l.sort(java.util.Comparator.<com.fasterxml.jackson.databind.JsonNode>comparingInt(e -> e.get("rang") != null && (e.get("rang").isNumber() || e.get("rang").isTextual())
+          ? e.get("rang").asInt(Integer.MAX_VALUE) : Integer.MAX_VALUE));
+      for (com.fasterxml.jackson.databind.JsonNode e : l) {
+        com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+        o.put("bloc", e.get("bloc").asText().trim());
+        a.add(o);
+      }
+    }
+    if (a.size() == 0) {
+      for (com.fasterxml.jackson.databind.JsonNode e : om.readTree(blocs)) {
+        com.fasterxml.jackson.databind.JsonNode c = e.get("blocAttribue");
+        if (c == null || c.isNull() || c.asText().trim().isEmpty()) { continue; }
+        com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+        o.put("bloc", c.asText().trim());
+        a.add(o);
+      }
     }
     return a.toString();
   } catch (Exception ex) { return "[]"; }
-}).apply($V{blocsTries})]]></variableExpression>
+}).apply($F{attributions}, $V{blocsTries})]]></variableExpression>
 	</variable>
 	<variable name="nombreAttribues" class="java.lang.Integer">
 		<variableExpression><![CDATA[((java.util.function.Function<String, Integer>) t -> {
@@ -645,33 +654,18 @@
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:column width="245" uuid="fd22ff85-a01f-5846-8ad7-3f7bf6f5d72e">
+					<jr:column width="491" uuid="fd22ff85-a01f-5846-8ad7-3f7bf6f5d72e">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="245" height="18" uuid="3c2f7862-0e29-5276-9bec-3d26465facab"/>
+								<reportElement style="Entete" x="0" y="0" width="491" height="18" uuid="3c2f7862-0e29-5276-9bec-3d26465facab"/>
 								<text><![CDATA[Bloc BPQ attribué]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="245" height="18" uuid="126c55c0-69ab-5a6d-a6dd-38b3dde9d129"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="491" height="18" uuid="126c55c0-69ab-5a6d-a6dd-38b3dde9d129"/>
 								<textElement textAlignment="Center" markup="none"><font isBold="true"/></textElement>
 								<textFieldExpression><![CDATA[$F{bloc} != null ? $F{bloc} : "—"]]></textFieldExpression>
-							</textField>
-						</jr:detailCell>
-					</jr:column>
-					<jr:column width="246" uuid="7f95e653-1c84-5ad5-88fa-0046ae0f8939">
-						<jr:columnHeader height="18">
-							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="246" height="18" uuid="a0644f5f-838a-5e0f-99b5-5e95b608cb71"/>
-								<text><![CDATA[BPQ sollicité (rang de préférence)]]></text>
-							</staticText>
-						</jr:columnHeader>
-						<jr:detailCell height="18">
-							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="246" height="18" uuid="9408e4ae-08e5-58ee-bcbd-d8adb743311f"/>
-								<textElement textAlignment="Center" markup="none"></textElement>
-								<textFieldExpression><![CDATA[($F{demande} != null ? $F{demande} : "—") + ($F{rang} != null ? "  (" + $F{rang} + ")" : "")]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
 					</jr:column>
@@ -680,21 +674,21 @@
 		</band>
 		<band height="176" splitType="Prevent">
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" forecolor="#333333" x="12" y="6" width="531" height="34" uuid="c4c02e93-1fad-5b37-b60d-9d528817cced"/>
+				<reportElement positionType="Float" forecolor="#333333" x="12" y="6" width="531" height="34" uuid="7f95e653-1c84-5ad5-88fa-0046ae0f8939"/>
 				<textElement textAlignment="Justified" verticalAlignment="Middle" markup="none">
 					<font size="7" isItalic="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["La présente décision est délivrée en application de la loi n°026/2018 portant réglementation des communications électroniques en République gabonaise et du plan national de numérotation. Les blocs de numéros attribués sont personnels et ne peuvent être cédés. Ils sont exploités sur le seul réseau désigné ci-dessus, au format à neuf chiffres du plan national de numérotation (A X B P Q M C D U) ; toute modification de leur usage requiert l’avis préalable de l’ARCEP. Un bloc non exploité peut être retiré par l’ARCEP."]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" forecolor="#00B050" x="330" y="48" width="109" height="16" uuid="b0bda1e5-4654-578c-b732-16aa742ad251"/>
+				<reportElement positionType="Float" forecolor="#00B050" x="330" y="48" width="109" height="16" uuid="a0644f5f-838a-5e0f-99b5-5e95b608cb71"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
 					<font size="9" isBold="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["Fait à : "]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" x="439" y="48" width="104" height="16" uuid="f62c91d3-2ece-5395-92f3-83ebf65737a6"/>
+				<reportElement positionType="Float" x="439" y="48" width="104" height="16" uuid="9408e4ae-08e5-58ee-bcbd-d8adb743311f"/>
 				<box leftPadding="3"/>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
 					<font size="9"/>
@@ -702,14 +696,14 @@
 				<textFieldExpression><![CDATA["Libreville"]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" forecolor="#00B050" x="330" y="64" width="109" height="16" uuid="148b737f-6318-5632-9094-898fdc6ce57b"/>
+				<reportElement positionType="Float" forecolor="#00B050" x="330" y="64" width="109" height="16" uuid="c4c02e93-1fad-5b37-b60d-9d528817cced"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
 					<font size="9" isBold="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["Le : "]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" x="439" y="64" width="104" height="16" uuid="3a23f0c3-84d2-5ccd-a17c-64cd9b9d1a51"/>
+				<reportElement positionType="Float" x="439" y="64" width="104" height="16" uuid="b0bda1e5-4654-578c-b732-16aa742ad251"/>
 				<box leftPadding="3"/>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
 					<font size="9"/>
@@ -717,21 +711,21 @@
 				<textFieldExpression><![CDATA[$V{dateSignature}]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="12" y="88" width="210" height="20" uuid="65e69379-7d21-57b4-b244-c9685a906b1a"/>
+				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="12" y="88" width="210" height="20" uuid="f62c91d3-2ece-5395-92f3-83ebf65737a6"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["VISA DU CHEF DE CENTRE"]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="322" y="88" width="221" height="20" uuid="147a530a-a483-5371-9741-fac381d2b74c"/>
+				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="322" y="88" width="221" height="20" uuid="148b737f-6318-5632-9094-898fdc6ce57b"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["LE PRÉSIDENT DU CONSEIL DE RÉGULATION"]]></textFieldExpression>
 			</textField>
 			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
-				<reportElement positionType="Float" mode="Transparent" x="12" y="114" width="210" height="56" uuid="f46102af-c96f-5930-a730-47e8cdcbcc08">
+				<reportElement positionType="Float" mode="Transparent" x="12" y="114" width="210" height="56" uuid="3a23f0c3-84d2-5ccd-a17c-64cd9b9d1a51">
 					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
 					<printWhenExpression><![CDATA[($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty())]]></printWhenExpression>
 				</reportElement>
@@ -739,7 +733,7 @@
     ($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty() ? $F{signatureChefCentre} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
 			</image>
 			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
-				<reportElement positionType="Float" mode="Transparent" x="322" y="114" width="221" height="56" uuid="da9e0ebc-e5b9-5f3a-be64-932ca57c1f9a">
+				<reportElement positionType="Float" mode="Transparent" x="322" y="114" width="221" height="56" uuid="65e69379-7d21-57b4-b244-c9685a906b1a">
 					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
 					<printWhenExpression><![CDATA[($F{signaturePresidence} != null && !$F{signaturePresidence}.trim().isEmpty()) || ($F{signatureDirecteurCommerce} != null && !$F{signatureDirecteurCommerce}.trim().isEmpty())]]></printWhenExpression>
 				</reportElement>
@@ -747,21 +741,21 @@
     ($F{signaturePresidence} != null && !$F{signaturePresidence}.trim().isEmpty() ? $F{signaturePresidence} : $F{signatureDirecteurCommerce} != null && !$F{signatureDirecteurCommerce}.trim().isEmpty() ? $F{signatureDirecteurCommerce} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
 			</image>
 			<componentElement>
-				<reportElement positionType="Float" x="244" y="88" width="56" height="56" uuid="acf736e6-35a1-512b-8f4c-7986d37f5a60"/>
+				<reportElement positionType="Float" x="244" y="88" width="56" height="56" uuid="147a530a-a483-5371-9741-fac381d2b74c"/>
 				<jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" margin="0" errorCorrectionLevel="H">
 					<jr:codeExpression><![CDATA[((java.util.function.Function<String, String>) q -> q.length() > 300 ? q.substring(0, 300) : q).apply(
     "ARCEP - ATTRIBUTION BLOCS PQ N " + $V{numeroAutorisation} + " - TITULAIRE " + ($V{titulaire} != null ? $V{titulaire} : "") + " - DOSSIER " + ($F{reference} != null ? $F{reference} : ""))]]></jr:codeExpression>
 				</jr:QRCode>
 			</componentElement>
 			<image hAlign="Center" vAlign="Middle" onErrorType="Blank">
-				<reportElement positionType="Float" mode="Opaque" x="264" y="108" width="16" height="16" backcolor="#FFFFFF" uuid="7482b15d-fce3-53c7-912e-5a11ddd7dc02"/>
+				<reportElement positionType="Float" mode="Opaque" x="264" y="108" width="16" height="16" backcolor="#FFFFFF" uuid="f46102af-c96f-5930-a730-47e8cdcbcc08"/>
 				<box>
 					<pen lineWidth="0.5" lineColor="#030000"/>
 				</box>
 				<imageExpression><![CDATA[$P{logo-arcep-1}]]></imageExpression>
 			</image>
 			<textField isBlankWhenNull="true">
-				<reportElement positionType="Float" x="227" y="146" width="90" height="20" uuid="fb7864bf-e4d9-5fe4-8d7a-44d307f5d1d9"/>
+				<reportElement positionType="Float" x="227" y="146" width="90" height="20" uuid="da9e0ebc-e5b9-5f3a-be64-932ca57c1f9a"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="6.5" isBold="true"/>
 				</textElement>
@@ -772,39 +766,39 @@
 	<pageFooter>
 		<band height="22" splitType="Stretch">
 			<rectangle>
-				<reportElement mode="Opaque" x="0" y="4" width="185" height="3" forecolor="#00B050" backcolor="#00B050" uuid="d40aac69-9c03-5d16-b9da-971f9e1fef58"/>
+				<reportElement mode="Opaque" x="0" y="4" width="185" height="3" forecolor="#00B050" backcolor="#00B050" uuid="acf736e6-35a1-512b-8f4c-7986d37f5a60"/>
 				<graphicElement>
 					<pen lineWidth="0.0"/>
 				</graphicElement>
 			</rectangle>
 			<rectangle>
-				<reportElement mode="Opaque" x="185" y="4" width="185" height="3" forecolor="#FFFF00" backcolor="#FFFF00" uuid="6ee3a227-91ae-5fa7-a2ba-967a841ad1f3"/>
+				<reportElement mode="Opaque" x="185" y="4" width="185" height="3" forecolor="#FFFF00" backcolor="#FFFF00" uuid="7482b15d-fce3-53c7-912e-5a11ddd7dc02"/>
 				<graphicElement>
 					<pen lineWidth="0.0"/>
 				</graphicElement>
 			</rectangle>
 			<rectangle>
-				<reportElement mode="Opaque" x="370" y="4" width="185" height="3" forecolor="#0070C0" backcolor="#0070C0" uuid="edeb8e40-4a72-5b4e-80b9-981a0980a457"/>
+				<reportElement mode="Opaque" x="370" y="4" width="185" height="3" forecolor="#0070C0" backcolor="#0070C0" uuid="fb7864bf-e4d9-5fe4-8d7a-44d307f5d1d9"/>
 				<graphicElement>
 					<pen lineWidth="0.0"/>
 				</graphicElement>
 			</rectangle>
 			<textField isBlankWhenNull="true">
-				<reportElement forecolor="#0070C0" x="0" y="8" width="515" height="10" uuid="fb3815aa-5d09-5d85-9dd5-8b1adc1a3b5a"/>
+				<reportElement forecolor="#0070C0" x="0" y="8" width="515" height="10" uuid="d40aac69-9c03-5d16-b9da-971f9e1fef58"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="5.5" isBold="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["ARCEP — SIEGE SOCIAL : 1030 AVENUE PAUL MOUKAMBI, KALIKAK | B.P : 50 000 LIBREVILLE | TEL : +241 11 44 68 11/12 | WWW.ARCEP.GA"]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement forecolor="#555555" x="515" y="8" width="26" height="10" uuid="2d4d7deb-b5c9-5d1f-8942-ddb3749c4ed8"/>
+				<reportElement forecolor="#555555" x="515" y="8" width="26" height="10" uuid="6ee3a227-91ae-5fa7-a2ba-967a841ad1f3"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
 					<font size="6"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$V{PAGE_NUMBER} + " / "]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true" evaluationTime="Report">
-				<reportElement forecolor="#555555" x="541" y="8" width="14" height="10" uuid="9ec50a92-f962-57df-8b6d-def61ec487b5"/>
+				<reportElement forecolor="#555555" x="541" y="8" width="14" height="10" uuid="edeb8e40-4a72-5b4e-80b9-981a0980a457"/>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
 					<font size="6"/>
 				</textElement>

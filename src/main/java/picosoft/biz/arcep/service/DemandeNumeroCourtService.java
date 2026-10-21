@@ -26,6 +26,9 @@ import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.NumeroCourtErrors;
 import picosoft.biz.arcep.domain.numerocourt.DemandeNumeroCourt;
 import picosoft.biz.arcep.domain.shared.Commentaire;
+import picosoft.biz.arcep.domain.shared.enumeration.TypeRessourceNumerotation;
+import picosoft.biz.arcep.repository.DemandeNumeroCourtUrgenceRepository;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeNumeroCourtRepository;
 import picosoft.biz.arcep.service.criteria.DemandeNumeroCourtCriteria;
@@ -47,6 +50,8 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Service metier de la demande d'attribution d'un numero court.
@@ -82,6 +87,9 @@ public class DemandeNumeroCourtService {
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
     private final ReferentielInterface referentielInterface;
+    private final RegistreNumerotationService registreNumerotationService;
+    /** Les numeros d'urgence occupent le meme plan de numeros courts : un conflit se cherche aussi la. */
+    private final DemandeNumeroCourtUrgenceRepository demandeNumeroCourtUrgenceRepository;
 
     public DemandeNumeroCourtService(DemandeNumeroCourtRepository demandeNumeroCourtRepository,
                                       DemandeNumeroCourtQueryService demandeNumeroCourtQueryService,
@@ -92,7 +100,11 @@ public class DemandeNumeroCourtService {
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
                                       CurrentUser currentUser,
-                                      ReferentielInterface referentielInterface) {
+                                      ReferentielInterface referentielInterface,
+                                      RegistreNumerotationService registreNumerotationService,
+                                      DemandeNumeroCourtUrgenceRepository demandeNumeroCourtUrgenceRepository) {
+        this.registreNumerotationService = registreNumerotationService;
+        this.demandeNumeroCourtUrgenceRepository = demandeNumeroCourtUrgenceRepository;
         this.demandeNumeroCourtRepository = demandeNumeroCourtRepository;
         this.demandeNumeroCourtQueryService = demandeNumeroCourtQueryService;
         this.demandeNumeroCourtMapper = demandeNumeroCourtMapper;
@@ -116,6 +128,7 @@ public class DemandeNumeroCourtService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeNumeroCourtDTO save(DemandeNumeroCourtDTO dto) {
+        dto.setNumeroAttribue(numeroDuServeur(dto.getId(), dto.getNumeroAttribue()));
         if (dto.getId() != null) {
             Optional<DemandeNumeroCourt> existant = demandeNumeroCourtRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -131,6 +144,7 @@ public class DemandeNumeroCourtService {
     }
 
     public DemandeNumeroCourtDTO update(Long id, DemandeNumeroCourtDTO dto) {
+        dto.setNumeroAttribue(numeroDuServeur(id, dto.getNumeroAttribue()));
         DemandeNumeroCourt entity = demandeNumeroCourtRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(NumeroCourtErrors.OBJECT_NOT_FOUND,
                         NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_FOUND));
@@ -415,6 +429,13 @@ public class DemandeNumeroCourtService {
         if (estVide(input.getPointFocalNom()))   { manques.add("le point focal : le nom"); }
         if (estVide(input.getPointFocalEmail())) { manques.add("le point focal : le courriel"); }
 
+        // ----- le numero souhaite : facultatif, mais fait de chiffres s'il est donne
+        // (decision du 21/10/2026 : les controles de forme sont bloquants).
+        String souhaite = FormesNumerotation.sansEspaces(input.getNumeroSouhaite());
+        if (souhaite != null && !FormesNumerotation.estChiffres(souhaite)) {
+            manques.add("le numero souhaite " + souhaite + " : " + FormesNumerotation.FORME_CHIFFRES);
+        }
+
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
                     "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
@@ -626,6 +647,7 @@ public class DemandeNumeroCourtService {
      * Premier depot : cree le dossier et demarre le circuit processNumeroCourt.
      */
     public DemandeNumeroCourtOutputDTO initAndSubmit(DemandeNumeroCourtInputDTO input, AclClass aclClass) throws Exception {
+        input.setNumeroAttribue(numeroDuServeur(input.getId(), input.getNumeroAttribue()));
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(NumeroCourtErrors.ACL_CLASS_NOT_FOUND,
@@ -668,6 +690,7 @@ public class DemandeNumeroCourtService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeNumeroCourtOutputDTO submit(DemandeNumeroCourtInputDTO input, AclClass aclClass) throws Exception {
+        input.setNumeroAttribue(numeroDuServeur(input.getId(), input.getNumeroAttribue()));
         if (aclClass == null) {
             throw new BadRequestAlertException(NumeroCourtErrors.ACL_CLASS_NOT_FOUND,
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.ACL_CLASS_NOT_FOUND);
@@ -689,6 +712,10 @@ public class DemandeNumeroCourtService {
         if (enSaisie(entity)) {
             exigerPourSoumission(input);
             exigerPiecesObligatoires(input, aclClass);
+        }
+        // A l'Etude technique, le numero attribue part avec la decision, qui l'imprime.
+        if (aLEtudeTechnique(entity)) {
+            exigerNumeroAttribue(input.getNumeroAttribue());
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -739,6 +766,12 @@ public class DemandeNumeroCourtService {
 
         entity = appliquerRetourMoteur(bpmJob, aclClass);
 
+        // Le dossier clos -- derniere signature, seule issue du circuit --, son numero
+        // entre au registre de numerotation.
+        if (Boolean.TRUE.equals(entity.getEndProcess())) {
+            inscrireAuRegistre(entity);
+        }
+
         saveWorkflowCommentaire(input.getCommentaire(), entity, aclClass);
 
         return demandeNumeroCourtOutputMapper.toDto(entity);
@@ -748,6 +781,7 @@ public class DemandeNumeroCourtService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeNumeroCourtOutputDTO saveAsDraft(DemandeNumeroCourtInputDTO input, AclClass aclClass) {
+        input.setNumeroAttribue(numeroDuServeur(input.getId(), input.getNumeroAttribue()));
         if (aclClass == null) {
             throw new BadRequestAlertException(NumeroCourtErrors.ACL_CLASS_NOT_FOUND,
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.ACL_CLASS_NOT_FOUND);
@@ -787,6 +821,81 @@ public class DemandeNumeroCourtService {
         }
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
         return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    // ----------------------------------------------------------- numero attribue
+
+    /** Cle de la tache « Étude Technique » dans processNumeroCourt.bpmn20.xml, ou le numero s'attribue. */
+    private static final String TACHE_ETUDE = "Task_etude";
+
+    /** Vrai si la tache active du dossier est l'Etude technique. */
+    private boolean aLEtudeTechnique(DemandeNumeroCourt entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ETUDE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * Le NUMERO ATTRIBUE n'est ecrit qu'a l'Etude technique, comme le code attribue de
+     * l'USSD. A toute autre etape -- depot compris --, il reprend la valeur enregistree :
+     * sans cela, un deposant pouvait s'attribuer lui-meme un numero, que la decision aurait
+     * imprime. A l'Etude, il est ecrit sans espaces ; vide, il part en chaine vide, pour
+     * que le technicien puisse l'effacer (le partialUpdate ignore les null).
+     */
+    private String numeroDuServeur(Long id, String recu) {
+        DemandeNumeroCourt enregistre = id == null ? null : demandeNumeroCourtRepository.findById(id).orElse(null);
+        if (enregistre == null || !aLEtudeTechnique(enregistre)) {
+            return enregistre == null ? null : enregistre.getNumeroAttribue();
+        }
+        if (recu == null) {
+            return null;
+        }
+        String net = FormesNumerotation.sansEspaces(recu);
+        return net == null ? "" : net;
+    }
+
+    /** Le numero attribue a l'Etude : vide (pas encore attribue), ou fait de chiffres. */
+    private void exigerNumeroAttribue(String numero) {
+        if (numero != null && !numero.isEmpty() && !FormesNumerotation.estChiffres(numero)) {
+            throw new BadRequestAlertException("Le numero attribue " + numero + " : "
+                    + FormesNumerotation.FORME_CHIFFRES, NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les numeros courts deja attribues hors du dossier `id`, des la Numerotation (sur le
+     * numero souhaite) et a l'Etude (sur le numero attribue) : le registre d'abord, puis le
+     * numero attribue des autres dossiers. Les numeros d'urgence occupent le meme plan :
+     * ils sont lus aussi, au registre comme sur leurs dossiers.
+     */
+    public List<RessourceAttribueeDTO> numerosAttribuesAilleurs(Long id) {
+        List<RegistreNumerotationService.RessourceSurDossier> surDossiers = Stream.concat(
+                demandeNumeroCourtRepository.findAttribuesHors(id == null ? -1L : id).stream()
+                        .map(d -> new RegistreNumerotationService.RessourceSurDossier(
+                                TypeRessourceNumerotation.NUMERO_COURT, FormesNumerotation.sansEspaces(d.getNumeroAttribue()),
+                                d.getId(), d.getReference(), d.getActivityName(), d.getEndProcess(),
+                                RegistreNumerotationService.operateurDe(d.getClient()))),
+                demandeNumeroCourtUrgenceRepository.findAttribuesHors(-1L).stream()
+                        .map(d -> new RegistreNumerotationService.RessourceSurDossier(
+                                TypeRessourceNumerotation.NUMERO_COURT_URGENCE, FormesNumerotation.sansEspaces(d.getNumeroAttribue()),
+                                d.getId(), d.getReference(), d.getActivityName(), d.getEndProcess(),
+                                RegistreNumerotationService.operateurDe(d.getClient()))))
+                .collect(Collectors.toList());
+        return registreNumerotationService.attribueesAilleurs(
+                List.of(TypeRessourceNumerotation.NUMERO_COURT, TypeRessourceNumerotation.NUMERO_COURT_URGENCE),
+                TypeRessourceNumerotation.NUMERO_COURT, id, surDossiers);
+    }
+
+    /** Le numero d'un dossier clos entre au registre, avec son type (classique ou gold). */
+    private void inscrireAuRegistre(DemandeNumeroCourt entity) {
+        String designation = entity.getTypeNumero() == null ? null
+                : "Numero court " + entity.getTypeNumero().name().toLowerCase();
+        registreNumerotationService.inscrire(TypeRessourceNumerotation.NUMERO_COURT, entity.getId(),
+                entity.getReference(), entity.getClient(), designation,
+                List.of(new RegistreNumerotationService.RessourceAInscrire(
+                        FormesNumerotation.sansEspaces(entity.getNumeroAttribue()), null)));
     }
 
     /** Cle de la tache « Établir l'Ordre de Recette » dans processNumeroCourt.bpmn20.xml. */

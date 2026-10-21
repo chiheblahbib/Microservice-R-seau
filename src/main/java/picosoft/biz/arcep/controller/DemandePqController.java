@@ -19,6 +19,7 @@ import picosoft.biz.arcep.service.criteria.DemandePqCriteria;
 import picosoft.biz.arcep.service.dto.DemandePqDTO;
 import picosoft.biz.arcep.service.dto.DemandePqInputDTO;
 import picosoft.biz.arcep.service.dto.DemandePqOutputDTO;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 
 import io.github.jhipster.service.filter.StringFilter;
 
@@ -242,6 +243,16 @@ public class DemandePqController {
         return demandePqService.findOne(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Les blocs deja attribues hors du dossier {id} -- registre, puis autres dossiers :
+     * la Numerotation les confronte aux blocs sollicites, l'Etude a ceux qu'elle saisit.
+     */
+    @PreAuthorize("hasAuthority(@kernelService.pq_role_canReadPq())")
+    @GetMapping("/demande-pqs/{id}/attribues-ailleurs")
+    public List<RessourceAttribueeDTO> attribuesAilleurs(@PathVariable Long id) {
+        return demandePqService.blocsAttribuesAilleurs(id);
     }
 
     @PreAuthorize("hasAuthority(@kernelService.pq_role_canReadPq())")

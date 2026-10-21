@@ -19,6 +19,7 @@ import picosoft.biz.arcep.service.criteria.DemandeMmsiCriteria;
 import picosoft.biz.arcep.service.dto.DemandeMmsiDTO;
 import picosoft.biz.arcep.service.dto.DemandeMmsiInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeMmsiOutputDTO;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 
 import io.github.jhipster.service.filter.StringFilter;
 
@@ -242,6 +243,16 @@ public class DemandeMmsiController {
         return demandeMmsiService.findOne(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Les MMSI deja attribues hors du dossier {id} -- registre, puis autres dossiers :
+     * l'Etude technique les confronte au MMSI qu'elle saisit.
+     */
+    @PreAuthorize("hasAuthority(@kernelService.mmsi_role_canReadMmsi())")
+    @GetMapping("/demande-mmsis/{id}/attribues-ailleurs")
+    public List<RessourceAttribueeDTO> attribuesAilleurs(@PathVariable Long id) {
+        return demandeMmsiService.mmsiAttribuesAilleurs(id);
     }
 
     @PreAuthorize("hasAuthority(@kernelService.mmsi_role_canReadMmsi())")

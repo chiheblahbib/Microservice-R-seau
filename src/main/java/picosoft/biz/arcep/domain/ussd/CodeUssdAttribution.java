@@ -14,7 +14,7 @@ import java.io.Serializable;
  * DISTINCT DES CODES SOLLICITES : le technicien peut attribuer moins, plus ou d'autres
  * codes que ceux demandes. C'est cette liste que le rapport et la decision impriment,
  * et qu'a la cloture du dossier le registre des codes attribues reprend
- * (RegistreCodeUssdService.inscrireAttributions). Elle ne s'ecrit qu'a l'Etude
+ * (RegistreNumerotationService.inscrire). Elle ne s'ecrit qu'a l'Etude
  * technique : le Chef Centre la voit a la validation du rapport, la signature la rend
  * officielle, personne d'autre ne la modifie.
  */

@@ -25,9 +25,16 @@ import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.PqErrors;
 import picosoft.biz.arcep.domain.pq.DemandePq;
+import picosoft.biz.arcep.domain.pq.BlocAttribution;
+import picosoft.biz.arcep.domain.pq.BlocNumeros;
 import picosoft.biz.arcep.domain.shared.Commentaire;
+import picosoft.biz.arcep.domain.shared.enumeration.TypeRessourceNumerotation;
+import picosoft.biz.arcep.repository.BlocAttributionRepository;
+import picosoft.biz.arcep.repository.BlocNumerosRepository;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandePqRepository;
+import picosoft.biz.arcep.service.dto.BlocAttributionDTO;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 import picosoft.biz.arcep.service.criteria.DemandePqCriteria;
 import picosoft.biz.arcep.domain.pq.enumeration.*;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
@@ -84,6 +91,9 @@ public class DemandePqService {
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
     private final ReferentielInterface referentielInterface;
+    private final RegistreNumerotationService registreNumerotationService;
+    private final BlocAttributionRepository blocAttributionRepository;
+    private final BlocNumerosRepository blocNumerosRepository;
 
     public DemandePqService(DemandePqRepository demandePqRepository,
                                       DemandePqQueryService demandePqQueryService,
@@ -94,7 +104,13 @@ public class DemandePqService {
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
                                       CurrentUser currentUser,
-                                      ReferentielInterface referentielInterface) {
+                                      ReferentielInterface referentielInterface,
+                                      RegistreNumerotationService registreNumerotationService,
+                                      BlocAttributionRepository blocAttributionRepository,
+                                      BlocNumerosRepository blocNumerosRepository) {
+        this.registreNumerotationService = registreNumerotationService;
+        this.blocAttributionRepository = blocAttributionRepository;
+        this.blocNumerosRepository = blocNumerosRepository;
         this.demandePqRepository = demandePqRepository;
         this.demandePqQueryService = demandePqQueryService;
         this.demandePqMapper = demandePqMapper;
@@ -119,6 +135,7 @@ public class DemandePqService {
      */
     public DemandePqDTO save(DemandePqDTO dto) {
         blocsAttribuesDuServeur(dto.getId(), dto.getBlocs());
+        dto.setAttributions(attributionsDuServeur(dto.getId(), dto.getAttributions()));
         if (dto.getId() != null) {
             Optional<DemandePq> existant = demandePqRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -135,6 +152,7 @@ public class DemandePqService {
 
     public DemandePqDTO update(Long id, DemandePqDTO dto) {
         blocsAttribuesDuServeur(id, dto.getBlocs());
+        dto.setAttributions(attributionsDuServeur(id, dto.getAttributions()));
         DemandePq entity = demandePqRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(PqErrors.OBJECT_NOT_FOUND,
                         PqErrors.CLASS, PqErrors.OBJECT_NOT_FOUND));
@@ -393,10 +411,18 @@ public class DemandePqService {
         if (input.getBlocs() == null || input.getBlocs().isEmpty()) {
             manques.add("au moins un bloc BPQ (rubrique 4)");
         } else {
+            // Un BPQ est fait de chiffres, et n'est nomme qu'une fois (decision du
+            // 21/10/2026 : les controles de forme sont bloquants).
+            Set<String> vus = new HashSet<>();
             for (int i = 0; i < input.getBlocs().size(); i++) {
                 BlocNumerosDTO b = input.getBlocs().get(i);
-                if (b == null || estVide(b.getBloc())) {
+                String bloc = b == null ? null : FormesNumerotation.sansEspaces(b.getBloc());
+                if (bloc == null) {
                     manques.add("le bloc n" + (i + 1) + " : la valeur du BPQ");
+                } else if (!FormesNumerotation.estChiffres(bloc)) {
+                    manques.add("le bloc n" + (i + 1) + " : " + bloc + " -- " + FormesNumerotation.FORME_CHIFFRES);
+                } else if (!vus.add(bloc)) {
+                    manques.add("le bloc " + bloc + " est nomme deux fois");
                 }
             }
         }
@@ -547,6 +573,7 @@ public class DemandePqService {
      */
     public DemandePqOutputDTO initAndSubmit(DemandePqInputDTO input, AclClass aclClass) throws Exception {
         blocsAttribuesDuServeur(input.getId(), input.getBlocs());
+        input.setAttributions(attributionsDuServeur(input.getId(), input.getAttributions()));
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(PqErrors.ACL_CLASS_NOT_FOUND,
@@ -589,6 +616,7 @@ public class DemandePqService {
      */
     public DemandePqOutputDTO submit(DemandePqInputDTO input, AclClass aclClass) throws Exception {
         blocsAttribuesDuServeur(input.getId(), input.getBlocs());
+        input.setAttributions(attributionsDuServeur(input.getId(), input.getAttributions()));
         if (aclClass == null) {
             throw new BadRequestAlertException(PqErrors.ACL_CLASS_NOT_FOUND,
                     PqErrors.CLASS, PqErrors.ACL_CLASS_NOT_FOUND);
@@ -610,6 +638,10 @@ public class DemandePqService {
         if (enSaisie(entity)) {
             exigerPourSoumission(input);
             exigerPiecesObligatoires(input, aclClass);
+        }
+        // A l'Etude technique, les blocs a attribuer partent avec la decision, qui les imprime.
+        if (aLEtudeTechnique(entity)) {
+            exigerAttributions(input.getAttributions());
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -654,6 +686,13 @@ public class DemandePqService {
 
         entity = appliquerRetourMoteur(bpmJob, aclClass);
 
+        // Le dossier clos -- derniere signature, seule issue du circuit --, ses blocs
+        // entrent au registre de numerotation.
+        if (Boolean.TRUE.equals(entity.getEndProcess())) {
+            registreNumerotationService.inscrire(TypeRessourceNumerotation.BLOC_PQ, entity.getId(),
+                    entity.getReference(), entity.getClient(), null, blocsAInscrire(entity));
+        }
+
         saveWorkflowCommentaire(input.getCommentaire(), entity, aclClass);
 
         return demandePqOutputMapper.toDto(entity);
@@ -664,6 +703,7 @@ public class DemandePqService {
      */
     public DemandePqOutputDTO saveAsDraft(DemandePqInputDTO input, AclClass aclClass) {
         blocsAttribuesDuServeur(input.getId(), input.getBlocs());
+        input.setAttributions(attributionsDuServeur(input.getId(), input.getAttributions()));
         if (aclClass == null) {
             throw new BadRequestAlertException(PqErrors.ACL_CLASS_NOT_FOUND,
                     PqErrors.CLASS, PqErrors.ACL_CLASS_NOT_FOUND);
@@ -727,6 +767,12 @@ public class DemandePqService {
         if (blocs == null) {
             return;
         }
+        // Les blocs sollicites, sans espaces : « 06 2 » et « 062 » sont le meme bloc.
+        blocs.forEach(b -> {
+            if (b != null) {
+                b.setBloc(FormesNumerotation.sansEspaces(b.getBloc()));
+            }
+        });
         DemandePq enregistre = id == null ? null : demandePqRepository.findById(id).orElse(null);
         if (enregistre != null && aLEtudeTechnique(enregistre)) {
             return;
@@ -744,6 +790,105 @@ public class DemandePqService {
                 b.setBlocAttribue(b.getId() == null ? null : attribues.get(b.getId()));
             }
         }
+    }
+
+    /**
+     * Les blocs a attribuer ne s'ecrivent qu'a l'Etude technique (decision du 21/10/2026,
+     * comme les codes USSD : le technicien les arrete, le circuit les valide, personne
+     * d'autre ne les modifie). Ailleurs -- depot compris --, la liste recue est ignoree :
+     * null, le partialUpdate garde la liste enregistree. A l'Etude, les lignes vides
+     * tombent, les blocs sont ecrits sans espaces et numerotes dans l'ordre du tableau.
+     */
+    private List<BlocAttributionDTO> attributionsDuServeur(Long id, List<BlocAttributionDTO> attributions) {
+        if (attributions == null) {
+            return null;
+        }
+        DemandePq enregistre = id == null ? null : demandePqRepository.findById(id).orElse(null);
+        if (enregistre == null || !aLEtudeTechnique(enregistre)) {
+            return null;
+        }
+        List<BlocAttributionDTO> nettes = new ArrayList<>();
+        for (BlocAttributionDTO a : attributions) {
+            String bloc = a == null ? null : FormesNumerotation.sansEspaces(a.getBloc());
+            if (bloc == null) {
+                continue;
+            }
+            a.setBloc(bloc);
+            a.setRang(nettes.size() + 1);
+            nettes.add(a);
+        }
+        return nettes;
+    }
+
+    /**
+     * Les blocs a attribuer saisis a l'Etude : faits de chiffres, et aucun deux fois. Un
+     * bloc deja attribue ailleurs n'est pas refuse ici -- voir blocsAttribuesAilleurs, qui
+     * le signale a l'ecran.
+     */
+    private void exigerAttributions(List<BlocAttributionDTO> attributions) {
+        if (attributions == null) {
+            return;
+        }
+        List<String> erreurs = new ArrayList<>();
+        Set<String> vus = new HashSet<>();
+        for (int i = 0; i < attributions.size(); i++) {
+            String bloc = attributions.get(i).getBloc();
+            if (!FormesNumerotation.estChiffres(bloc)) {
+                erreurs.add("le bloc a attribuer n" + (i + 1) + " : " + bloc + " -- " + FormesNumerotation.FORME_CHIFFRES);
+            } else if (!vus.add(bloc)) {
+                erreurs.add("le bloc " + bloc + " est attribue deux fois");
+            }
+        }
+        if (!erreurs.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Les blocs a attribuer ne peuvent pas etre enregistres : " + String.join(", ", erreurs),
+                    PqErrors.CLASS, PqErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les blocs deja attribues hors du dossier `id` : des la Numerotation, l'agent voit
+     * qu'un bloc sollicite est deja pris ; a l'Etude, le technicien le voit avant de
+     * l'attribuer. Le registre d'abord, puis les blocs a attribuer des autres dossiers et
+     * l'ancien bloc attribue ligne a ligne des dossiers anterieurs.
+     */
+    public List<RessourceAttribueeDTO> blocsAttribuesAilleurs(Long id) {
+        Long exclu = id == null ? -1L : id;
+        List<RegistreNumerotationService.RessourceSurDossier> surDossiers = new ArrayList<>();
+        for (BlocAttribution a : blocAttributionRepository.findHors(exclu)) {
+            surDossiers.add(blocSurDossier(a.getBloc(), a.getDemandePq()));
+        }
+        for (BlocNumeros b : blocNumerosRepository.findAttribuesHors(exclu)) {
+            surDossiers.add(blocSurDossier(b.getBlocAttribue(), b.getDemandePq()));
+        }
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.BLOC_PQ),
+                TypeRessourceNumerotation.BLOC_PQ, id, surDossiers);
+    }
+
+    private static RegistreNumerotationService.RessourceSurDossier blocSurDossier(String bloc, DemandePq dossier) {
+        return new RegistreNumerotationService.RessourceSurDossier(TypeRessourceNumerotation.BLOC_PQ,
+                FormesNumerotation.sansEspaces(bloc), dossier.getId(), dossier.getReference(), dossier.getActivityName(),
+                dossier.getEndProcess(), RegistreNumerotationService.operateurDe(dossier.getClient()));
+    }
+
+    /**
+     * Les blocs qu'un dossier clos attribue, pour le registre : le tableau des blocs a
+     * attribuer ; un dossier anterieur, qui n'a que le bloc attribue ligne a ligne sur ses
+     * blocs sollicites, donne ceux-la.
+     */
+    private static List<RegistreNumerotationService.RessourceAInscrire> blocsAInscrire(DemandePq demande) {
+        List<RegistreNumerotationService.RessourceAInscrire> liste = new ArrayList<>();
+        if (demande.getAttributions() != null && !demande.getAttributions().isEmpty()) {
+            for (BlocAttribution a : demande.getAttributions()) {
+                liste.add(new RegistreNumerotationService.RessourceAInscrire(FormesNumerotation.sansEspaces(a.getBloc()), null));
+            }
+        } else if (demande.getBlocs() != null) {
+            for (BlocNumeros b : demande.getBlocs()) {
+                liste.add(new RegistreNumerotationService.RessourceAInscrire(
+                        FormesNumerotation.sansEspaces(b.getBlocAttribue()), null));
+            }
+        }
+        return liste;
     }
 
     /** Cle de la tache « Établir l'Ordre de Recette » dans processPq.bpmn20.xml. */
@@ -886,6 +1031,9 @@ public class DemandePqService {
         }
         if (entity.getBlocs() != null) {
             entity.getBlocs().forEach(b -> b.setDemandePq(entity));
+        }
+        if (entity.getAttributions() != null) {
+            entity.getAttributions().forEach(a -> a.setDemandePq(entity));
         }
         if (entity.getRapportTechnique() != null) {
             entity.getRapportTechnique().setDemandePq(entity);

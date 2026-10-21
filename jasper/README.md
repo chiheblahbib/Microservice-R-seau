@@ -347,8 +347,11 @@ Données propres au PQ (racine : `DemandePqOutputDTO`) :
   `referenceAutorisationAnterieure` ;
 - `blocs[]` (`bloc`, `rang`, `blocAttribue`) : triés par rang, imprimés « BPQ sollicité(s) par
   préférence » ou « BPQ restitué(s) » ;
-- la **décision** n'imprime que les blocs dont `blocAttribue` est renseigné (saisi à l'Étude). Sans
-  bloc attribué : « Aucun bloc attribué » et le bandeau rouge « décision à ne pas signer en l'état » ;
+- `attributions[]` (`bloc`, `rang`) : le tableau « Blocs à attribuer » que le technicien remplit à
+  l'Étude (depuis le 21/10/2026, comme les codes USSD). Le **rapport** l'imprime sous les blocs
+  sollicités, la **décision** en rubrique 3 ; un dossier antérieur, qui n'a que `blocs[].blocAttribue`,
+  est lu dans ce champ. Sans bloc attribué : « Aucun bloc attribué » et le bandeau rouge « décision à
+  ne pas signer en l'état ». Une restitution n'a pas de blocs à attribuer ;
 - la fiche a pour ligne par défaut « Frais de dossier — attribution de bloc de numéros (PQ) » ;
 - la décision s'intitule « DÉCISION D’ATTRIBUTION DE BLOC DE NUMÉROS », numéro imprimé
   « 0042/ATT/PQ/ARCEP/2026 ».
@@ -364,6 +367,12 @@ Vérifié sur sept exemples (`exemples/pq/`, jusqu'à 24 blocs et 8 pièces), da
 échec ni « null » imprimé. Un dossier courant et un dossier signé tiennent sur une page ; dans les cas
 extrêmes, les blocs de fin (section 5 et QR, conclusion et visas, texte juridique et signatures)
 passent ensemble en page 2. Générés par `python outils/gen_pq.py`.
+Le 21/10/2026, le rapport et la décision (blocs à attribuer) ont été revérifiés sur neuf exemples :
+`8-pq-attributions` et `9-pq-sans-attribution` s'ajoutent, `2-pq-attribue-signe` vérifie la lecture de
+l'ancien `blocAttribue`. La décharge et la fiche régénérées sont identiques octet pour octet. Comme pour
+l'USSD, les deux modèles changés se déclarent au kernel sous de nouveaux noms :
+`RapportTechniquePqAttribution` (relié à l'événement `RapportTechniquePq`) et `AttestationPqAttribution`
+(nom employé par l'écran du dossier).
 
 ## Modèles Numéro Court (Numérotation, 09/10/2026)
 

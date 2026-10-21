@@ -26,6 +26,8 @@ import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.IspcErrors;
 import picosoft.biz.arcep.domain.ispc.DemandeIspc;
 import picosoft.biz.arcep.domain.shared.Commentaire;
+import picosoft.biz.arcep.domain.shared.enumeration.TypeRessourceNumerotation;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeIspcRepository;
 import picosoft.biz.arcep.service.criteria.DemandeIspcCriteria;
@@ -47,6 +49,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Service metier de la demande d'attribution d'un code ISPC (code de point
@@ -82,6 +85,7 @@ public class DemandeIspcService {
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
     private final ReferentielInterface referentielInterface;
+    private final RegistreNumerotationService registreNumerotationService;
 
     public DemandeIspcService(DemandeIspcRepository demandeIspcRepository,
                                       DemandeIspcQueryService demandeIspcQueryService,
@@ -92,7 +96,9 @@ public class DemandeIspcService {
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
                                       CurrentUser currentUser,
-                                      ReferentielInterface referentielInterface) {
+                                      ReferentielInterface referentielInterface,
+                                      RegistreNumerotationService registreNumerotationService) {
+        this.registreNumerotationService = registreNumerotationService;
         this.demandeIspcRepository = demandeIspcRepository;
         this.demandeIspcQueryService = demandeIspcQueryService;
         this.demandeIspcMapper = demandeIspcMapper;
@@ -116,6 +122,7 @@ public class DemandeIspcService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeIspcDTO save(DemandeIspcDTO dto) {
+        dto.setCodeIspcAttribue(codeIspcDuServeur(dto.getId(), dto.getCodeIspcAttribue()));
         if (dto.getId() != null) {
             Optional<DemandeIspc> existant = demandeIspcRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -131,6 +138,7 @@ public class DemandeIspcService {
     }
 
     public DemandeIspcDTO update(Long id, DemandeIspcDTO dto) {
+        dto.setCodeIspcAttribue(codeIspcDuServeur(id, dto.getCodeIspcAttribue()));
         DemandeIspc entity = demandeIspcRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(IspcErrors.OBJECT_NOT_FOUND,
                         IspcErrors.CLASS, IspcErrors.OBJECT_NOT_FOUND));
@@ -405,6 +413,13 @@ public class DemandeIspcService {
         if (estVide(input.getSemaphoreDistantEmplacement())) {
             manques.add("l'emplacement du point semaphore distant");
         }
+        // S'il est donne, le code du distant a la forme d'un code ISPC (decision du
+        // 21/10/2026 : les controles de forme sont bloquants).
+        String codeDistant = FormesNumerotation.sansEspaces(input.getSemaphoreDistantCodeIspc());
+        if (codeDistant != null && !FormesNumerotation.estCodeIspc(codeDistant)) {
+            manques.add("le code ISPC du point semaphore distant " + codeDistant + " n'a pas la forme "
+                    + FormesNumerotation.FORME_ISPC);
+        }
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
@@ -551,6 +566,7 @@ public class DemandeIspcService {
      * Premier depot : cree le dossier et demarre le circuit processIspc.
      */
     public DemandeIspcOutputDTO initAndSubmit(DemandeIspcInputDTO input, AclClass aclClass) throws Exception {
+        input.setCodeIspcAttribue(codeIspcDuServeur(input.getId(), input.getCodeIspcAttribue()));
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(IspcErrors.ACL_CLASS_NOT_FOUND,
@@ -592,6 +608,7 @@ public class DemandeIspcService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeIspcOutputDTO submit(DemandeIspcInputDTO input, AclClass aclClass) throws Exception {
+        input.setCodeIspcAttribue(codeIspcDuServeur(input.getId(), input.getCodeIspcAttribue()));
         if (aclClass == null) {
             throw new BadRequestAlertException(IspcErrors.ACL_CLASS_NOT_FOUND,
                     IspcErrors.CLASS, IspcErrors.ACL_CLASS_NOT_FOUND);
@@ -613,6 +630,10 @@ public class DemandeIspcService {
         if (enSaisie(entity)) {
             exigerPourSoumission(input);
             exigerPiecesObligatoires(input, aclClass);
+        }
+        // A l'Etude technique, le code ISPC attribue part avec la decision, qui l'imprime.
+        if (aLEtudeTechnique(entity)) {
+            exigerCodeIspcAttribue(input.getCodeIspcAttribue());
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -662,6 +683,12 @@ public class DemandeIspcService {
 
         entity = appliquerRetourMoteur(bpmJob, aclClass);
 
+        // Le dossier clos -- derniere signature, seule issue du circuit --, son code ISPC
+        // entre au registre de numerotation.
+        if (Boolean.TRUE.equals(entity.getEndProcess())) {
+            inscrireAuRegistre(entity);
+        }
+
         saveWorkflowCommentaire(input.getCommentaire(), entity, aclClass);
 
         return demandeIspcOutputMapper.toDto(entity);
@@ -671,6 +698,7 @@ public class DemandeIspcService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeIspcOutputDTO saveAsDraft(DemandeIspcInputDTO input, AclClass aclClass) {
+        input.setCodeIspcAttribue(codeIspcDuServeur(input.getId(), input.getCodeIspcAttribue()));
         if (aclClass == null) {
             throw new BadRequestAlertException(IspcErrors.ACL_CLASS_NOT_FOUND,
                     IspcErrors.CLASS, IspcErrors.ACL_CLASS_NOT_FOUND);
@@ -710,6 +738,74 @@ public class DemandeIspcService {
         }
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
         return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    // -------------------------------------------------------- code ISPC attribue
+
+    /** Cle de la tache « Étude Technique » dans processIspc.bpmn20.xml, ou le code s'attribue. */
+    private static final String TACHE_ETUDE = "Task_etude";
+
+    /** Vrai si la tache active du dossier est l'Etude technique. */
+    private boolean aLEtudeTechnique(DemandeIspc entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ETUDE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * Le CODE ISPC ATTRIBUE n'est ecrit qu'a l'Etude technique, comme le code attribue de
+     * l'USSD. A toute autre etape -- depot compris --, il reprend la valeur enregistree :
+     * sans cela, un deposant pouvait s'attribuer lui-meme un code, que la decision aurait
+     * imprime. A l'Etude, il est ecrit sans espaces ; vide, il part en chaine vide, pour
+     * que le technicien puisse l'effacer (le partialUpdate ignore les null).
+     */
+    private String codeIspcDuServeur(Long id, String recu) {
+        DemandeIspc enregistre = id == null ? null : demandeIspcRepository.findById(id).orElse(null);
+        if (enregistre == null || !aLEtudeTechnique(enregistre)) {
+            return enregistre == null ? null : enregistre.getCodeIspcAttribue();
+        }
+        if (recu == null) {
+            return null;
+        }
+        String net = FormesNumerotation.sansEspaces(recu);
+        return net == null ? "" : net;
+    }
+
+    /** Le code ISPC attribue a l'Etude : vide (pas encore attribue), ou de la forme z-uuu-v. */
+    private void exigerCodeIspcAttribue(String code) {
+        if (code != null && !code.isEmpty() && !FormesNumerotation.estCodeIspc(code)) {
+            throw new BadRequestAlertException("Le code ISPC attribue " + code + " n'a pas la forme "
+                    + FormesNumerotation.FORME_ISPC, IspcErrors.CLASS, IspcErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les codes ISPC deja attribues hors du dossier `id` : le registre d'abord, puis le
+     * code attribue des autres dossiers. A l'Etude, le technicien voit qu'un code est pris
+     * avant de l'attribuer.
+     */
+    public List<RessourceAttribueeDTO> codesIspcAttribuesAilleurs(Long id) {
+        List<RegistreNumerotationService.RessourceSurDossier> surDossiers =
+                demandeIspcRepository.findAttribuesHors(id == null ? -1L : id).stream()
+                        .map(d -> new RegistreNumerotationService.RessourceSurDossier(TypeRessourceNumerotation.CODE_ISPC,
+                                FormesNumerotation.sansEspaces(d.getCodeIspcAttribue()), d.getId(), d.getReference(),
+                                d.getActivityName(), d.getEndProcess(),
+                                RegistreNumerotationService.operateurDe(d.getClient())))
+                        .collect(Collectors.toList());
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.CODE_ISPC),
+                TypeRessourceNumerotation.CODE_ISPC, id, surDossiers);
+    }
+
+    /** Le code ISPC d'un dossier clos entre au registre, avec le point semaphore qu'il identifie. */
+    private void inscrireAuRegistre(DemandeIspc entity) {
+        String semaphore = estVide(entity.getFabricantTypeSemaphore()) ? null
+                : "Semaphore : " + entity.getFabricantTypeSemaphore().trim()
+                  + (estVide(entity.getAdressePhysiqueSemaphore()) ? "" : ", " + entity.getAdressePhysiqueSemaphore().trim());
+        registreNumerotationService.inscrire(TypeRessourceNumerotation.CODE_ISPC, entity.getId(), entity.getReference(),
+                entity.getClient(), semaphore, List.of(new RegistreNumerotationService.RessourceAInscrire(
+                        FormesNumerotation.sansEspaces(entity.getCodeIspcAttribue()), null)));
     }
 
     /** Cle de la tache « Établir l'Ordre de Recette » dans processIspc.bpmn20.xml. */

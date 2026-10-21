@@ -1,0 +1,46 @@
+package picosoft.biz.arcep.controller;
+
+import org.springframework.web.bind.annotation.*;
+import picosoft.biz.arcep.domain.shared.enumeration.StatutRessourceNumerotation;
+import picosoft.biz.arcep.domain.shared.enumeration.TypeRessourceNumerotation;
+import picosoft.biz.arcep.service.RegistreNumerotationService;
+import picosoft.biz.arcep.service.dto.ChangementStatutRessourceDTO;
+import picosoft.biz.arcep.service.dto.RegistreNumerotationDTO;
+
+import java.util.List;
+
+/**
+ * Le registre des ressources de numerotation attribuees : la consultation, et le
+ * changement de statut que le service reserve au Chef Centre. Les ressources y entrent
+ * seules, a la cloture d'un dossier de Numerotation : il n'y a pas d'ajout ni de
+ * suppression a la main.
+ *
+ * Pas de @PreAuthorize, comme le point d'entree des delais (WorkflowRessource) : le
+ * registre est commun aux six types, et un role de type (ussd_can_read_ussd...) en
+ * fermerait l'acces au Chef Centre, qui n'en porte aucun. L'ecriture est gardee par le
+ * service (role_chef_centre).
+ */
+@RestController
+@RequestMapping("/api")
+public class RegistreNumerotationController {
+
+    private final RegistreNumerotationService registreNumerotationService;
+
+    public RegistreNumerotationController(RegistreNumerotationService registreNumerotationService) {
+        this.registreNumerotationService = registreNumerotationService;
+    }
+
+    @GetMapping("/registre-numerotation")
+    public List<RegistreNumerotationDTO> lister(
+            @RequestParam(value = "type", required = false) TypeRessourceNumerotation type,
+            @RequestParam(value = "operateur", required = false) String operateur,
+            @RequestParam(value = "statut", required = false) StatutRessourceNumerotation statut,
+            @RequestParam(value = "code", required = false) String code) {
+        return registreNumerotationService.lister(type, operateur, statut, code);
+    }
+
+    @PutMapping("/registre-numerotation/{id}/statut")
+    public RegistreNumerotationDTO changerStatut(@PathVariable Long id, @RequestBody ChangementStatutRessourceDTO corps) {
+        return registreNumerotationService.changerStatut(id, corps.getStatut(), corps.getMotif());
+    }
+}

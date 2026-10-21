@@ -27,7 +27,7 @@ import picosoft.biz.arcep.controller.errors.UssdErrors;
 import picosoft.biz.arcep.domain.ussd.CodeUssd;
 import picosoft.biz.arcep.domain.ussd.CodeUssdAttribution;
 import picosoft.biz.arcep.domain.ussd.DemandeUssd;
-import picosoft.biz.arcep.domain.ussd.RegistreCodeUssd;
+import picosoft.biz.arcep.domain.shared.enumeration.TypeRessourceNumerotation;
 import picosoft.biz.arcep.domain.shared.Commentaire;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.CodeUssdAttributionRepository;
@@ -36,7 +36,7 @@ import picosoft.biz.arcep.repository.DemandeUssdRepository;
 import picosoft.biz.arcep.service.criteria.DemandeUssdCriteria;
 import picosoft.biz.arcep.domain.ussd.enumeration.*;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.service.dto.CodeUssdAttribueDTO;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 import picosoft.biz.arcep.service.dto.CodeUssdAttributionDTO;
 import picosoft.biz.arcep.service.dto.CodeUssdDTO;
 import picosoft.biz.arcep.service.dto.CodeUssdDejaAttribueDTO;
@@ -55,7 +55,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -97,7 +96,7 @@ public class DemandeUssdService {
     private final ReferentielInterface referentielInterface;
     private final CodeUssdRepository codeUssdRepository;
     private final CodeUssdAttributionRepository codeUssdAttributionRepository;
-    private final RegistreCodeUssdService registreCodeUssdService;
+    private final RegistreNumerotationService registreNumerotationService;
 
     public DemandeUssdService(DemandeUssdRepository demandeUssdRepository,
                                       DemandeUssdQueryService demandeUssdQueryService,
@@ -111,7 +110,7 @@ public class DemandeUssdService {
                                       ReferentielInterface referentielInterface,
                                       CodeUssdRepository codeUssdRepository,
                                       CodeUssdAttributionRepository codeUssdAttributionRepository,
-                                      RegistreCodeUssdService registreCodeUssdService) {
+                                      RegistreNumerotationService registreNumerotationService) {
         this.demandeUssdRepository = demandeUssdRepository;
         this.demandeUssdQueryService = demandeUssdQueryService;
         this.demandeUssdMapper = demandeUssdMapper;
@@ -124,7 +123,7 @@ public class DemandeUssdService {
         this.referentielInterface = referentielInterface;
         this.codeUssdRepository = codeUssdRepository;
         this.codeUssdAttributionRepository = codeUssdAttributionRepository;
-        this.registreCodeUssdService = registreCodeUssdService;
+        this.registreNumerotationService = registreNumerotationService;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -875,51 +874,49 @@ public class DemandeUssdService {
      * qu'un code sollicite est deja pris ; a l'Etude, le technicien le voit avant de
      * l'attribuer.
      *
-     * Trois sources, la premiere l'emportant pour un meme code d'un meme dossier :
-     *   1. le registre, hors codes retires -- un code RETIRE peut etre attribue de nouveau ;
-     *   2. les codes a attribuer saisis sur les autres dossiers ;
-     *   3. l'ancien code attribue ligne a ligne, sur les dossiers anterieurs.
-     * Un dossier inscrit au registre n'est lu que la : ses codes retires ne reviennent
-     * pas par les deux autres sources.
+     * Le registre d'abord (RegistreNumerotationService.attribueesAilleurs), puis ce que
+     * portent les autres dossiers USSD : leurs codes a attribuer, et l'ancien code
+     * attribue ligne a ligne des dossiers anterieurs.
      */
-    public List<CodeUssdAttribueDTO> codesAttribuesAilleurs(Long id) {
+    public List<RessourceAttribueeDTO> codesAttribuesAilleurs(Long id) {
         Long exclu = id == null ? -1L : id;
-        Map<String, CodeUssdAttribueDTO> parCodeEtDossier = new LinkedHashMap<>();
-        Set<Long> dossiersInscrits = new HashSet<>();
-
-        for (RegistreCodeUssd r : registreCodeUssdService.lignesHors(exclu)) {
-            if (r.getDemandeId() != null) {
-                dossiersInscrits.add(r.getDemandeId());
-            }
-            if (r.getStatut() == StatutCodeUssd.RETIRE) {
-                continue;
-            }
-            parCodeEtDossier.putIfAbsent(r.getCode() + "|" + r.getDemandeId(), new CodeUssdAttribueDTO(
-                    r.getCode(), r.getDemandeId(), r.getReferenceDossier(), null, true,
-                    CodeUssdAttribueDTO.ORIGINE_REGISTRE,
-                    r.getStatut() == null ? null : r.getStatut().name(), r.getOperateur()));
-        }
+        List<RegistreNumerotationService.RessourceSurDossier> surDossiers = new ArrayList<>();
         for (CodeUssdAttribution a : codeUssdAttributionRepository.findHors(exclu)) {
-            ajouterCodeDeDossier(parCodeEtDossier, dossiersInscrits, a.getCode(), a.getDemandeUssd());
+            surDossiers.add(codeSurDossier(a.getCode(), a.getDemandeUssd()));
         }
         for (CodeUssd c : codeUssdRepository.findAttribuesHors(exclu)) {
-            ajouterCodeDeDossier(parCodeEtDossier, dossiersInscrits, c.getCodeAttribue(), c.getDemandeUssd());
+            surDossiers.add(codeSurDossier(c.getCodeAttribue(), c.getDemandeUssd()));
         }
-        return new ArrayList<>(parCodeEtDossier.values());
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.CODE_USSD),
+                TypeRessourceNumerotation.CODE_USSD, id, surDossiers);
     }
 
-    private static void ajouterCodeDeDossier(Map<String, CodeUssdAttribueDTO> parCodeEtDossier,
-                                             Set<Long> dossiersInscrits, String code, DemandeUssd dossier) {
-        String net = normaliserCode(code);
-        if (net == null || dossiersInscrits.contains(dossier.getId())) {
-            return;
+    private static RegistreNumerotationService.RessourceSurDossier codeSurDossier(String code, DemandeUssd dossier) {
+        return new RegistreNumerotationService.RessourceSurDossier(TypeRessourceNumerotation.CODE_USSD,
+                normaliserCode(code), dossier.getId(), dossier.getReference(), dossier.getActivityName(),
+                dossier.getEndProcess(), RegistreNumerotationService.operateurDe(dossier.getClient()));
+    }
+
+    /**
+     * Les codes qu'un dossier clos attribue, pour le registre : le tableau des codes a
+     * attribuer. Un dossier anterieur, qui n'a que le code attribue ligne a ligne sur ses
+     * codes sollicites, donne ceux-la -- au format de la ligne, ou au format commun
+     * (formatCodes) d'un dossier ancien dont aucune ligne n'a de format.
+     */
+    private static List<RegistreNumerotationService.RessourceAInscrire> codesAInscrire(DemandeUssd demande) {
+        List<RegistreNumerotationService.RessourceAInscrire> liste = new ArrayList<>();
+        if (demande.getAttributions() != null && !demande.getAttributions().isEmpty()) {
+            for (CodeUssdAttribution a : demande.getAttributions()) {
+                liste.add(new RegistreNumerotationService.RessourceAInscrire(normaliserCode(a.getCode()), a.getFormat()));
+            }
+        } else if (demande.getCodes() != null) {
+            boolean formatParLigne = demande.getCodes().stream().anyMatch(c -> !estVide(c.getFormat()));
+            for (CodeUssd c : demande.getCodes()) {
+                liste.add(new RegistreNumerotationService.RessourceAInscrire(normaliserCode(c.getCodeAttribue()),
+                        formatParLigne ? c.getFormat() : demande.getFormatCodes()));
+            }
         }
-        String operateur = dossier.getClient() == null ? null
-                : (estVide(dossier.getClient().getCompany())
-                    ? dossier.getClient().getClientName() : dossier.getClient().getCompany());
-        parCodeEtDossier.putIfAbsent(net + "|" + dossier.getId(), new CodeUssdAttribueDTO(
-                net, dossier.getId(), dossier.getReference(), dossier.getActivityName(), dossier.getEndProcess(),
-                CodeUssdAttribueDTO.ORIGINE_DOSSIER, null, operateur));
+        return liste;
     }
 
     /**
@@ -1043,7 +1040,8 @@ public class DemandeUssdService {
         // Le dossier clos -- derniere signature, seule issue du circuit --, ses codes
         // entrent au registre des codes attribues.
         if (Boolean.TRUE.equals(entity.getEndProcess())) {
-            registreCodeUssdService.inscrireAttributions(entity);
+            registreNumerotationService.inscrire(TypeRessourceNumerotation.CODE_USSD, entity.getId(),
+                    entity.getReference(), entity.getClient(), entity.getDescriptionServices(), codesAInscrire(entity));
         }
 
         saveWorkflowCommentaire(input.getCommentaire(), entity, aclClass);

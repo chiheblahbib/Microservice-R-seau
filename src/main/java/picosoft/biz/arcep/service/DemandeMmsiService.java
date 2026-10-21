@@ -26,6 +26,8 @@ import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.MmsiErrors;
 import picosoft.biz.arcep.domain.mmsi.DemandeMmsi;
 import picosoft.biz.arcep.domain.shared.Commentaire;
+import picosoft.biz.arcep.domain.shared.enumeration.TypeRessourceNumerotation;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeMmsiRepository;
 import picosoft.biz.arcep.service.criteria.DemandeMmsiCriteria;
@@ -47,6 +49,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Service metier de la demande de numero d'identification du service mobile
@@ -82,6 +85,7 @@ public class DemandeMmsiService {
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
     private final ReferentielInterface referentielInterface;
+    private final RegistreNumerotationService registreNumerotationService;
 
     public DemandeMmsiService(DemandeMmsiRepository demandeMmsiRepository,
                                       DemandeMmsiQueryService demandeMmsiQueryService,
@@ -92,7 +96,9 @@ public class DemandeMmsiService {
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
                                       CurrentUser currentUser,
-                                      ReferentielInterface referentielInterface) {
+                                      ReferentielInterface referentielInterface,
+                                      RegistreNumerotationService registreNumerotationService) {
+        this.registreNumerotationService = registreNumerotationService;
         this.demandeMmsiRepository = demandeMmsiRepository;
         this.demandeMmsiQueryService = demandeMmsiQueryService;
         this.demandeMmsiMapper = demandeMmsiMapper;
@@ -116,6 +122,7 @@ public class DemandeMmsiService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandeMmsiDTO save(DemandeMmsiDTO dto) {
+        dto.setMmsiAttribue(mmsiDuServeur(dto.getId(), dto.getMmsiAttribue()));
         if (dto.getId() != null) {
             Optional<DemandeMmsi> existant = demandeMmsiRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -131,6 +138,7 @@ public class DemandeMmsiService {
     }
 
     public DemandeMmsiDTO update(Long id, DemandeMmsiDTO dto) {
+        dto.setMmsiAttribue(mmsiDuServeur(id, dto.getMmsiAttribue()));
         DemandeMmsi entity = demandeMmsiRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(MmsiErrors.OBJECT_NOT_FOUND,
                         MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_FOUND));
@@ -561,6 +569,7 @@ public class DemandeMmsiService {
      * Premier depot : cree le dossier et demarre le circuit processMmsi.
      */
     public DemandeMmsiOutputDTO initAndSubmit(DemandeMmsiInputDTO input, AclClass aclClass) throws Exception {
+        input.setMmsiAttribue(mmsiDuServeur(input.getId(), input.getMmsiAttribue()));
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(MmsiErrors.ACL_CLASS_NOT_FOUND,
@@ -602,6 +611,7 @@ public class DemandeMmsiService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeMmsiOutputDTO submit(DemandeMmsiInputDTO input, AclClass aclClass) throws Exception {
+        input.setMmsiAttribue(mmsiDuServeur(input.getId(), input.getMmsiAttribue()));
         if (aclClass == null) {
             throw new BadRequestAlertException(MmsiErrors.ACL_CLASS_NOT_FOUND,
                     MmsiErrors.CLASS, MmsiErrors.ACL_CLASS_NOT_FOUND);
@@ -623,6 +633,10 @@ public class DemandeMmsiService {
         if (enSaisie(entity)) {
             exigerPourSoumission(input);
             exigerPiecesObligatoires(input, aclClass);
+        }
+        // A l'Etude technique, le MMSI attribue part avec la decision, qui l'imprime.
+        if (aLEtudeTechnique(entity)) {
+            exigerMmsiAttribue(input.getMmsiAttribue());
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -667,6 +681,12 @@ public class DemandeMmsiService {
 
         entity = appliquerRetourMoteur(bpmJob, aclClass);
 
+        // Le dossier clos -- derniere signature, seule issue du circuit --, son MMSI entre
+        // au registre de numerotation.
+        if (Boolean.TRUE.equals(entity.getEndProcess())) {
+            inscrireAuRegistre(entity);
+        }
+
         saveWorkflowCommentaire(input.getCommentaire(), entity, aclClass);
 
         return demandeMmsiOutputMapper.toDto(entity);
@@ -676,6 +696,7 @@ public class DemandeMmsiService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandeMmsiOutputDTO saveAsDraft(DemandeMmsiInputDTO input, AclClass aclClass) {
+        input.setMmsiAttribue(mmsiDuServeur(input.getId(), input.getMmsiAttribue()));
         if (aclClass == null) {
             throw new BadRequestAlertException(MmsiErrors.ACL_CLASS_NOT_FOUND,
                     MmsiErrors.CLASS, MmsiErrors.ACL_CLASS_NOT_FOUND);
@@ -715,6 +736,75 @@ public class DemandeMmsiService {
         }
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
         return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    // ------------------------------------------------------------- MMSI attribue
+
+    /** Cle de la tache « Étude Technique » dans processMmsi.bpmn20.xml, ou le MMSI s'attribue. */
+    private static final String TACHE_ETUDE = "Task_etude";
+
+    /** Vrai si la tache active du dossier est l'Etude technique. */
+    private boolean aLEtudeTechnique(DemandeMmsi entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ETUDE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * Le MMSI ATTRIBUE n'est ecrit qu'a l'Etude technique, comme le code attribue de l'USSD.
+     * A toute autre etape -- depot compris --, il reprend la valeur enregistree : sans cela,
+     * un deposant pouvait s'attribuer lui-meme un MMSI, que la decision aurait imprime. A
+     * l'Etude, il est ecrit sans espaces ; vide, il part en chaine vide, pour que le
+     * technicien puisse l'effacer (le partialUpdate ignore les null).
+     */
+    private String mmsiDuServeur(Long id, String recu) {
+        DemandeMmsi enregistre = id == null ? null : demandeMmsiRepository.findById(id).orElse(null);
+        if (enregistre == null || !aLEtudeTechnique(enregistre)) {
+            return enregistre == null ? null : enregistre.getMmsiAttribue();
+        }
+        if (recu == null) {
+            return null;
+        }
+        String net = FormesNumerotation.sansEspaces(recu);
+        return net == null ? "" : net;
+    }
+
+    /** Le MMSI attribue a l'Etude : vide (pas encore attribue), ou neuf chiffres. */
+    private void exigerMmsiAttribue(String mmsi) {
+        if (mmsi != null && !mmsi.isEmpty() && !FormesNumerotation.estMmsi(mmsi)) {
+            throw new BadRequestAlertException("Le MMSI attribue " + mmsi + " doit compter "
+                    + FormesNumerotation.FORME_MMSI, MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les MMSI deja attribues hors du dossier `id` : le registre d'abord, puis le MMSI
+     * attribue des autres dossiers. A l'Etude, le technicien voit qu'un MMSI est pris
+     * avant de l'attribuer.
+     */
+    public List<RessourceAttribueeDTO> mmsiAttribuesAilleurs(Long id) {
+        List<RegistreNumerotationService.RessourceSurDossier> surDossiers =
+                demandeMmsiRepository.findAttribuesHors(id == null ? -1L : id).stream()
+                        .map(d -> new RegistreNumerotationService.RessourceSurDossier(TypeRessourceNumerotation.MMSI,
+                                FormesNumerotation.sansEspaces(d.getMmsiAttribue()), d.getId(), d.getReference(),
+                                d.getActivityName(), d.getEndProcess(),
+                                RegistreNumerotationService.operateurDe(d.getClient())))
+                        .collect(Collectors.toList());
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.MMSI),
+                TypeRessourceNumerotation.MMSI, id, surDossiers);
+    }
+
+    /** Le MMSI d'un dossier clos entre au registre, avec le mobile qu'il identifie. */
+    private void inscrireAuRegistre(DemandeMmsi entity) {
+        String mobile = entity.getNomMobile() == null || entity.getNomMobile().isBlank() ? null
+                : "Mobile : " + entity.getNomMobile().trim()
+                  + (entity.getImmatriculationMobile() == null || entity.getImmatriculationMobile().isBlank()
+                     ? "" : " (" + entity.getImmatriculationMobile().trim() + ")");
+        registreNumerotationService.inscrire(TypeRessourceNumerotation.MMSI, entity.getId(), entity.getReference(),
+                entity.getClient(), mobile, List.of(new RegistreNumerotationService.RessourceAInscrire(
+                        FormesNumerotation.sansEspaces(entity.getMmsiAttribue()), null)));
     }
 
     /** Cle de la tache « Établir l'Ordre de Recette » dans processMmsi.bpmn20.xml. */

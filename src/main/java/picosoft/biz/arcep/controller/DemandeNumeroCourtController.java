@@ -19,6 +19,7 @@ import picosoft.biz.arcep.service.criteria.DemandeNumeroCourtCriteria;
 import picosoft.biz.arcep.service.dto.DemandeNumeroCourtDTO;
 import picosoft.biz.arcep.service.dto.DemandeNumeroCourtInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeNumeroCourtOutputDTO;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 
 import io.github.jhipster.service.filter.StringFilter;
 
@@ -242,6 +243,16 @@ public class DemandeNumeroCourtController {
         return demandeNumeroCourtService.findOne(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Les numeros courts -- et numeros d'urgence -- deja attribues hors du dossier {id} :
+     * la Numerotation les confronte au numero souhaite, l'Etude au numero qu'elle saisit.
+     */
+    @PreAuthorize("hasAuthority(@kernelService.numerocourt_role_canReadNumeroCourt())")
+    @GetMapping("/demande-numerocourts/{id}/attribues-ailleurs")
+    public List<RessourceAttribueeDTO> attribuesAilleurs(@PathVariable Long id) {
+        return demandeNumeroCourtService.numerosAttribuesAilleurs(id);
     }
 
     @PreAuthorize("hasAuthority(@kernelService.numerocourt_role_canReadNumeroCourt())")

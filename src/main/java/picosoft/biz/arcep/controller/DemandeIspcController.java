@@ -19,6 +19,7 @@ import picosoft.biz.arcep.service.criteria.DemandeIspcCriteria;
 import picosoft.biz.arcep.service.dto.DemandeIspcDTO;
 import picosoft.biz.arcep.service.dto.DemandeIspcInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeIspcOutputDTO;
+import picosoft.biz.arcep.service.dto.RessourceAttribueeDTO;
 
 import io.github.jhipster.service.filter.StringFilter;
 
@@ -242,6 +243,16 @@ public class DemandeIspcController {
         return demandeIspcService.findOne(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Les codes ISPC deja attribues hors du dossier {id} -- registre, puis autres
+     * dossiers : l'Etude technique les confronte au code qu'elle saisit.
+     */
+    @PreAuthorize("hasAuthority(@kernelService.ispc_role_canReadIspc())")
+    @GetMapping("/demande-ispcs/{id}/attribues-ailleurs")
+    public List<RessourceAttribueeDTO> attribuesAilleurs(@PathVariable Long id) {
+        return demandeIspcService.codesIspcAttribuesAilleurs(id);
     }
 
     @PreAuthorize("hasAuthority(@kernelService.ispc_role_canReadIspc())")

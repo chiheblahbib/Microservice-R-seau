@@ -202,10 +202,23 @@ public class DemandePq extends Auditable implements Serializable {
               cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
     private Applicant applicant;
 
-    /** Rubrique 4 : les blocs BPQ sollicites, ou restitues. */
+    /**
+     * Rubrique 4 : les blocs BPQ sollicites, ou restitues. Relus dans l'ordre de `rang`,
+     * comme les codes USSD : sans @OrderBy, la base les rend dans l'ordre qui lui convient.
+     */
     @OneToMany(mappedBy = "demandePq", fetch = FetchType.LAZY,
                cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
+    @OrderBy("rang ASC, id ASC")
     private List<BlocNumeros> blocs;
+
+    /**
+     * Les blocs que l'ARCEP attribue, saisis par le technicien a l'Etude technique,
+     * distincts des blocs sollicites. Voir BlocAttribution.
+     */
+    @OneToMany(mappedBy = "demandePq", fetch = FetchType.LAZY,
+               cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
+    @OrderBy("rang ASC, id ASC")
+    private List<BlocAttribution> attributions;
 
     /**
      * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
