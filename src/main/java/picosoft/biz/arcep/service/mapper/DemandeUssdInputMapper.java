@@ -13,6 +13,7 @@ import picosoft.biz.arcep.service.dto.DemandeUssdInputDTO;
 /** Mapper de {@link DemandeUssd} et de son DTO {@link DemandeUssdInputDTO}. */
 @Mapper(componentModel = "spring",
         uses = {ClientMapper.class, ApplicantMapper.class, CodeUssdMapper.class,
+                CodeUssdDejaAttribueMapper.class, CodeUssdAttributionMapper.class,
                 RapportTechniqueMapper.class},
         nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public abstract class DemandeUssdInputMapper implements EntityMapper<DemandeUssdInputDTO, DemandeUssd> {

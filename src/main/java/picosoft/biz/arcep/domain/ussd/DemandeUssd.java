@@ -253,6 +253,25 @@ public class DemandeUssd extends Auditable implements Serializable {
     private List<CodeUssd> codes;
 
     /**
+     * Rubrique 4 : les codes que l'operateur detient deja, un par un, avec leur usage.
+     * Les compteurs codesAttribues / codesEnUtilisation / tauxUtilisation s'en
+     * deduisent ; ils restent saisis a part sur les dossiers anterieurs.
+     */
+    @OneToMany(mappedBy = "demandeUssd", fetch = FetchType.LAZY,
+               cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
+    @OrderBy("id ASC")
+    private List<CodeUssdDejaAttribue> codesDejaAttribues;
+
+    /**
+     * Les codes que l'ARCEP attribue, saisis par le technicien a l'Etude technique,
+     * distincts des codes sollicites. Voir CodeUssdAttribution.
+     */
+    @OneToMany(mappedBy = "demandeUssd", fetch = FetchType.LAZY,
+               cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
+    @OrderBy("rang ASC, id ASC")
+    private List<CodeUssdAttribution> attributions;
+
+    /**
      * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
      * Le service ne l'ouvre plus : depuis l'alignement sur le reseau, le

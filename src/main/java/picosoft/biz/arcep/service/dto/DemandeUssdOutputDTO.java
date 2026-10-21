@@ -96,6 +96,12 @@ public class DemandeUssdOutputDTO implements Serializable {
     /** Rubrique 5 : les codes USSD sollicites. */
     private List<CodeUssdDTO> codes;
 
+    /** Rubrique 4 : les codes que l'operateur detient deja, avec leur usage. */
+    private List<CodeUssdDejaAttribueDTO> codesDejaAttribues;
+
+    /** Les codes que l'ARCEP attribue, saisis a l'Etude technique : le rapport et la decision les impriment. */
+    private List<CodeUssdAttributionDTO> attributions;
+
     /**
      * Ancien rapport d'instruction (entite RapportTechnique). Le service ne
      * l'ouvre plus : le rapport technique sort de `conclusion` par l'evenement

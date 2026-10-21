@@ -45,7 +45,9 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -116,6 +118,7 @@ public class DemandePqService {
      * referenced", la collection du DTO etant une instance differente.
      */
     public DemandePqDTO save(DemandePqDTO dto) {
+        blocsAttribuesDuServeur(dto.getId(), dto.getBlocs());
         if (dto.getId() != null) {
             Optional<DemandePq> existant = demandePqRepository.findById(dto.getId());
             if (existant.isPresent()) {
@@ -131,6 +134,7 @@ public class DemandePqService {
     }
 
     public DemandePqDTO update(Long id, DemandePqDTO dto) {
+        blocsAttribuesDuServeur(id, dto.getBlocs());
         DemandePq entity = demandePqRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(PqErrors.OBJECT_NOT_FOUND,
                         PqErrors.CLASS, PqErrors.OBJECT_NOT_FOUND));
@@ -542,6 +546,7 @@ public class DemandePqService {
      * Premier depot : cree le dossier et demarre le circuit processPq.
      */
     public DemandePqOutputDTO initAndSubmit(DemandePqInputDTO input, AclClass aclClass) throws Exception {
+        blocsAttribuesDuServeur(input.getId(), input.getBlocs());
         exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(PqErrors.ACL_CLASS_NOT_FOUND,
@@ -583,6 +588,7 @@ public class DemandePqService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandePqOutputDTO submit(DemandePqInputDTO input, AclClass aclClass) throws Exception {
+        blocsAttribuesDuServeur(input.getId(), input.getBlocs());
         if (aclClass == null) {
             throw new BadRequestAlertException(PqErrors.ACL_CLASS_NOT_FOUND,
                     PqErrors.CLASS, PqErrors.ACL_CLASS_NOT_FOUND);
@@ -657,6 +663,7 @@ public class DemandePqService {
      * Enregistrement sans franchir d'etape : le circuit n'est pas sollicite.
      */
     public DemandePqOutputDTO saveAsDraft(DemandePqInputDTO input, AclClass aclClass) {
+        blocsAttribuesDuServeur(input.getId(), input.getBlocs());
         if (aclClass == null) {
             throw new BadRequestAlertException(PqErrors.ACL_CLASS_NOT_FOUND,
                     PqErrors.CLASS, PqErrors.ACL_CLASS_NOT_FOUND);
@@ -696,6 +703,47 @@ public class DemandePqService {
         }
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
         return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Étude Technique » dans processPq.bpmn20.xml, ou les blocs s'attribuent. */
+    private static final String TACHE_ETUDE = "Task_etude";
+
+    /** Vrai si la tache active du dossier est l'Etude technique. */
+    private boolean aLEtudeTechnique(DemandePq entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && TACHE_ETUDE.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * Le BLOC ATTRIBUE n'est ecrit qu'a l'Etude technique, comme le code attribue de
+     * l'USSD. A toute autre etape -- depot compris --, chaque bloc reprend la valeur
+     * enregistree (rien pour une ligne nouvelle) : sans cela, un deposant pouvait
+     * s'attribuer lui-meme un bloc, que la decision aurait imprime tel quel.
+     */
+    private void blocsAttribuesDuServeur(Long id, List<BlocNumerosDTO> blocs) {
+        if (blocs == null) {
+            return;
+        }
+        DemandePq enregistre = id == null ? null : demandePqRepository.findById(id).orElse(null);
+        if (enregistre != null && aLEtudeTechnique(enregistre)) {
+            return;
+        }
+        Map<Long, String> attribues = new HashMap<>();
+        if (enregistre != null && enregistre.getBlocs() != null) {
+            enregistre.getBlocs().forEach(b -> {
+                if (b.getId() != null) {
+                    attribues.put(b.getId(), b.getBlocAttribue());
+                }
+            });
+        }
+        for (BlocNumerosDTO b : blocs) {
+            if (b != null) {
+                b.setBlocAttribue(b.getId() == null ? null : attribues.get(b.getId()));
+            }
+        }
     }
 
     /** Cle de la tache « Établir l'Ordre de Recette » dans processPq.bpmn20.xml. */

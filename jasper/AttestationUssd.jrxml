@@ -4,9 +4,10 @@
   AttestationUssd : décision d'attribution de codes USSD (DRRRS, DemandeUssd), mise en page comme
   AttestationReseau (certificat d'une page), générée par l'écran aux signatures.
   Numéro : attestations[0].reference (séquence kernel « 0084-28-09-2026 ») imprimé « 0084/ATT/USSD/ARCEP/2026 ».
-  Codes attribués : uniquement ceux dont codes[].codeAttribue est renseigné (saisi à l'Étude
-  technique), comme sur le rapport technique. Sans aucun code attribué, la rubrique 3 porte « Aucun
-  code attribué » et un bandeau rouge sous le titre signale la décision comme à ne pas signer.
+  Codes attribués : le tableau « Codes USSD à attribuer » saisi par le technicien à l'Étude
+  technique (attributions[] : format et code) ; pour un dossier antérieur, les codes[].codeAttribue
+  renseignés. Les mêmes que sur le rapport technique. Sans aucun code attribué, la rubrique 3 porte
+  « Aucun code attribué » et un bandeau rouge sous le titre signale la décision comme à ne pas signer.
   Le texte juridique et les signatures forment une seule bande : quand les services et le tarif
   sont longs, ils passent ensemble en page 2, avec le QR code.
   Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
@@ -45,17 +46,13 @@
 		</box>
 	</style>
 	<subDataset name="dsAttribues" uuid="be0d9dba-024a-55b2-bc9c-b21369b3630d">
-		<field name="rang" class="java.lang.Integer">
-			<property name="net.sf.jasperreports.json.field.expression" value="rang"/>
-			<fieldDescription><![CDATA[rang]]></fieldDescription>
+		<field name="format" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="format"/>
+			<fieldDescription><![CDATA[format]]></fieldDescription>
 		</field>
 		<field name="code" class="java.lang.String">
 			<property name="net.sf.jasperreports.json.field.expression" value="code"/>
 			<fieldDescription><![CDATA[code]]></fieldDescription>
-		</field>
-		<field name="demande" class="java.lang.String">
-			<property name="net.sf.jasperreports.json.field.expression" value="demande"/>
-			<fieldDescription><![CDATA[demande]]></fieldDescription>
 		</field>
 	</subDataset>
 	<parameter name="arcepLogo" class="java.io.InputStream">
@@ -253,6 +250,10 @@
 		<property name="net.sf.jasperreports.json.field.expression" value="codes"/>
 		<fieldDescription><![CDATA[codes]]></fieldDescription>
 	</field>
+	<field name="attributions" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="attributions"/>
+		<fieldDescription><![CDATA[attributions]]></fieldDescription>
+	</field>
 	<variable name="titulaire" class="java.lang.String">
 		<variableExpression><![CDATA[$F{company} != null && !$F{company}.trim().isEmpty() ? $F{company} : $F{clientName}]]></variableExpression>
 	</variable>
@@ -292,6 +293,8 @@
         if (rang != Integer.MIN_VALUE) { o.put("rang", rang); }
         com.fasterxml.jackson.databind.JsonNode c = e.get("codeAttribue");
         if (c != null && c.isValueNode() && !c.isNull() && !c.asText().trim().isEmpty()) { o.put("codeAttribue", c.asText().trim()); }
+        com.fasterxml.jackson.databind.JsonNode f = e.get("format");
+        if (f != null && f.isValueNode() && !f.isNull() && !f.asText().trim().isEmpty()) { o.put("format", f.asText().trim()); }
         l.add(o);
       }
     }
@@ -309,25 +312,40 @@
 }).apply($V{codesTries})]]></variableExpression>
 	</variable>
 	<variable name="codesAttribuesJson" class="java.lang.String">
-		<variableExpression><![CDATA[((java.util.function.Function<String, String>) t -> {
+		<variableExpression><![CDATA[((java.util.function.BiFunction<String, String, String>) (attributions, codes) -> {
   try {
     com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
-    com.fasterxml.jackson.databind.JsonNode n = om.readTree(t);
     com.fasterxml.jackson.databind.node.ArrayNode a = om.createArrayNode();
-    int i = 0;
-    for (com.fasterxml.jackson.databind.JsonNode e : n) {
-      i++;
-      String attribue = e.get("codeAttribue") != null && !e.get("codeAttribue").isNull() ? e.get("codeAttribue").asText().trim() : "";
-      if (attribue.isEmpty()) { continue; }
-      com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
-      o.put("code", attribue);
-      o.put("demande", e.get("code").asText().trim());
-      o.put("rang", e.get("rang") != null && !e.get("rang").isNull() ? e.get("rang").asInt(i) : i);
-      a.add(o);
+    com.fasterxml.jackson.databind.JsonNode n = attributions == null || attributions.trim().isEmpty() ? null : om.readTree(attributions);
+    if (n != null && n.isArray()) {
+      java.util.List<com.fasterxml.jackson.databind.JsonNode> l = new java.util.ArrayList<>();
+      for (com.fasterxml.jackson.databind.JsonNode e : n) {
+        if (e != null && e.isObject() && e.get("code") != null && !e.get("code").isNull()
+            && !e.get("code").asText().trim().isEmpty()) { l.add(e); }
+      }
+      l.sort(java.util.Comparator.<com.fasterxml.jackson.databind.JsonNode>comparingInt(e -> e.get("rang") != null && (e.get("rang").isNumber() || e.get("rang").isTextual())
+          ? e.get("rang").asInt(Integer.MAX_VALUE) : Integer.MAX_VALUE));
+      for (com.fasterxml.jackson.databind.JsonNode e : l) {
+        com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+        o.put("code", e.get("code").asText().trim());
+        com.fasterxml.jackson.databind.JsonNode f = e.get("format");
+        if (f != null && f.isValueNode() && !f.isNull() && !f.asText().trim().isEmpty()) { o.put("format", f.asText().trim()); }
+        a.add(o);
+      }
+    }
+    if (a.size() == 0) {
+      for (com.fasterxml.jackson.databind.JsonNode e : om.readTree(codes)) {
+        com.fasterxml.jackson.databind.JsonNode c = e.get("codeAttribue");
+        if (c == null || c.isNull() || c.asText().trim().isEmpty()) { continue; }
+        com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+        o.put("code", c.asText().trim());
+        if (e.get("format") != null) { o.put("format", e.get("format").asText()); }
+        a.add(o);
+      }
     }
     return a.toString();
   } catch (Exception ex) { return "[]"; }
-}).apply($V{codesTries})]]></variableExpression>
+}).apply($F{attributions}, $V{codesTries})]]></variableExpression>
 	</variable>
 	<variable name="nombreAttribues" class="java.lang.Integer">
 		<variableExpression><![CDATA[((java.util.function.Function<String, Integer>) t -> {
@@ -666,14 +684,14 @@
 						<jr:columnHeader height="18">
 							<staticText>
 								<reportElement style="Entete" x="0" y="0" width="245" height="18" uuid="b9cca3f0-a751-5e56-bd4b-c1108056e123"/>
-								<text><![CDATA[Code USSD attribué]]></text>
+								<text><![CDATA[Format du code USSD]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="245" height="18" uuid="867293c4-f8ee-57f3-b26d-a3af461e5aa2"/>
-								<textElement textAlignment="Center" markup="none"><font isBold="true"/></textElement>
-								<textFieldExpression><![CDATA[$F{code} != null ? $F{code} : "—"]]></textFieldExpression>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{format} != null && !$F{format}.trim().isEmpty() ? $F{format}.trim() : "—"]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
 					</jr:column>
@@ -681,14 +699,14 @@
 						<jr:columnHeader height="18">
 							<staticText>
 								<reportElement style="Entete" x="0" y="0" width="246" height="18" uuid="b765a59b-f87d-555b-a37a-7077236b2d25"/>
-								<text><![CDATA[Code sollicité (rang de préférence)]]></text>
+								<text><![CDATA[Code USSD attribué]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="246" height="18" uuid="93b682ee-27f4-53e3-8d17-6854e1006bf0"/>
-								<textElement textAlignment="Center" markup="none"></textElement>
-								<textFieldExpression><![CDATA[($F{demande} != null ? $F{demande} : "—") + ($F{rang} != null ? "  (" + $F{rang} + ")" : "")]]></textFieldExpression>
+								<textElement textAlignment="Center" markup="none"><font isBold="true"/></textElement>
+								<textFieldExpression><![CDATA[$F{code} != null ? $F{code} : "—"]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
 					</jr:column>

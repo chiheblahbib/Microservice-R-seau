@@ -268,12 +268,15 @@ Données propres à l'USSD (racine : `DemandeUssdOutputDTO`) :
 - `natureActivite` et `natureActivitePrecision` (« Autre : … ») ; `codesAttribues`, `codesEnUtilisation` et
   `tauxUtilisation` décrivent ce que l'opérateur détient **déjà** (imprimés « Codes USSD déjà attribués ») ;
   `nombreCodesSollicites`, `formatCodes`, `descriptionServices` et `tarifUsagers` ;
-- `codes[]` (`code`, `rang`, `codeAttribue`) : triés par rang, une ligne sans code est ignorée, un rang
-  illisible passe en fin de liste ;
-- la **décision** n'imprime que les codes dont `codeAttribue` est renseigné. Ce champ est saisi par le
-  technicien à l'Étude. Sans code attribué, elle affiche « Aucun code attribué » et un bandeau rouge
-  « décision à ne pas signer en l'état ». Le rapport montre, en face de chaque code sollicité, le
-  code attribué ou « — » ;
+- `codes[]` (`format`, `code`, `rang`, `codeAttribue`) : triés par rang, une ligne sans code est ignorée,
+  un rang illisible passe en fin de liste ;
+- `attributions[]` (`format`, `code`, `rang`) : le tableau « Codes USSD à attribuer » que le technicien
+  remplit à l'Étude (depuis le 21/10/2026). Le **rapport** l'imprime en rubrique 3, la **décision** en
+  rubrique 3 « Codes USSD attribués ». Un dossier antérieur, qui n'a que `codes[].codeAttribue`, est lu
+  dans ce champ. Sans aucun code, le rapport dit « Aucun code à attribuer n’est saisi » ; la décision
+  affiche « Aucun code attribué » et un bandeau rouge « décision à ne pas signer en l'état » ;
+- `codesAttribues`, `codesEnUtilisation` et `tauxUtilisation` sont désormais calculés par le serveur à
+  partir de `codesDejaAttribues[]` (`code`, `enUtilisation`) ; les modèles impriment les compteurs ;
 - la **décharge** abrège les services et le tarif (environ deux lignes, « … (texte intégral au
   dossier) ») pour tenir sur une page ; le rapport et la décision les impriment en entier ;
 - la fiche a pour ligne par défaut « Frais de dossier — attribution de codes USSD », le même
@@ -288,6 +291,13 @@ Vérifié avec JasperReports 6.21.2 sur cinq exemples (`exemples/ussd/`), en tro
 JSON passée au rapport, requête du modèle, et sans les polices DejaVu. Aucun échec, aucun « null »
 imprimé. Un dossier courant tient sur une page pour chacun des quatre modèles. Quand un dossier
 long déborde, la conclusion reste avec les visas, et le texte juridique avec les signatures.
+Le 21/10/2026, le rapport et la décision (codes à attribuer) ont été revérifiés sur sept exemples :
+`6-ussd-attributions` (tableau des codes à attribuer, formats par code) et `7-ussd-sans-attribution`
+(tableau vide) s'ajoutent ; `2-ussd-attribue-signe` vérifie la lecture de l'ancien `codeAttribue`. La
+décharge et la fiche régénérées sont identiques octet pour octet. Le kernel ne permettant pas de
+modifier un modèle, les deux modèles changés y sont déclarés sous de nouveaux noms :
+`RapportTechniqueUssdAttribution` (relié à l'événement `RapportTechniqueUssd`) et
+`AttestationUssdAttribution` (nom employé par l'écran du dossier).
 
 Les modèles sont **générés** par `outils/gen_ussd.py` à partir des modèles Réseau de ce dossier.
 Après une modification d'un modèle Réseau à reporter, relancer `python outils/gen_ussd.py`, qui

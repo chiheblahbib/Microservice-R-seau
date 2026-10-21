@@ -24,16 +24,22 @@ import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
 import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.UssdErrors;
+import picosoft.biz.arcep.domain.ussd.CodeUssd;
+import picosoft.biz.arcep.domain.ussd.CodeUssdAttribution;
 import picosoft.biz.arcep.domain.ussd.DemandeUssd;
+import picosoft.biz.arcep.domain.ussd.RegistreCodeUssd;
 import picosoft.biz.arcep.domain.shared.Commentaire;
 import picosoft.biz.arcep.repository.CommentaireRepository;
+import picosoft.biz.arcep.repository.CodeUssdAttributionRepository;
 import picosoft.biz.arcep.repository.CodeUssdRepository;
 import picosoft.biz.arcep.repository.DemandeUssdRepository;
 import picosoft.biz.arcep.service.criteria.DemandeUssdCriteria;
 import picosoft.biz.arcep.domain.ussd.enumeration.*;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
 import picosoft.biz.arcep.service.dto.CodeUssdAttribueDTO;
+import picosoft.biz.arcep.service.dto.CodeUssdAttributionDTO;
 import picosoft.biz.arcep.service.dto.CodeUssdDTO;
+import picosoft.biz.arcep.service.dto.CodeUssdDejaAttribueDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeUssdOutputDTO;
@@ -43,11 +49,13 @@ import picosoft.biz.arcep.service.mapper.DemandeUssdOutputMapper;
 
 import javax.transaction.Transactional;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -88,6 +96,8 @@ public class DemandeUssdService {
     private final CurrentUser currentUser;
     private final ReferentielInterface referentielInterface;
     private final CodeUssdRepository codeUssdRepository;
+    private final CodeUssdAttributionRepository codeUssdAttributionRepository;
+    private final RegistreCodeUssdService registreCodeUssdService;
 
     public DemandeUssdService(DemandeUssdRepository demandeUssdRepository,
                                       DemandeUssdQueryService demandeUssdQueryService,
@@ -99,7 +109,9 @@ public class DemandeUssdService {
                                       WorkflowService workflowService,
                                       CurrentUser currentUser,
                                       ReferentielInterface referentielInterface,
-                                      CodeUssdRepository codeUssdRepository) {
+                                      CodeUssdRepository codeUssdRepository,
+                                      CodeUssdAttributionRepository codeUssdAttributionRepository,
+                                      RegistreCodeUssdService registreCodeUssdService) {
         this.demandeUssdRepository = demandeUssdRepository;
         this.demandeUssdQueryService = demandeUssdQueryService;
         this.demandeUssdMapper = demandeUssdMapper;
@@ -111,6 +123,8 @@ public class DemandeUssdService {
         this.currentUser = currentUser;
         this.referentielInterface = referentielInterface;
         this.codeUssdRepository = codeUssdRepository;
+        this.codeUssdAttributionRepository = codeUssdAttributionRepository;
+        this.registreCodeUssdService = registreCodeUssdService;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -388,6 +402,21 @@ public class DemandeUssdService {
                     || input.getTauxUtilisation().compareTo(BigDecimal.valueOf(100)) > 0)) {
             manques.add("le taux d'utilisation doit etre compris entre 0 et 100 %");
         }
+        // Les codes detenus, un par un : les compteurs ci-dessus s'en deduisent
+        // (codesDetenusDuServeur, deja passe). Chacun a la forme d'un code USSD et
+        // n'est declare qu'une fois.
+        if (input.getCodesDejaAttribues() != null) {
+            Set<String> detenus = new HashSet<>();
+            for (int i = 0; i < input.getCodesDejaAttribues().size(); i++) {
+                String code = input.getCodesDejaAttribues().get(i).getCode();
+                if (!estCodeUssd(code)) {
+                    manques.add("le code deja attribue n" + (i + 1) + " : " + code
+                            + " n'est pas un code USSD (forme attendue : *123# ou *123*4#)");
+                } else if (!detenus.add(code)) {
+                    manques.add("le code deja attribue " + code + " est declare deux fois");
+                }
+            }
+        }
 
         // ----- la nature de l'activite, rubrique 3
         if (input.getNatureActivite() == null) {
@@ -619,6 +648,13 @@ public class DemandeUssdService {
         if (formats != null) {
             input.setFormatCodes(formats);
         }
+        Bilan bilan = codesDetenusDuServeur(input.getId(), input.getCodesDejaAttribues());
+        if (bilan != null) {
+            input.setCodesAttribues(bilan.attribues());
+            input.setCodesEnUtilisation(bilan.enUtilisation());
+            input.setTauxUtilisation(bilan.taux());
+        }
+        input.setAttributions(attributionsDuServeur(input.getId(), input.getAttributions()));
     }
 
     /** Meme regle pour les ecritures CRUD (save, update). */
@@ -630,6 +666,114 @@ public class DemandeUssdService {
         String formats = formatsDesCodes(dto.getCodes());
         if (formats != null) {
             dto.setFormatCodes(formats);
+        }
+        Bilan bilan = codesDetenusDuServeur(id, dto.getCodesDejaAttribues());
+        if (bilan != null) {
+            dto.setCodesAttribues(bilan.attribues());
+            dto.setCodesEnUtilisation(bilan.enUtilisation());
+            dto.setTauxUtilisation(bilan.taux());
+        }
+        dto.setAttributions(attributionsDuServeur(id, dto.getAttributions()));
+    }
+
+    /** Les compteurs de la rubrique 4, deduits de la liste des codes deja detenus. */
+    record Bilan(Integer attribues, Integer enUtilisation, BigDecimal taux) { }
+
+    /**
+     * Rubrique 4 : les codes que l'operateur detient deja, nettoyes (lignes vides retirees,
+     * codes sans espaces, usage oui/non), et les compteurs qui s'en deduisent : nombre de
+     * codes deja attribues, en cours d'utilisation, taux d'utilisation. Ils ne sont plus
+     * saisis a part.
+     *
+     * Null -- les compteurs enregistres restent -- si la requete ne porte pas la liste, ou
+     * si elle est vide sur un dossier anterieur dont les compteurs ont ete saisis sans
+     * liste : le formulaire les rappelle, les remettre a zero les effacerait.
+     */
+    private Bilan codesDetenusDuServeur(Long id, List<CodeUssdDejaAttribueDTO> detenus) {
+        if (detenus == null) {
+            return null;
+        }
+        detenus.removeIf(d -> d == null || normaliserCode(d.getCode()) == null);
+        if (detenus.isEmpty()) {
+            DemandeUssd enregistre = id == null ? null : demandeUssdRepository.findById(id).orElse(null);
+            if (enregistre != null && enregistre.getCodesAttribues() != null
+                    && (enregistre.getCodesDejaAttribues() == null || enregistre.getCodesDejaAttribues().isEmpty())) {
+                return null;
+            }
+        }
+        return bilanDe(detenus);
+    }
+
+    /** Les compteurs d'une liste de codes detenus sans ligne vide. Sans code, le taux est nul. */
+    static Bilan bilanDe(List<CodeUssdDejaAttribueDTO> detenus) {
+        int enUtilisation = 0;
+        for (CodeUssdDejaAttribueDTO d : detenus) {
+            d.setCode(normaliserCode(d.getCode()));
+            d.setEnUtilisation(Boolean.TRUE.equals(d.getEnUtilisation()));
+            if (d.getEnUtilisation()) {
+                enUtilisation++;
+            }
+        }
+        int attribues = detenus.size();
+        // Zero et non null : un null serait ignore a la mise a jour, et le taux d'une liste
+        // videe resterait celui d'avant.
+        BigDecimal taux = attribues == 0 ? BigDecimal.ZERO
+                : BigDecimal.valueOf(enUtilisation * 100L).divide(BigDecimal.valueOf(attribues), 2, RoundingMode.HALF_UP);
+        return new Bilan(attribues, enUtilisation, taux);
+    }
+
+    /**
+     * Les codes a attribuer ne s'ecrivent qu'a l'Etude technique (decision du 21/10/2026 :
+     * le technicien les arrete, le circuit les valide, personne d'autre ne les modifie).
+     * Ailleurs -- depot compris --, la liste recue est ignoree : null, le partialUpdate
+     * garde la liste enregistree. A l'Etude, les lignes vides tombent, les codes sont
+     * ecrits sans espaces et numerotes dans l'ordre du tableau.
+     */
+    private List<CodeUssdAttributionDTO> attributionsDuServeur(Long id, List<CodeUssdAttributionDTO> attributions) {
+        if (attributions == null) {
+            return null;
+        }
+        DemandeUssd enregistre = id == null ? null : demandeUssdRepository.findById(id).orElse(null);
+        if (enregistre == null || !aLEtudeTechnique(enregistre)) {
+            return null;
+        }
+        List<CodeUssdAttributionDTO> nettes = new ArrayList<>();
+        for (CodeUssdAttributionDTO a : attributions) {
+            if (a == null || normaliserCode(a.getCode()) == null) {
+                continue;
+            }
+            a.setCode(normaliserCode(a.getCode()));
+            a.setFormat(a.getFormat() == null || a.getFormat().isBlank() ? null : a.getFormat().trim());
+            a.setRang(nettes.size() + 1);
+            nettes.add(a);
+        }
+        return nettes;
+    }
+
+    /**
+     * Les codes a attribuer saisis a l'Etude : chacun a la forme d'un code USSD, et aucun
+     * n'apparait deux fois. Un code deja attribue ailleurs n'est pas refuse ici -- voir
+     * codesAttribuesAilleurs, qui le signale a l'ecran.
+     */
+    private void exigerAttributions(List<CodeUssdAttributionDTO> attributions) {
+        if (attributions == null) {
+            return;
+        }
+        List<String> erreurs = new ArrayList<>();
+        Set<String> vus = new HashSet<>();
+        for (int i = 0; i < attributions.size(); i++) {
+            String code = attributions.get(i).getCode();
+            if (!estCodeUssd(code)) {
+                erreurs.add("le code a attribuer n" + (i + 1) + " : " + code
+                        + " n'est pas un code USSD (forme attendue : *123# ou *123*4#)");
+            } else if (!vus.add(code)) {
+                erreurs.add("le code " + code + " est attribue deux fois");
+            }
+        }
+        if (!erreurs.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Les codes a attribuer ne peuvent pas etre enregistres : " + String.join(", ", erreurs),
+                    UssdErrors.CLASS, UssdErrors.OBJECT_NOT_VALID);
         }
     }
 
@@ -721,18 +865,55 @@ public class DemandeUssdService {
     }
 
     /**
-     * Les codes deja attribues sur d'autres dossiers que `id`, pour l'Etude
-     * technique : avant d'attribuer *123#, le technicien voit qu'il l'est deja.
+     * Les codes deja attribues hors du dossier `id` : des la Numerotation, l'agent voit
+     * qu'un code sollicite est deja pris ; a l'Etude, le technicien le voit avant de
+     * l'attribuer.
+     *
+     * Trois sources, la premiere l'emportant pour un meme code d'un meme dossier :
+     *   1. le registre, hors codes retires -- un code RETIRE peut etre attribue de nouveau ;
+     *   2. les codes a attribuer saisis sur les autres dossiers ;
+     *   3. l'ancien code attribue ligne a ligne, sur les dossiers anterieurs.
+     * Un dossier inscrit au registre n'est lu que la : ses codes retires ne reviennent
+     * pas par les deux autres sources.
      */
     public List<CodeUssdAttribueDTO> codesAttribuesAilleurs(Long id) {
-        return codeUssdRepository.findAttribuesHors(id == null ? -1L : id).stream()
-                .map(c -> new CodeUssdAttribueDTO(
-                        normaliserCode(c.getCodeAttribue()),
-                        c.getDemandeUssd().getId(),
-                        c.getDemandeUssd().getReference(),
-                        c.getDemandeUssd().getActivityName(),
-                        c.getDemandeUssd().getEndProcess()))
-                .collect(Collectors.toList());
+        Long exclu = id == null ? -1L : id;
+        Map<String, CodeUssdAttribueDTO> parCodeEtDossier = new LinkedHashMap<>();
+        Set<Long> dossiersInscrits = new HashSet<>();
+
+        for (RegistreCodeUssd r : registreCodeUssdService.lignesHors(exclu)) {
+            if (r.getDemandeId() != null) {
+                dossiersInscrits.add(r.getDemandeId());
+            }
+            if (r.getStatut() == StatutCodeUssd.RETIRE) {
+                continue;
+            }
+            parCodeEtDossier.putIfAbsent(r.getCode() + "|" + r.getDemandeId(), new CodeUssdAttribueDTO(
+                    r.getCode(), r.getDemandeId(), r.getReferenceDossier(), null, true,
+                    CodeUssdAttribueDTO.ORIGINE_REGISTRE,
+                    r.getStatut() == null ? null : r.getStatut().name(), r.getOperateur()));
+        }
+        for (CodeUssdAttribution a : codeUssdAttributionRepository.findHors(exclu)) {
+            ajouterCodeDeDossier(parCodeEtDossier, dossiersInscrits, a.getCode(), a.getDemandeUssd());
+        }
+        for (CodeUssd c : codeUssdRepository.findAttribuesHors(exclu)) {
+            ajouterCodeDeDossier(parCodeEtDossier, dossiersInscrits, c.getCodeAttribue(), c.getDemandeUssd());
+        }
+        return new ArrayList<>(parCodeEtDossier.values());
+    }
+
+    private static void ajouterCodeDeDossier(Map<String, CodeUssdAttribueDTO> parCodeEtDossier,
+                                             Set<Long> dossiersInscrits, String code, DemandeUssd dossier) {
+        String net = normaliserCode(code);
+        if (net == null || dossiersInscrits.contains(dossier.getId())) {
+            return;
+        }
+        String operateur = dossier.getClient() == null ? null
+                : (estVide(dossier.getClient().getCompany())
+                    ? dossier.getClient().getClientName() : dossier.getClient().getCompany());
+        parCodeEtDossier.putIfAbsent(net + "|" + dossier.getId(), new CodeUssdAttribueDTO(
+                net, dossier.getId(), dossier.getReference(), dossier.getActivityName(), dossier.getEndProcess(),
+                CodeUssdAttribueDTO.ORIGINE_DOSSIER, null, operateur));
     }
 
     /**
@@ -808,6 +989,7 @@ public class DemandeUssdService {
         // les controle ici, puisqu'ils seront imprimes sur la decision.
         if (aLEtudeTechnique(entity)) {
             exigerCodesAttribues(input.getCodes());
+            exigerAttributions(input.getAttributions());
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -851,6 +1033,12 @@ public class DemandeUssdService {
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
         entity = appliquerRetourMoteur(bpmJob, aclClass);
+
+        // Le dossier clos -- derniere signature, seule issue du circuit --, ses codes
+        // entrent au registre des codes attribues.
+        if (Boolean.TRUE.equals(entity.getEndProcess())) {
+            registreCodeUssdService.inscrireAttributions(entity);
+        }
 
         saveWorkflowCommentaire(input.getCommentaire(), entity, aclClass);
 
@@ -1055,6 +1243,12 @@ public class DemandeUssdService {
         }
         if (entity.getCodes() != null) {
             entity.getCodes().forEach(c -> c.setDemandeUssd(entity));
+        }
+        if (entity.getCodesDejaAttribues() != null) {
+            entity.getCodesDejaAttribues().forEach(c -> c.setDemandeUssd(entity));
+        }
+        if (entity.getAttributions() != null) {
+            entity.getAttributions().forEach(a -> a.setDemandeUssd(entity));
         }
         if (entity.getRapportTechnique() != null) {
             entity.getRapportTechnique().setDemandeUssd(entity);

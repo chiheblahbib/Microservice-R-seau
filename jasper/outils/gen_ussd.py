@@ -96,7 +96,13 @@ V_NATURE_ACTIVITE = variable('natureActiviteLibelle', '''$F{natureActivite} == n
 # Les codes saisis, dans l'ordre de préférence (rang croissant, sans rang à la fin) ;
 # une ligne sans code est ignorée. Chaque ligne est normalisée pour les sous-datasets typés :
 # code et codeAttribue en texte, rang en entier (un rang illisible, « abc », est retiré).
-V_CODES_TRIES = variable('codesTries', f'''((java.util.function.Function<String, String>) t -> {{
+# avec_format : le format donné code par code (codes[].format) est gardé aussi -- le rapport et
+# la décision l'impriment ; la décharge et la fiche, déjà déployées, gardent la variable d'origine.
+def v_codes_tries(avec_format=False):
+    format_ = (f'''
+        {JN} f = e.get("format");
+        if (f != null && f.isValueNode() && !f.isNull() && !f.asText().trim().isEmpty()) {{ o.put("format", f.asText().trim()); }}''' if avec_format else '')
+    return variable('codesTries', f'''((java.util.function.Function<String, String>) t -> {{
   if (t == null || t.trim().isEmpty()) {{ return "[]"; }}
   try {{
     {OM} om = new {OM}();
@@ -112,7 +118,7 @@ V_CODES_TRIES = variable('codesTries', f'''((java.util.function.Function<String,
         int rang = r != null && (r.isNumber() || r.isTextual()) ? r.asInt(Integer.MIN_VALUE) : Integer.MIN_VALUE;
         if (rang != Integer.MIN_VALUE) {{ o.put("rang", rang); }}
         {JN} c = e.get("codeAttribue");
-        if (c != null && c.isValueNode() && !c.isNull() && !c.asText().trim().isEmpty()) {{ o.put("codeAttribue", c.asText().trim()); }}
+        if (c != null && c.isValueNode() && !c.isNull() && !c.asText().trim().isEmpty()) {{ o.put("codeAttribue", c.asText().trim()); }}{format_}
         l.add(o);
       }}
     }}
@@ -123,6 +129,13 @@ V_CODES_TRIES = variable('codesTries', f'''((java.util.function.Function<String,
     return a.toString();
   }} catch (Exception ex) {{ return "[]"; }}
 }}).apply($F{{codes}})''')
+
+
+V_CODES_TRIES = v_codes_tries()
+V_CODES_TRIES_FORMAT = v_codes_tries(avec_format=True)
+
+# Le tableau « Codes USSD à attribuer » saisi à l'Étude technique (DemandeUssd.attributions).
+CHAMP_ATTRIBUTIONS = champ('attributions', 'attributions')
 
 V_NOMBRE_CODES = variable('nombreCodes', f'''((java.util.function.Function<String, Integer>) t -> {{
   try {{ return new {OM}().readTree(t).size(); }} catch (Exception ex) {{ return 0; }}
@@ -142,28 +155,45 @@ V_CODES_LISTE = variable('codesListe', f'''((java.util.function.Function<String,
   }} catch (Exception ex) {{ return ""; }}
 }}).apply($V{{codesTries}})''')
 
-# Les codes que la décision attribue : uniquement ceux dont l'ARCEP a saisi le code attribué
-# (codes[].codeAttribue, à l'Étude technique), comme le rapport technique et l'écran. Aucun
-# code n'est déduit des codes demandés : sans code attribué, la décision le dit.
-V_CODES_ATTRIBUES = variable('codesAttribuesJson', f'''((java.util.function.Function<String, String>) t -> {{
+# Les codes que l'ARCEP attribue, avec leur format : le tableau « Codes USSD à attribuer » saisi
+# par le technicien à l'Étude technique (attributions[], dans l'ordre du tableau). Un dossier
+# antérieur, qui n'a que le code attribué ligne à ligne, est lu dans codes[].codeAttribue (format
+# de la ligne). Aucun code n'est déduit des codes demandés : sans code attribué, le rapport et la
+# décision le disent. Suppose $V{codesTries} calculé avec le format (V_CODES_TRIES_FORMAT).
+V_CODES_ATTRIBUES = variable('codesAttribuesJson', f'''((java.util.function.BiFunction<String, String, String>) (attributions, codes) -> {{
   try {{
     {OM} om = new {OM}();
-    {JN} n = om.readTree(t);
     com.fasterxml.jackson.databind.node.ArrayNode a = om.createArrayNode();
-    int i = 0;
-    for ({JN} e : n) {{
-      i++;
-      String attribue = e.get("codeAttribue") != null && !e.get("codeAttribue").isNull() ? e.get("codeAttribue").asText().trim() : "";
-      if (attribue.isEmpty()) {{ continue; }}
-      com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
-      o.put("code", attribue);
-      o.put("demande", e.get("code").asText().trim());
-      o.put("rang", e.get("rang") != null && !e.get("rang").isNull() ? e.get("rang").asInt(i) : i);
-      a.add(o);
+    {JN} n = attributions == null || attributions.trim().isEmpty() ? null : om.readTree(attributions);
+    if (n != null && n.isArray()) {{
+      java.util.List<{JN}> l = new java.util.ArrayList<>();
+      for ({JN} e : n) {{
+        if (e != null && e.isObject() && e.get("code") != null && !e.get("code").isNull()
+            && !e.get("code").asText().trim().isEmpty()) {{ l.add(e); }}
+      }}
+      l.sort(java.util.Comparator.<{JN}>comparingInt(e -> e.get("rang") != null && (e.get("rang").isNumber() || e.get("rang").isTextual())
+          ? e.get("rang").asInt(Integer.MAX_VALUE) : Integer.MAX_VALUE));
+      for ({JN} e : l) {{
+        com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+        o.put("code", e.get("code").asText().trim());
+        {JN} f = e.get("format");
+        if (f != null && f.isValueNode() && !f.isNull() && !f.asText().trim().isEmpty()) {{ o.put("format", f.asText().trim()); }}
+        a.add(o);
+      }}
+    }}
+    if (a.size() == 0) {{
+      for ({JN} e : om.readTree(codes)) {{
+        {JN} c = e.get("codeAttribue");
+        if (c == null || c.isNull() || c.asText().trim().isEmpty()) {{ continue; }}
+        com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+        o.put("code", c.asText().trim());
+        if (e.get("format") != null) {{ o.put("format", e.get("format").asText()); }}
+        a.add(o);
+      }}
     }}
     return a.toString();
   }} catch (Exception ex) {{ return "[]"; }}
-}}).apply($V{{codesTries}})''')
+}}).apply($F{{attributions}}, $V{{codesTries}})''')
 
 V_NOMBRE_ATTRIBUES = variable('nombreAttribues', f'''((java.util.function.Function<String, Integer>) t -> {{
   try {{ return new {OM}().readTree(t).size(); }} catch (Exception ex) {{ return 0; }}
@@ -420,8 +450,8 @@ def champs_reseau_hors(s, *noms):
     return s
 
 
-def avec_champs_et_variables(s, variables):
-    s = inserer_avant(s, '\t<variable ', CHAMPS_USSD)
+def avec_champs_et_variables(s, variables, champs_en_plus=''):
+    s = inserer_avant(s, '\t<variable ', CHAMPS_USSD + champs_en_plus)
     return inserer_avant(s, '\t<title>', ''.join(variables))
 
 
@@ -476,8 +506,10 @@ def rapport():
   RapportTechniqueUssd : rapport technique d'une demande d'attribution de codes USSD (DRRRS,
   DemandeUssd), produit par l'événement kernel du même nom sur « Pour Validation » de l'Étude
   Technique. Même mise en page que RapportTechniqueReseau : caractéristiques de la demande, codes
-  sollicités et code attribué par l'ARCEP (codes[].codeAttribue), services et tarif, conclusion,
-  visas. La conclusion et les visas forment une seule bande : ils changent de page ensemble.
+  sollicités (format et code, par préférence), codes à attribuer saisis par le technicien
+  (attributions[] ; pour un dossier antérieur, codes[].codeAttribue), services et tarif,
+  conclusion, visas. La conclusion et les visas forment une seule bande : ils changent de page
+  ensemble.
   La conclusion est lue dans « conclusion » (champ du dossier), sinon « rapportTechnique.conclusion ».
   Signatures facultatives (base64) : signatureAgentTechnique, signatureChefCentre.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
@@ -485,12 +517,15 @@ def rapport():
     s = retirer(s, 'subDataset', 'dsSites')
     s = retirer(s, 'subDataset', 'dsLiaisons')
     s = inserer_avant(s, '\t<parameter ', sous_dataset('dsCodes', [('rang', 'rang', 'java.lang.Integer'),
-                                                                     ('code', 'code', 'java.lang.String'),
-                                                                     ('codeAttribue', 'codeAttribue', 'java.lang.String')]))
+                                                                     ('format', 'format', 'java.lang.String'),
+                                                                     ('code', 'code', 'java.lang.String')])
+                      + sous_dataset('dsAttributions', [('format', 'format', 'java.lang.String'),
+                                                        ('code', 'code', 'java.lang.String')]))
     s = champs_reseau_hors(s, 'natureReseau', 'natureActivite', 'typesReseau', 'services', 'sites', 'liaisons')
     for v in ['typesLibelle', 'servicesLibelle', 'nombreSites', 'nombreLiaisons', 'nomsSites']:
         s = retirer(s, 'variable', v)
-    s = avec_champs_et_variables(s, [V_NATURE_ACTIVITE, V_CODES_TRIES, V_NOMBRE_CODES, V_CODES_LISTE])
+    s = avec_champs_et_variables(s, [V_NATURE_ACTIVITE, V_CODES_TRIES_FORMAT, V_NOMBRE_CODES, V_CODES_LISTE,
+                                     V_CODES_ATTRIBUES, V_NOMBRE_ATTRIBUES], CHAMP_ATTRIBUTIONS)
     tete, b, queue = bandes(s)
     assert len(b) == 6, len(b)
     caract, y = empiler([
@@ -498,19 +533,29 @@ def rapport():
         ligne(0, 'Nature de la demande', NATURE_DEMANDE),
         ligne(0, 'Nature de l’activité', NATURE_ACTIVITE, gras=True),
     ] + lignes_bilan(), 10)
+    format_ = '$F{format} != null && !$F{format}.trim().isEmpty() ? $F{format}.trim() : "—"'
     codes = (section('"2. CODES USSD SOLLICITÉS (" + $V{nombreCodes} + ")"', 10)
              + aucun(27, 'Aucun code saisi.', '$V{nombreCodes} == 0')
              + table_codes(25, 'dsCodes', '$V{codesTries}', [
                  ('Rang de préférence', 110, '$F{rang} != null ? String.valueOf($F{rang}) : String.valueOf($V{REPORT_COUNT})', 'Center', False),
-                 ('Code USSD sollicité', 210, '$F{code} != null ? $F{code} : "—"', 'Center', True),
-                 ('Code attribué par l’ARCEP', 211, '$F{codeAttribue} != null && !$F{codeAttribue}.trim().isEmpty() ? $F{codeAttribue}.trim() : "—"', 'Center', True),
+                 ('Format du code USSD sollicité', 210, format_, 'Center', False),
+                 ('Code USSD sollicité', 211, '$F{code} != null ? $F{code} : "—"', 'Center', True),
              ], '$V{nombreCodes} > 0'))
-    services = bande_services(3, 10)
+    a_attribuer = (section('"3. CODES USSD À ATTRIBUER (" + $V{nombreAttribues} + ")"', 10)
+                   + aucun(27, 'Aucun code à attribuer n’est saisi.', '$V{nombreAttribues} == 0')
+                   + table_codes(25, 'dsAttributions', '$V{codesAttribuesJson}', [
+                       ('N°', 110, '$V{REPORT_COUNT}', 'Center', False),
+                       ('Format du code USSD', 210, format_, 'Center', False),
+                       ('Code USSD à attribuer', 211, '$F{code} != null ? $F{code} : "—"', 'Center', True),
+                   ], '$V{nombreAttribues} > 0'))
+    services = bande_services(4, 10)
     signes = un(b[5], 'DOSSIER RESEAU N ', 'DOSSIER USSD N ')
     # La partie de longueur variable (codes, services, tarif) précède la conclusion : celle-ci et
     # les visas forment une seule bande Prevent, pour que les visas ne partent jamais seuls.
-    assert '"4. CONCLUSION DE L’ÉTUDE TECHNIQUE"' in b[4] and 'DOSSIER TRAITÉ PAR' in signes
-    s = tete + b[0] + bande(caract, y) + bande(codes, 62, 'Stretch') + services + accoler(b[4], signes) + queue
+    assert 'DOSSIER TRAITÉ PAR' in signes
+    conclusion = un(b[4], '"4. CONCLUSION DE L’ÉTUDE TECHNIQUE"', '"5. CONCLUSION DE L’ÉTUDE TECHNIQUE"')
+    s = (tete + b[0] + bande(caract, y) + bande(codes, 62, 'Stretch') + bande(a_attribuer, 62, 'Stretch')
+         + services + accoler(conclusion, signes) + queue)
     finir(s, 'RapportTechniqueUssd')
 
 
@@ -558,9 +603,10 @@ def attestation():
   AttestationUssd : décision d'attribution de codes USSD (DRRRS, DemandeUssd), mise en page comme
   AttestationReseau (certificat d'une page), générée par l'écran aux signatures.
   Numéro : attestations[0].reference (séquence kernel « 0084-28-09-2026 ») imprimé « 0084/ATT/USSD/ARCEP/2026 ».
-  Codes attribués : uniquement ceux dont codes[].codeAttribue est renseigné (saisi à l'Étude
-  technique), comme sur le rapport technique. Sans aucun code attribué, la rubrique 3 porte « Aucun
-  code attribué » et un bandeau rouge sous le titre signale la décision comme à ne pas signer.
+  Codes attribués : le tableau « Codes USSD à attribuer » saisi par le technicien à l'Étude
+  technique (attributions[] : format et code) ; pour un dossier antérieur, les codes[].codeAttribue
+  renseignés. Les mêmes que sur le rapport technique. Sans aucun code attribué, la rubrique 3 porte
+  « Aucun code attribué » et un bandeau rouge sous le titre signale la décision comme à ne pas signer.
   Le texte juridique et les signatures forment une seule bande : quand les services et le tarif
   sont longs, ils passent ensemble en page 2, avec le QR code.
   Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
@@ -570,9 +616,8 @@ def attestation():
     s = retirer(s, 'parameter', 'NOMS_SITES')
     s = retirer(s, 'subDataset', 'dsSites')
     s = retirer(s, 'subDataset', 'dsLiaisons')
-    s = inserer_avant(s, '\t<parameter ', sous_dataset('dsAttribues', [('rang', 'rang', 'java.lang.Integer'),
-                                                                         ('code', 'code', 'java.lang.String'),
-                                                                         ('demande', 'demande', 'java.lang.String')]))
+    s = inserer_avant(s, '\t<parameter ', sous_dataset('dsAttribues', [('format', 'format', 'java.lang.String'),
+                                                                         ('code', 'code', 'java.lang.String')]))
     s = inserer_avant(s, '\t<queryString', '''	<parameter name="DUREE_VALIDITE" class="java.lang.String" isForPrompting="false">
 		<parameterDescription><![CDATA[Durée de validité imprimée sur la décision.]]></parameterDescription>
 		<defaultValueExpression><![CDATA["Cinq (05) ans renouvelable, à compter de la date de signature"]]></defaultValueExpression>
@@ -582,7 +627,8 @@ def attestation():
     for v in ['typesLibelle', 'servicesLibelle', 'nombreSites', 'nombreLiaisons', 'nomsSites']:
         s = retirer(s, 'variable', v)
     s = un(s, '"$1/AUT/RP/ARCEP/$2"', '"$1/ATT/USSD/ARCEP/$2"')
-    s = avec_champs_et_variables(s, [V_NATURE_ACTIVITE, V_CODES_TRIES, V_NOMBRE_CODES, V_CODES_ATTRIBUES, V_NOMBRE_ATTRIBUES])
+    s = avec_champs_et_variables(s, [V_NATURE_ACTIVITE, V_CODES_TRIES_FORMAT, V_NOMBRE_CODES, V_CODES_ATTRIBUES,
+                                     V_NOMBRE_ATTRIBUES], CHAMP_ATTRIBUTIONS)
     tete, b, queue = bandes(s)
     assert len(b) == 7, len(b)
     titre = un(b[0], '"AUTORISATION D’ÉTABLISSEMENT ET D’EXPLOITATION\\nD’UN RÉSEAU PRIVÉ"', '"DÉCISION D’ATTRIBUTION\\nDE CODES USSD"')
@@ -608,8 +654,8 @@ def attestation():
              + aucun(25, 'Aucun code attribué n’est renseigné sur le dossier.', '$V{nombreAttribues} == 0')
              + table_codes(23, 'dsAttribues', '$V{codesAttribuesJson}', [
                  ('N°', 40, '$V{REPORT_COUNT}', 'Center', False),
-                 ('Code USSD attribué', 245, '$F{code} != null ? $F{code} : "—"', 'Center', True),
-                 ('Code sollicité (rang de préférence)', 246, '($F{demande} != null ? $F{demande} : "—") + ($F{rang} != null ? "  (" + $F{rang} + ")" : "")', 'Center', False),
+                 ('Format du code USSD', 245, '$F{format} != null && !$F{format}.trim().isEmpty() ? $F{format}.trim() : "—"', 'Center', False),
+                 ('Code USSD attribué', 246, '$F{code} != null ? $F{code} : "—"', 'Center', True),
              ], '$V{nombreAttribues} > 0'))
     legal = b[3]
     m = re.search(r'<textFieldExpression><!\[CDATA\["La présente autorisation.*?"\]\]></textFieldExpression>', legal, re.S)
