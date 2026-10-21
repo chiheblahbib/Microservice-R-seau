@@ -403,14 +403,20 @@ public class DemandeUssdService {
             manques.add("le taux d'utilisation doit etre compris entre 0 et 100 %");
         }
         // Les codes detenus, un par un : les compteurs ci-dessus s'en deduisent
-        // (codesDetenusDuServeur, deja passe). Chacun a la forme d'un code USSD et
-        // n'est declare qu'une fois.
+        // (codesDetenusDuServeur). Chacun a la forme d'un code USSD et n'est declare
+        // qu'une fois. Le controleur appelle cette methode AVANT que le service ne
+        // nettoie la liste : une ligne vide est donc ignoree ici, comme elle le sera.
         if (input.getCodesDejaAttribues() != null) {
             Set<String> detenus = new HashSet<>();
-            for (int i = 0; i < input.getCodesDejaAttribues().size(); i++) {
-                String code = input.getCodesDejaAttribues().get(i).getCode();
+            int rang = 0;
+            for (CodeUssdDejaAttribueDTO d : input.getCodesDejaAttribues()) {
+                String code = d == null ? null : normaliserCode(d.getCode());
+                if (code == null) {
+                    continue;
+                }
+                rang++;
                 if (!estCodeUssd(code)) {
-                    manques.add("le code deja attribue n" + (i + 1) + " : " + code
+                    manques.add("le code deja attribue n" + rang + " : " + code
                             + " n'est pas un code USSD (forme attendue : *123# ou *123*4#)");
                 } else if (!detenus.add(code)) {
                     manques.add("le code deja attribue " + code + " est declare deux fois");

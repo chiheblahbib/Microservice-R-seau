@@ -23,8 +23,10 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.function.Predicate;
 
 @Service
 @RequestScope
@@ -350,6 +352,45 @@ public class CurrentUser {
      * reverifie ici : init() l'a deja fait accepter au kernel par getCurrentUser.
      */
     private String nomDuJetonKeycloak() {
+        JsonNode claims = revendicationsDuJeton();
+        if (claims == null) {
+            return null;
+        }
+        String nom = claims.path("name").asText("").trim();
+        if (nom.isEmpty()) {
+            nom = (claims.path("given_name").asText("") + " " + claims.path("family_name").asText("")).trim();
+        }
+        return nom.isEmpty() ? null : nom;
+    }
+
+    /**
+     * Vrai si l'utilisateur a ce role : dans la liste `authority` que rend le kernel, sinon
+     * dans le jeton Keycloak de la requete (realm_access et resource_access). La casse est
+     * ignoree, et un prefixe « ROLE_ » aussi. Comme pour le nom, le jeton n'est pas reverifie
+     * ici : init() l'a deja fait accepter au kernel par getCurrentUser.
+     */
+    public boolean aLeRole(String role) {
+        if (role == null || role.isBlank()) {
+            return false;
+        }
+        String cherche = role.trim().toLowerCase();
+        Predicate<String> correspond = r -> r != null
+            && (r.trim().toLowerCase().equals(cherche) || r.trim().toLowerCase().equals("role_" + cherche));
+        if (authority != null && authority.stream().anyMatch(correspond)) {
+            return true;
+        }
+        JsonNode claims = revendicationsDuJeton();
+        if (claims == null) {
+            return false;
+        }
+        List<String> roles = new ArrayList<>();
+        claims.path("realm_access").path("roles").forEach(r -> roles.add(r.asText()));
+        claims.path("resource_access").forEach(client -> client.path("roles").forEach(r -> roles.add(r.asText())));
+        return roles.stream().anyMatch(correspond);
+    }
+
+    /** Les revendications du jeton Keycloak de la requete ; null s'il n'y en a pas de lisible. */
+    private JsonNode revendicationsDuJeton() {
         RequestAttributes req = RequestContextHolder.getRequestAttributes();
         if (!(req instanceof ServletRequestAttributes)) {
             return null;
@@ -364,12 +405,7 @@ public class CurrentUser {
             return null;
         }
         try {
-            JsonNode claims = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(parties[1]));
-            String nom = claims.path("name").asText("").trim();
-            if (nom.isEmpty()) {
-                nom = (claims.path("given_name").asText("") + " " + claims.path("family_name").asText("")).trim();
-            }
-            return nom.isEmpty() ? null : nom;
+            return new ObjectMapper().readTree(Base64.getUrlDecoder().decode(parties[1]));
         } catch (IllegalArgumentException | IOException e) {
             return null;
         }

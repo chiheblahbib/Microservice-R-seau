@@ -75,9 +75,12 @@ public class RegistreCodeUssdService {
                 attribues.add(new String[] {a.getCode(), a.getFormat()});
             }
         } else if (demande.getCodes() != null) {
+            // Un dossier ancien n'a qu'un format pour tous ses codes (formatCodes) ; sinon
+            // chaque ligne porte le sien.
+            boolean formatParLigne = demande.getCodes().stream().anyMatch(c -> estRenseigne(c.getFormat()));
             for (CodeUssd c : demande.getCodes()) {
                 attribues.add(new String[] {c.getCodeAttribue(),
-                        c.getFormat() != null ? c.getFormat() : demande.getFormatCodes()});
+                        formatParLigne ? c.getFormat() : demande.getFormatCodes()});
             }
         }
 
@@ -167,11 +170,13 @@ public class RegistreCodeUssdService {
         return registreCodeUssdRepository.findHors(demandeId == null ? -1L : demandeId);
     }
 
-    /** Vrai si l'utilisateur courant a le role du Chef Centre (casse ignoree). */
+    /**
+     * Vrai si l'utilisateur courant a le role du Chef Centre : liste du kernel, sinon jeton
+     * Keycloak (voir CurrentUser.aLeRole). Aucun service ne verifiait encore un role cote
+     * serveur : la forme exacte de la liste du kernel n'est pas connue.
+     */
     boolean estChefCentre() {
-        List<String> roles = currentUser.getAuthority();
-        return roles != null && roles.stream()
-                .anyMatch(r -> r != null && ROLE_GESTION.equalsIgnoreCase(r.trim()));
+        return currentUser.aLeRole(ROLE_GESTION);
     }
 
     private static boolean estRenseigne(String v) {
