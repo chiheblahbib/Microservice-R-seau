@@ -615,6 +615,10 @@ public class DemandeUssdService {
         if (nombre != null) {
             input.setNombreCodesSollicites(nombre);
         }
+        String formats = formatsDesCodes(input.getCodes());
+        if (formats != null) {
+            input.setFormatCodes(formats);
+        }
     }
 
     /** Meme regle pour les ecritures CRUD (save, update). */
@@ -623,6 +627,28 @@ public class DemandeUssdService {
         if (nombre != null) {
             dto.setNombreCodesSollicites(nombre);
         }
+        String formats = formatsDesCodes(dto.getCodes());
+        if (formats != null) {
+            dto.setFormatCodes(formats);
+        }
+    }
+
+    /**
+     * Les formats donnes code par code, reunis dans `formatCodes` : la decharge et le
+     * rapport technique impriment ce champ du dossier. Null s'il n'y en a aucun -- un
+     * dossier ancien garde alors le format saisi d'un bloc.
+     */
+    static String formatsDesCodes(List<CodeUssdDTO> codes) {
+        if (codes == null) {
+            return null;
+        }
+        String formats = codes.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(CodeUssdDTO::getFormat)
+                .filter(f -> f != null && !f.isBlank())
+                .distinct()
+                .collect(Collectors.joining(", "));
+        return formats.isEmpty() ? null : formats;
     }
 
     /** Rend le nombre de codes sollicites, ou null si la requete ne porte pas la liste. */
@@ -648,6 +674,7 @@ public class DemandeUssdService {
                 continue;
             }
             c.setCode(normaliserCode(c.getCode()));
+            c.setFormat(c.getFormat() == null || c.getFormat().trim().isEmpty() ? null : c.getFormat().trim());
             if (c.getCode() != null) {
                 nombre++;
             }

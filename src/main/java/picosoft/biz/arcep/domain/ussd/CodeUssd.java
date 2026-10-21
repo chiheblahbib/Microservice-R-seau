@@ -38,6 +38,14 @@ public class CodeUssd implements Serializable {
     @Column(name = "code")
     private String code;
 
+    /**
+     * Le format du code sollicite, tel que l'operateur le decrit (« *1XX# »,
+     * « code court a 3 chiffres »...). Texte libre : le formulaire n'en fixe pas
+     * la syntaxe. Donne code par code ; `formatCodes` du dossier les reunit.
+     */
+    @Column(name = "format")
+    private String format;
+
     /** Rang de preference : 1 pour le plus souhaite. */
     @Column(name = "rang")
     private Integer rang;

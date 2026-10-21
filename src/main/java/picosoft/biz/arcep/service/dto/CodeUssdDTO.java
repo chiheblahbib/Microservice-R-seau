@@ -19,6 +19,9 @@ public class CodeUssdDTO implements Serializable {
     /** Chaine : l'etoile et le diese font partie du code. */
     private String code;
 
+    /** Format du code sollicite, texte libre (« *1XX# »...). */
+    private String format;
+
     /** Rang de preference : 1 pour le plus souhaite. */
     private Integer rang;
 
