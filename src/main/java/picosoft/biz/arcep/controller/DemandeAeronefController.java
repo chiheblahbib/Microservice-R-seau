@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
 import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
@@ -19,11 +20,14 @@ import picosoft.biz.arcep.service.dto.DemandeAeronefDTO;
 import picosoft.biz.arcep.service.dto.DemandeAeronefInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeAeronefOutputDTO;
 
+import io.github.jhipster.service.filter.StringFilter;
+
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Dossier de reseau. Mince par construction : il resout l'AclClass
- * et delegue au service, comme les controleurs d'homologation.
+ * Dossier d'exploitation d'une station radioelectrique a bord d'un aeronef. Mince par construction : il resout l'AclClass et delegue au
+ * service, comme les controleurs d'homologation et du Reseau.
  */
 @RestController
 @RequestMapping("/api")
@@ -64,25 +68,118 @@ public class DemandeAeronefController {
         return ResponseEntity.ok(demandeAeronefService.update(id, dto));
     }
 
+    /**
+     * `search` est un RACCOURCI, pas une capacite nouvelle : le QueryService
+     * traduit deja `?search.contains=foo` en OU sur les colonnes principales. Ce
+     * parametre plat accepte `?search=foo` en plus, la forme d'homologation et du
+     * Reseau.
+     */
     @GetMapping("/demande-aeronefs")
     public ResponseEntity<Page<DemandeAeronefDTO>> getAll(DemandeAeronefCriteria criteria,
                                                                Pageable pageable,
-                                                               @RequestParam(value = "size", required = false) Integer size) {
+                                                               @RequestParam(value = "size", required = false) Integer size,
+                                                               @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
         return ResponseEntity.ok(demandeAeronefService.findAll(criteria, pageable, size));
     }
 
+    /** Le total, sans la page : le front s'en sert pour un compteur. */
+    @GetMapping("/demande-aeronefs/count")
+    public ResponseEntity<Long> countAll(DemandeAeronefCriteria criteria,
+                                         @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeAeronefQueryService.countByCriteria(criteria));
+    }
+
     /**
-     * Meme requete, restreinte aux dossiers que l'utilisateur courant a le droit de voir.
+     * Meme requete, restreinte aux dossiers que l'utilisateur courant a le droit de voir
+     * (ou, avec `uuid`, un autre employe : « Suivi de performance »).
      */
     @GetMapping("/demande-aeronefs/mine")
     public ResponseEntity<Page<DemandeAeronefDTO>> getMine(DemandeAeronefCriteria criteria,
                                                                 Pageable pageable,
                                                                 @RequestParam(value = "size", required = false) Integer size,
                                                                 @RequestParam(value = "masks", required = false) List<Integer> masks,
+                                                                @RequestParam(value = "search", required = false) String search,
                                                                 @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
         List<Integer> masquesEffectifs = (masks == null || masks.isEmpty()) ? List.of(1, 2, 4) : masks;
         return ResponseEntity.ok(demandeAeronefQueryService.findByCriteriaAcl(
                 criteria, pageable, size, sidsDe(uuid), masquesEffectifs));
+    }
+
+    @GetMapping("/demande-aeronefs/mine/count")
+    public ResponseEntity<Long> countMine(DemandeAeronefCriteria criteria,
+                                          @RequestParam(value = "masks", required = false) List<Integer> masks,
+                                          @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        List<Integer> masquesEffectifs = (masks == null || masks.isEmpty()) ? List.of(1, 2, 4) : masks;
+        return ResponseEntity.ok(demandeAeronefQueryService.countByCriteriaAcl(
+                criteria, currentUser.getSid(), masquesEffectifs));
+    }
+
+    // ------------------------------------------- les listes nommees d'ASI
+    //
+    // Elles n'ajoutent AUCUNE capacite : `/demande-aeronefs/mine?masks=...`
+    // fait deja exactement cela. Ce sont les NOMS qu'emploie homologation, et
+    // que le front d'ASI connait, comme au Reseau.
+    //
+    //   findAllDemandeAeronefs        -> masques 1, 2 et 4 (tout ce qu'on peut voir)
+    //   findAllDemandeAeronefsEncours -> masque 2 seul (les dossiers en cours)
+
+    @GetMapping("/findAllDemandeAeronefs")
+    public ResponseEntity<Page<DemandeAeronefDTO>> findAllDemandeAeronefs(
+            DemandeAeronefCriteria criteria, Pageable pageable,
+            @RequestParam(value = "size", required = false) Integer size,
+            @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeAeronefQueryService.findByCriteriaAcl(
+                criteria, pageable, size, currentUser.getSid(), masquesTous()));
+    }
+
+    @GetMapping("/findAllDemandeAeronefs/count")
+    public ResponseEntity<Long> countAllDemandeAeronefs(
+            DemandeAeronefCriteria criteria,
+            @RequestParam(value = "search", required = false) String search) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeAeronefQueryService.countByCriteriaAcl(
+                criteria, currentUser.getSid(), masquesTous()));
+    }
+
+    @GetMapping("/findAllDemandeAeronefsEncours")
+    public ResponseEntity<Page<DemandeAeronefDTO>> findAllDemandeAeronefsEncours(
+            DemandeAeronefCriteria criteria, Pageable pageable,
+            @RequestParam(value = "size", required = false) Integer size,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeAeronefQueryService.findByCriteriaAcl(
+                criteria, pageable, size, sidsDe(uuid), masquesEnCours()));
+    }
+
+    @GetMapping("/findAllDemandeAeronefsEncours/count")
+    public ResponseEntity<Long> countAllDemandeAeronefsEncours(
+            DemandeAeronefCriteria criteria,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "uuid", required = false) String uuid) {
+        appliquerRecherche(criteria, search);
+        return ResponseEntity.ok(demandeAeronefQueryService.countByCriteriaAcl(
+                criteria, sidsDe(uuid), masquesEnCours()));
+    }
+
+    /**
+     * Change l'etape du dossier et note qui le traite.
+     *
+     * En GET, comme chez homologation et au Reseau, bien que la methode ecrive :
+     * la forme est conservee pour que le front n'ait pas deux conventions.
+     */
+    @GetMapping("/updateStepDemandeAeronef")
+    public ResponseEntity<DemandeAeronefDTO> updateStep(
+            @RequestParam(value = "idDossier") Long idDossier,
+            @RequestParam(value = "step") Long step,
+            @RequestParam(value = "username") String username,
+            @RequestParam(value = "sid", required = false) String sid) {
+        return ResponseEntity.ok(demandeAeronefService.updateStep(idDossier, step, username, sid));
     }
 
     @GetMapping("/demande-aeronefs/{id}")
@@ -120,7 +217,7 @@ public class DemandeAeronefController {
     @PreAuthorize("hasAuthority(@kernelService.aeronef_role_canEditAeronef())")
     @PatchMapping("/submitDemandeAeronef")
     public DemandeAeronefOutputDTO submit(@RequestBody @Valid DemandeAeronefInputDTO input) throws Exception {
-        demandeAeronefService.exigerPourSoumission(input);
+        // La validation de depot est faite par le service, et seulement a la saisie.
         return demandeAeronefService.submit(input, aclClass());
     }
 
@@ -155,7 +252,6 @@ public class DemandeAeronefController {
      * L'ordre compte : les variables portent les roles, les sequences
      * alimentent la numerotation, et la classe s'appuie sur les deux.
      */
-
     @GetMapping("/initClassDemandeAeronef")
     public void initClassDemandeAeronef() {
         kernelService.initVaraible();
@@ -172,5 +268,37 @@ public class DemandeAeronefController {
             return kernelInterface.getSids(uuid);
         }
         return currentUser.getSid();
+    }
+
+    /**
+     * `search` est lu a la main (appliquerRecherche) : on l'ote du binding pour
+     * que `?search=foo` ne tente pas de construire un StringFilter depuis une
+     * chaine. Meme garde que HomologationController.initBinder.
+     */
+    @InitBinder
+    public void initBinder(WebDataBinder binder) {
+        if (binder.getTarget() instanceof DemandeAeronefCriteria) {
+            binder.setDisallowedFields("search");
+        }
+    }
+
+    private void appliquerRecherche(DemandeAeronefCriteria criteria, String search) {
+        if (search != null && !search.isBlank()) {
+            StringFilter sf = new StringFilter();
+            sf.setContains(search.trim());
+            criteria.setSearch(sf);
+        }
+    }
+
+    private List<Integer> masquesTous() {
+        List<Integer> m = new ArrayList<>();
+        m.add(1); m.add(2); m.add(4);
+        return m;
+    }
+
+    private List<Integer> masquesEnCours() {
+        List<Integer> m = new ArrayList<>();
+        m.add(2);
+        return m;
     }
 }

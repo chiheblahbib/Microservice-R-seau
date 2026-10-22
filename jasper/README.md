@@ -650,3 +650,60 @@ sans échec ni « null » imprimé : chaque décharge tient sur une page ; la fi
 dossier signé totalisent 3 100 000 FCFA (« trois millions cent mille francs CFA ») ; avec douze
 techniciens et trois qualités, le rapport passe sur deux pages et le titre de l'autorisation sur trois
 lignes ; un dossier sans qualité imprime « — » partout. Générés par `python outils/gen_installateur.py`.
+
+## Modèles Aéronef (Fréquences, 22/10/2026)
+
+Le dossier de station radioélectrique à bord d'un aéronef (`DemandeAeronef`, circuit
+`processAeronef`) est refait sur le Réseau, comme l'implantation et les installateurs : mêmes
+étapes, dépôt web, signature du Président du Conseil de Régulation, fiche de facturation à l'Étude
+technique et ordre de recette commun. Ses quatre modèles reprennent la mise en page des modèles
+Réseau.
+
+| Fichier | Nom du modèle au kernel | Produit par |
+|---|---|---|
+| `DechargeAeronef.jrxml` | `DechargeAeronef` | l'**événement** du même nom, sur « Accepter » de la Numérotation |
+| `RapportTechniqueAeronef.jrxml` | `RapportTechniqueAeronef` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `FicheFacturationAeronef.jrxml` | `FicheFacturationAeronef` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `AttestationAeronef.jrxml` | `AttestationAeronef` | l'écran du dossier (`detail-aeronef`), aux signatures |
+
+L'ordre de recette est l'événement `OrdreRecetteAeronef`, relié au modèle commun
+`OrdreRecetteDrrrsTousTypes`, qui imprime déjà l'intitulé du formulaire et la désignation des frais
+de ce type (vérifié sur les six exemples). Les modèles se déclarent au kernel comme ceux du Réseau :
+PDF, mêmes trois ressources (`arcepLogo`, `RGUTJ`, `logo-arcep-1`), événements sur la classe
+`DemandeAeronef`.
+
+**Frais : la rubrique 9 du formulaire.** Frais de dossier de 200 000 FCFA « par aéronef », sans
+redevance : un forfait, arrêté au dépôt d'après le référentiel (`FRAIS_DOSSIER_DRRRS` / `AERONEF`, à
+créer avec ce montant), ajustable à l'Étude technique avec un motif (`commentaireFrais`). Le back pose
+`codeNatureFraisDossier` (code comptable `FRAIS_DOSSIER_DRRRS`) sur `data` à l'Étude et à l'Ordre de
+recette ; la fiche compose sa ligne unique, « Frais de dossier — station radioélectrique à bord d’un
+aéronef », celle de l'ordre de recette commun.
+
+Données propres à l'aéronef (racine : `DemandeAeronefOutputDTO`) :
+
+- la demande : `natureDemande` (et `referenceAutorisationAnterieure` d'un renouvellement),
+  l'appareil `immatriculationAeronef`, la situation antérieure `possedaitAeronefRadio` (au rapport),
+  la restriction de parcours `restrictionParcours` (IFR ou FR), le trafic à écouler (`traficVoix`,
+  `traficDonnees`, `traficAutres` et `traficAutresPrecision`, `traficNational`,
+  `traficInternational` : « Voix, Données — trafic national et international ») ;
+- les équipements de bord `equipements[]` (`designation`, `marque`, `typeMateriel`, `puissance`,
+  `bandesFrequences`) : un tableau au rapport et à l'autorisation (même composant que les sites du
+  Réseau), leur nombre à la décharge ;
+- l'autorisation s'intitule « AUTORISATION D’EXPLOITATION DE STATION RADIOÉLECTRIQUE À BORD D’UN
+  AÉRONEF » ; elle est rangée sur le dossier, d'où son numéro `attestations[0].reference`, imprimé
+  « 0061/AUT/AER/ARCEP/2026 ». Quand la conclusion de l'étude commence par « Avis défavorable », un
+  bandeau rouge la signale comme à ne pas signer en l'état. Les vérifications de l'ancien écran
+  (`verifications[]`) ne sont pas imprimées.
+
+**À faire valider par le métier** : le titre, le format du numéro (`AUT/AER`), le texte juridique
+proposé (loi n°026/2018 ; aéronef et équipements désignés ; trafic et restriction de parcours ;
+modification soumise à nouvelle demande ; règles du service mobile aéronautique ; incessible ;
+retrait possible) et la durée de validité (`DUREE_VALIDITE`, « Cinq (05) ans renouvelable », reprise
+du Réseau faute de mention au formulaire).
+
+Vérifié avec JasperReports 6.21.2 sur six exemples (`exemples/aeronef/`), dans les trois modes, sans
+échec ni « null » imprimé : un dossier courant et un dossier signé tiennent sur une page pour les
+quatre modèles, la fiche et l'ordre de recette du dossier signé totalisant 200 000 FCFA (« deux cent
+mille francs CFA ») ; avec quatorze équipements, le rapport et l'autorisation passent sur deux pages,
+l'en-tête du tableau répété, la conclusion restant avec les visas et le texte juridique avec les
+signatures ; un dossier sans données imprime « — » partout. Générés par `python outils/gen_aeronef.py`.

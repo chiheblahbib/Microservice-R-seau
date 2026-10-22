@@ -18,6 +18,12 @@ import picosoft.biz.arcep.service.dto.DemandeAeronefOutputDTO;
         nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public abstract class DemandeAeronefOutputMapper implements EntityMapper<DemandeAeronefOutputDTO, DemandeAeronef> {
 
+    /**
+     * agentDecision et codeNatureFraisDossier n'existent pas sur l'entite : le
+     * service les pose avant chaque decision, comme DemandeUssdOutputMapper.
+     */
+    @Mapping(target = "agentDecision", ignore = true)
+    @Mapping(target = "codeNatureFraisDossier", ignore = true)
     public abstract DemandeAeronefOutputDTO toDto(DemandeAeronef demandeAeronef);
 
     public abstract DemandeAeronef toEntity(DemandeAeronefOutputDTO dto);

@@ -102,13 +102,16 @@ public class DemandeAeronef extends Auditable implements Serializable {
     private String approvedBy;
 
     /**
-     * Compare tel quel par les passerelles du circuit : ${data.statutDossier == 'soumis'}.
-     * Chaine et non enumeration, pour s'aligner sur Asi et sur les diagrammes
-     * deployes, qui testent des chaines nues. La valeur est posee par le front.
+     * Pose par le front (« soumis »). Chaine et non enumeration, comme chez Asi.
+     * Le circuit refait sur processReseau (22/10/2026) ne le teste plus.
      */
     @Column(name = "statut_dossier")
     private String statutDossier;
 
+    /**
+     * Pose par le front (« COMMERCE »). Le circuit refait sur processReseau ne le
+     * teste plus : tout dossier passe par la signature du President.
+     */
     @Column(name = "type_dossier")
     private String typeDossier;
 
@@ -179,21 +182,39 @@ public class DemandeAeronef extends Auditable implements Serializable {
     @Column(name = "reference_autorisation_anterieure")
     private String referenceAutorisationAnterieure;
 
+    /**
+     * Conclusion de l'Etude Technique, saisie par le technicien et envoyee avec sa
+     * decision « Pour Validation ». Le rapport technique la lit dans `data` : il est
+     * produit par l'evenement kernel RapportTechniqueAeronef sur cette transition.
+     * Meme champ que DemandeReseau.conclusion et DemandeUssd.conclusion.
+     */
+    @Column(name = "conclusion", length = 4000)
+    private String conclusion;
+
     // ---------------------------- rubrique 9 ----------------------------
 
     /**
-     * Frais de dossier retenus, en FCFA.
+     * Frais de dossier retenus, en FCFA : « par aeronef, deux cent mille (200 000)
+     * francs CFA » a la rubrique 9 du formulaire. Un dossier vise un seul appareil.
      *
      * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le bareme
      * evolue, et un dossier instruit l'an dernier doit continuer d'afficher le
-     * montant qui lui a ete reclame. La valeur est calculee au depot d'apres
-     * RefTarif et les types de reseaux declares.
+     * montant qui lui a ete reclame. La valeur est arretee au depot d'apres le
+     * referentiel (FRAIS_DOSSIER_DRRRS, cle AERONEF).
      */
     @Column(name = "frais_dossier", precision = 12, scale = 2)
     private BigDecimal fraisDossier;
 
     @Column(name = "devise_frais")
     private String deviseFrais;
+
+    /**
+     * Le motif d'un ajustement des frais de dossier, saisi a l'Etude technique par
+     * l'agent habilite (particulier_frais_facturation), comme au Reseau. Vide tant
+     * que le montant arrete au depot n'a pas ete modifie.
+     */
+    @Column(name = "commentaire_frais", columnDefinition = "text")
+    private String commentaireFrais;
 
     // ------------------------------------------------------------------
     // Le titulaire porte la FK, comme Client le fait pour Asi et pour la
@@ -235,12 +256,13 @@ public class DemandeAeronef extends Auditable implements Serializable {
     private List<VerificationControle> verifications;
 
     /**
-     * Le rapport d'instruction, un par dossier.
+     * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * DISTINCT des verifications ci-dessus, et non leur remplacant : celles-ci
-     * sont un journal de controles, rubrique 7 de l'imprime ; celui-la est la
-     * conclusion de l'instruction, qui ne vient d'aucune rubrique. Voir
-     * RapportTechnique.
+     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau (22/10/2026),
+     * le rapport technique est le PDF que produit l'evenement RapportTechniqueAeronef
+     * a partir de `conclusion`, comme a l'USSD. La relation est gardee pour les
+     * dossiers anterieurs et pour ne pas toucher a l'entite RapportTechnique, que
+     * d'autres types emploient.
      */
     @OneToOne(mappedBy = "demandeAeronef", fetch = FetchType.LAZY,
               cascade = {CascadeType.PERSIST, CascadeType.MERGE})
