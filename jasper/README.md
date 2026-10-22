@@ -517,3 +517,53 @@ dossier minimal, en trois modes, sans échec ; montants éprouvés : 50 000, 71,
 
 Les dossiers déjà engagés gardent la version de circuit sous laquelle ils ont démarré : fiche à
 l'Ordre de recette, sans ordre de recette.
+
+## Modèles Implantation (Réseaux & Infrastructures, 21/10/2026)
+
+Le dossier d'implantation de station radioélectrique (`DemandeImplantation`, circuit
+`processImplantation`) est refait sur le Réseau, comme les six types de la Numérotation : mêmes
+étapes, dépôt web, signature du Président du Conseil de Régulation, fiche de facturation à l'Étude
+technique et ordre de recette commun. Ses quatre modèles reprennent la mise en page des modèles
+Réseau.
+
+| Fichier | Nom du modèle au kernel | Produit par |
+|---|---|---|
+| `DechargeImplantation.jrxml` | `DechargeImplantation` | l'**événement** du même nom, sur « Accepter » de la Numérotation |
+| `RapportTechniqueImplantation.jrxml` | `RapportTechniqueImplantation` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `FicheFacturationImplantation.jrxml` | `FicheFacturationImplantation` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `AttestationImplantation.jrxml` | `AttestationImplantation` | l'écran du dossier (`detail-implantation-station`), aux signatures |
+
+L'ordre de recette est l'événement `OrdreRecetteImplantation`, relié au modèle commun
+`OrdreRecetteDrrrs`. Les modèles se déclarent au kernel comme ceux du Réseau : PDF, mêmes trois
+ressources (`arcepLogo`, `RGUTJ`, `logo-arcep-1`), événements sur la classe `DemandeImplantation`.
+Type neuf, la fiche n'a pas d'ancien modèle : un seul nom, sans « Forfait ».
+
+Données propres à l'implantation (racine : `DemandeImplantationOutputDTO`) :
+
+- la station, dans `station` : `natureImplantation`, `typeStation`, `typeTrafic` et `natureTrafic`
+  (« Voix, trafic national »), le support (`natureSupport`, `hauteurSupport`, `hauteurTotale`),
+  l'antenne (`typeAntenne`, `positionnement`) et l'installateur (`installateurRaisonSociale`,
+  `installateurIdentite`) ;
+- le site, dans `station.siteImplantation` : imprimé dans le **tableau des sites du Réseau** (sous-jeu
+  `dsSites`), sur une ligne recomposée champ par champ — la source JSON de Jasper lit un objet comme un
+  texte vide —, `villeQuartier` tenant la colonne Ville. Le rapport y ajoute les contraintes du site
+  (établissements sensibles, zones réglementées, pylône à moins de 500 m) ;
+- les fréquences, `station.frequences[]` (`sens`, `frequenceCentraleMhz`, `bandeMhz`, `zoneServiceKm`,
+  `parWatts`) : un tableau au rapport et à l'autorisation, leur nombre à la décharge ;
+- la fiche a pour ligne par défaut « Frais de dossier — autorisation d’implantation de station
+  radioélectrique » ;
+- l'autorisation s'intitule « AUTORISATION D’IMPLANTATION DE STATION RADIOÉLECTRIQUE » ; elle est
+  rangée sur la station du dossier, d'où son numéro `station.attestations[0].reference`, imprimé
+  « 0045/AUT/IMPL/ARCEP/2026 ». Quand la conclusion de l'étude commence par « Avis défavorable », un
+  bandeau rouge la signale comme à ne pas signer en l'état.
+
+**À faire valider par le métier** : le titre, le format du numéro (`AUT/IMPL`), le texte juridique
+proposé (loi n°026/2018 ; station, site et fréquences désignés ; modification soumise à nouvelle
+demande ; exposition du public ; incessible ; retrait possible) et la durée de validité
+(`DUREE_VALIDITE`, « Cinq (05) ans renouvelable »).
+
+Vérifié avec JasperReports 6.21.2 sur six exemples (`exemples/implantation/`), dans les trois modes,
+sans échec ni « null » imprimé : un dossier courant et un dossier signé tiennent sur une page pour les
+quatre modèles ; avec douze fréquences, la conclusion reste avec les visas et le texte juridique avec
+les signatures ; un dossier sans station imprime « — » partout. Générés par
+`python outils/gen_implantation.py`.

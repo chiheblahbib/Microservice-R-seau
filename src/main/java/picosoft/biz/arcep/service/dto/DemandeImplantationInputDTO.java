@@ -9,6 +9,7 @@ import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.domain.implantation.enumeration.*;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -45,6 +46,19 @@ public class DemandeImplantationInputDTO implements Serializable {
 
 
     private String typeDossier;
+
+    /** Conclusion de l'Etude Technique, envoyee avec « Pour Validation ». */
+    private String conclusion;
+
+    /**
+     * Arretes par le service au depot, d'apres le referentiel. A l'Etude
+     * technique, l'agent habilite peut les ajuster, avec un motif.
+     */
+    private BigDecimal fraisDossier;
+
+    private String deviseFrais;
+
+    private String commentaireFrais;
 
     private ClientDTO client;
 

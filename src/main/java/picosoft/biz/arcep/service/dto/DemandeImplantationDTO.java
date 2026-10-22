@@ -8,6 +8,7 @@ import lombok.Setter;
 import picosoft.biz.arcep.domain.implantation.enumeration.*;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.List;
 import java.time.ZonedDateTime;
 import java.util.UUID;
@@ -51,6 +52,16 @@ public class DemandeImplantationDTO implements Serializable {
 
 
     private String typeDossier;
+
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
+    private BigDecimal fraisDossier;
+
+    private String deviseFrais;
+
+    /** Motif d'un ajustement des frais de dossier, saisi a l'Etude technique. */
+    private String commentaireFrais;
 
     private ClientDTO client;
 

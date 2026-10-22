@@ -1,0 +1,1148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+  AttestationImplantation : autorisation d'implantation de station radioélectrique (DRRRS,
+  DemandeImplantation), mise en page comme AttestationReseau (certificat d'une page), générée par
+  l'écran aux signatures.
+  Numéro : station.attestations[0].reference (séquence kernel « 0084-28-09-2026 ») imprimé
+  « 0084/AUT/IMPL/ARCEP/2026 » : l'autorisation est rangée sur la station du dossier.
+  Objet (nature de l'implantation, station, trafic), station (support, antenne), site
+  d'implantation (tableau des sites du Réseau, une ligne) et fréquences. Quand la conclusion de
+  l'étude technique est un avis défavorable, un bandeau rouge sous le titre signale la décision
+  comme à ne pas signer.
+  Le texte juridique et les signatures forment une seule bande : quand le dossier est long, ils
+  passent ensemble en page 2, avec le QR code.
+  Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
+  et signatureChefCentre.
+  Paramètres facultatifs : DATE_SIGNATURE, DUREE_VALIDITE, FUSEAU_HORAIRE, LIBELLES.
+  Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.
+-->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="AttestationImplantation" pageWidth="595" pageHeight="842" whenNoDataType="AllSectionsNoDetail" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="10" bottomMargin="10" uuid="3f4b8663-3e08-5db6-b21a-b6518f6d874b">
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="One Empty Record"/>
+	<property name="net.sf.jasperreports.awt.ignore.missing.font" value="true"/>
+	<style name="Base" isDefault="true" fontName="Arial" fontSize="8"/>
+	<style name="Section" mode="Opaque" backcolor="#F2F2F2" vTextAlign="Middle" fontName="Arial" fontSize="8" isBold="true">
+		<box leftPadding="12">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Libelle" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="10" bottomPadding="3" rightPadding="4">
+			<bottomPen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Valeur" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="10" bottomPadding="3" rightPadding="6">
+			<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+			<bottomPen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Entete" mode="Opaque" backcolor="#F2F2F2" hTextAlign="Center" vTextAlign="Middle" fontName="Arial" fontSize="7" isBold="true">
+		<box topPadding="2" leftPadding="2" bottomPadding="2" rightPadding="2">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<style name="Cellule" hTextAlign="Center" vTextAlign="Middle" fontName="Arial" fontSize="8">
+		<box topPadding="3" leftPadding="3" bottomPadding="3" rightPadding="3">
+			<pen lineWidth="1.0" lineColor="#BFC9D1"/>
+		</box>
+	</style>
+	<subDataset name="dsSites" uuid="2736b1b6-a94f-5213-9446-203f2bd8cbeb">
+		<field name="nomSite" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="nomSite"/>
+			<fieldDescription><![CDATA[nomSite]]></fieldDescription>
+		</field>
+		<field name="province" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="province"/>
+			<fieldDescription><![CDATA[province]]></fieldDescription>
+		</field>
+		<field name="ville" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="ville"/>
+			<fieldDescription><![CDATA[ville]]></fieldDescription>
+		</field>
+		<field name="latitudeSens" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="latitudeSens"/>
+			<fieldDescription><![CDATA[latitudeSens]]></fieldDescription>
+		</field>
+		<field name="latitudeDegres" class="java.lang.Integer">
+			<property name="net.sf.jasperreports.json.field.expression" value="latitudeDegres"/>
+			<fieldDescription><![CDATA[latitudeDegres]]></fieldDescription>
+		</field>
+		<field name="latitudeMinutes" class="java.lang.Integer">
+			<property name="net.sf.jasperreports.json.field.expression" value="latitudeMinutes"/>
+			<fieldDescription><![CDATA[latitudeMinutes]]></fieldDescription>
+		</field>
+		<field name="latitudeSecondes" class="java.lang.Double">
+			<property name="net.sf.jasperreports.json.field.expression" value="latitudeSecondes"/>
+			<fieldDescription><![CDATA[latitudeSecondes]]></fieldDescription>
+		</field>
+		<field name="longitudeSens" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="longitudeSens"/>
+			<fieldDescription><![CDATA[longitudeSens]]></fieldDescription>
+		</field>
+		<field name="longitudeDegres" class="java.lang.Integer">
+			<property name="net.sf.jasperreports.json.field.expression" value="longitudeDegres"/>
+			<fieldDescription><![CDATA[longitudeDegres]]></fieldDescription>
+		</field>
+		<field name="longitudeMinutes" class="java.lang.Integer">
+			<property name="net.sf.jasperreports.json.field.expression" value="longitudeMinutes"/>
+			<fieldDescription><![CDATA[longitudeMinutes]]></fieldDescription>
+		</field>
+		<field name="longitudeSecondes" class="java.lang.Double">
+			<property name="net.sf.jasperreports.json.field.expression" value="longitudeSecondes"/>
+			<fieldDescription><![CDATA[longitudeSecondes]]></fieldDescription>
+		</field>
+		<field name="altitude" class="java.lang.Double">
+			<property name="net.sf.jasperreports.json.field.expression" value="altitude"/>
+			<fieldDescription><![CDATA[altitude]]></fieldDescription>
+		</field>
+		<field name="description" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="description"/>
+			<fieldDescription><![CDATA[description]]></fieldDescription>
+		</field>
+	</subDataset>
+	<subDataset name="dsFrequences" uuid="26f22b7d-08e9-5fd9-82cf-683c29374784">
+		<field name="sens" class="java.lang.String">
+			<property name="net.sf.jasperreports.json.field.expression" value="sens"/>
+			<fieldDescription><![CDATA[sens]]></fieldDescription>
+		</field>
+		<field name="frequenceCentraleMhz" class="java.lang.Double">
+			<property name="net.sf.jasperreports.json.field.expression" value="frequenceCentraleMhz"/>
+			<fieldDescription><![CDATA[frequenceCentraleMhz]]></fieldDescription>
+		</field>
+		<field name="bandeMhz" class="java.lang.Double">
+			<property name="net.sf.jasperreports.json.field.expression" value="bandeMhz"/>
+			<fieldDescription><![CDATA[bandeMhz]]></fieldDescription>
+		</field>
+		<field name="zoneServiceKm" class="java.lang.Double">
+			<property name="net.sf.jasperreports.json.field.expression" value="zoneServiceKm"/>
+			<fieldDescription><![CDATA[zoneServiceKm]]></fieldDescription>
+		</field>
+		<field name="parWatts" class="java.lang.Double">
+			<property name="net.sf.jasperreports.json.field.expression" value="parWatts"/>
+			<fieldDescription><![CDATA[parWatts]]></fieldDescription>
+		</field>
+	</subDataset>
+	<parameter name="arcepLogo" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « arcepLogo » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="RGUTJ" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « RGUTJ » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="logo-arcep-1" class="java.io.InputStream">
+		<parameterDescription><![CDATA[Ressource « logo-arcep-1 » du modèle au kernel (même fichier que les modèles ASI).]]></parameterDescription>
+	</parameter>
+	<parameter name="FUSEAU_HORAIRE" class="java.lang.String" isForPrompting="false">
+		<parameterDescription><![CDATA[Fuseau dans lequel les dates et heures sont imprimées.]]></parameterDescription>
+		<defaultValueExpression><![CDATA["Africa/Libreville"]]></defaultValueExpression>
+	</parameter>
+	<parameter name="LIBELLES" class="java.util.Map" isForPrompting="false">
+		<parameterDescription><![CDATA[Libellés des énumérations du dossier d’implantation (repris de implantation-vocabulaire.ts côté front).]]></parameterDescription>
+		<defaultValueExpression><![CDATA[java.util.stream.Stream.of(new String[][] {
+	{"NOUVELLE", "Nouvelle implantation"},
+	{"DELOCALISATION", "Délocalisation"},
+	{"MODIFICATION", "Modification"},
+	{"PARTAGE_INFRASTRUCTURE", "Partage d’infrastructure"},
+	{"STATION_BASE", "Station de base"},
+	{"FAISCEAU_HERTZIEN", "Faisceau hertzien"},
+	{"FIXE_SATELLITE", "Fixe par satellite"},
+	{"RADIODIFFUSION", "Radiodiffusion"},
+	{"VOIX", "Voix"},
+	{"INTERNET", "Internet"},
+	{"DONNEES", "Données"},
+	{"NATIONAL", "national"},
+	{"INTERNATIONAL", "international"},
+	{"PYLONE", "Pylône"},
+	{"MAT_SUR_PYLONE", "Mât sur pylône"},
+	{"CHATEAU_EAU", "Château d’eau"},
+	{"IMMEUBLE", "Immeuble"},
+	{"PARABOLE", "Parabole"},
+	{"YAGI", "Yagi"},
+	{"DIPOLE", "Dipôle"},
+	{"CIERGE", "Cierge"},
+	{"TROMBONE", "Trombone"},
+	{"EXTERIEURE", "extérieure"},
+	{"INTERIEURE", "intérieure"},
+	{"EMISSION", "Émission"},
+	{"RECEPTION", "Réception"},
+	{"AUTRE", "Autre"},
+	{"COMPANY", "Société"},
+	{"INDIVIDUAL", "Particulier"}
+}).collect(java.util.stream.Collectors.toMap(e -> e[0], e -> e[1]))]]></defaultValueExpression>
+	</parameter>
+	<parameter name="DATE_SIGNATURE" class="java.util.Date" isForPrompting="false">
+		<parameterDescription><![CDATA[Date imprimée après « Le : ». Vide : date de génération.]]></parameterDescription>
+	</parameter>
+	<parameter name="DUREE_VALIDITE" class="java.lang.String" isForPrompting="false">
+		<parameterDescription><![CDATA[Durée de validité imprimée sur l’autorisation.]]></parameterDescription>
+		<defaultValueExpression><![CDATA["Cinq (05) ans renouvelable, à compter de la date de signature"]]></defaultValueExpression>
+	</parameter>
+	<queryString language="json">
+		<![CDATA[]]>
+	</queryString>
+	<field name="reference" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="reference"/>
+		<fieldDescription><![CDATA[reference]]></fieldDescription>
+	</field>
+	<field name="sendedDate" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="sendedDate"/>
+		<fieldDescription><![CDATA[sendedDate]]></fieldDescription>
+	</field>
+	<field name="createdDate" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="createdDate"/>
+		<fieldDescription><![CDATA[createdDate]]></fieldDescription>
+	</field>
+	<field name="fraisDossier" class="java.math.BigDecimal">
+		<property name="net.sf.jasperreports.json.field.expression" value="fraisDossier"/>
+		<fieldDescription><![CDATA[fraisDossier]]></fieldDescription>
+	</field>
+	<field name="deviseFrais" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="deviseFrais"/>
+		<fieldDescription><![CDATA[deviseFrais]]></fieldDescription>
+	</field>
+	<field name="clientType" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.clientType"/>
+		<fieldDescription><![CDATA[client.clientType]]></fieldDescription>
+	</field>
+	<field name="company" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.company"/>
+		<fieldDescription><![CDATA[client.company]]></fieldDescription>
+	</field>
+	<field name="clientName" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.clientName"/>
+		<fieldDescription><![CDATA[client.clientName]]></fieldDescription>
+	</field>
+	<field name="tradeRegisterNumber" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.tradeRegisterNumber"/>
+		<fieldDescription><![CDATA[client.tradeRegisterNumber]]></fieldDescription>
+	</field>
+	<field name="address" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.address"/>
+		<fieldDescription><![CDATA[client.address]]></fieldDescription>
+	</field>
+	<field name="phone" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.phone"/>
+		<fieldDescription><![CDATA[client.phone]]></fieldDescription>
+	</field>
+	<field name="email" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="client.email"/>
+		<fieldDescription><![CDATA[client.email]]></fieldDescription>
+	</field>
+	<field name="applicantName" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.applicantName"/>
+		<fieldDescription><![CDATA[applicant.applicantName]]></fieldDescription>
+	</field>
+	<field name="qualification" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.qualification"/>
+		<fieldDescription><![CDATA[applicant.qualification]]></fieldDescription>
+	</field>
+	<field name="nationality" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.nationality"/>
+		<fieldDescription><![CDATA[applicant.nationality]]></fieldDescription>
+	</field>
+	<field name="nationalityComplet" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.nationalityComplet"/>
+		<fieldDescription><![CDATA[applicant.nationalityComplet]]></fieldDescription>
+	</field>
+	<field name="applicantAddress" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.address"/>
+		<fieldDescription><![CDATA[applicant.address]]></fieldDescription>
+	</field>
+	<field name="applicantPhone" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.phone"/>
+		<fieldDescription><![CDATA[applicant.phone]]></fieldDescription>
+	</field>
+	<field name="applicantEmail" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="applicant.email"/>
+		<fieldDescription><![CDATA[applicant.email]]></fieldDescription>
+	</field>
+	<field name="assignee" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="assignee"/>
+		<fieldDescription><![CDATA[assignee]]></fieldDescription>
+	</field>
+	<field name="agentDecision" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="agentDecision"/>
+		<fieldDescription><![CDATA[agentDecision]]></fieldDescription>
+	</field>
+	<field name="traitedBy" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="traitedBy"/>
+		<fieldDescription><![CDATA[traitedBy]]></fieldDescription>
+	</field>
+	<field name="agentTechnique" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="agentTechnique"/>
+		<fieldDescription><![CDATA[agentTechnique]]></fieldDescription>
+	</field>
+	<field name="referenceAttestation" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.attestations[0].reference"/>
+		<fieldDescription><![CDATA[station.attestations[0].reference]]></fieldDescription>
+	</field>
+	<field name="dateAttestation" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.attestations[0].sysdateCreated"/>
+		<fieldDescription><![CDATA[station.attestations[0].sysdateCreated]]></fieldDescription>
+	</field>
+	<field name="signaturePresidence" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signaturePresidence"/>
+		<fieldDescription><![CDATA[signaturePresidence]]></fieldDescription>
+	</field>
+	<field name="signatureDirecteurCommerce" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureDirecteurCommerce"/>
+		<fieldDescription><![CDATA[signatureDirecteurCommerce]]></fieldDescription>
+	</field>
+	<field name="signatureChefCentre" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureChefCentre"/>
+		<fieldDescription><![CDATA[signatureChefCentre]]></fieldDescription>
+	</field>
+	<field name="natureImplantation" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.natureImplantation"/>
+		<fieldDescription><![CDATA[station.natureImplantation]]></fieldDescription>
+	</field>
+	<field name="typeStation" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.typeStation"/>
+		<fieldDescription><![CDATA[station.typeStation]]></fieldDescription>
+	</field>
+	<field name="typeTrafic" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.typeTrafic"/>
+		<fieldDescription><![CDATA[station.typeTrafic]]></fieldDescription>
+	</field>
+	<field name="natureTrafic" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.natureTrafic"/>
+		<fieldDescription><![CDATA[station.natureTrafic]]></fieldDescription>
+	</field>
+	<field name="natureSupport" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.natureSupport"/>
+		<fieldDescription><![CDATA[station.natureSupport]]></fieldDescription>
+	</field>
+	<field name="hauteurSupport" class="java.lang.Double">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.hauteurSupport"/>
+		<fieldDescription><![CDATA[station.hauteurSupport]]></fieldDescription>
+	</field>
+	<field name="hauteurTotale" class="java.lang.Double">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.hauteurTotale"/>
+		<fieldDescription><![CDATA[station.hauteurTotale]]></fieldDescription>
+	</field>
+	<field name="typeAntenne" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.typeAntenne"/>
+		<fieldDescription><![CDATA[station.typeAntenne]]></fieldDescription>
+	</field>
+	<field name="positionnement" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.positionnement"/>
+		<fieldDescription><![CDATA[station.positionnement]]></fieldDescription>
+	</field>
+	<field name="installateurType" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.installateurType"/>
+		<fieldDescription><![CDATA[station.installateurType]]></fieldDescription>
+	</field>
+	<field name="installateurRaisonSociale" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.installateurRaisonSociale"/>
+		<fieldDescription><![CDATA[station.installateurRaisonSociale]]></fieldDescription>
+	</field>
+	<field name="installateurIdentite" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.installateurIdentite"/>
+		<fieldDescription><![CDATA[station.installateurIdentite]]></fieldDescription>
+	</field>
+	<field name="siteNom" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.nomSite"/>
+		<fieldDescription><![CDATA[station.siteImplantation.nomSite]]></fieldDescription>
+	</field>
+	<field name="siteProvince" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.province"/>
+		<fieldDescription><![CDATA[station.siteImplantation.province]]></fieldDescription>
+	</field>
+	<field name="siteVille" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.villeQuartier"/>
+		<fieldDescription><![CDATA[station.siteImplantation.villeQuartier]]></fieldDescription>
+	</field>
+	<field name="siteDepartement" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.departementCantonVillage"/>
+		<fieldDescription><![CDATA[station.siteImplantation.departementCantonVillage]]></fieldDescription>
+	</field>
+	<field name="siteLatitudeSens" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.latitudeSens"/>
+		<fieldDescription><![CDATA[station.siteImplantation.latitudeSens]]></fieldDescription>
+	</field>
+	<field name="siteLatitudeDegres" class="java.lang.Integer">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.latitudeDegres"/>
+		<fieldDescription><![CDATA[station.siteImplantation.latitudeDegres]]></fieldDescription>
+	</field>
+	<field name="siteLatitudeMinutes" class="java.lang.Integer">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.latitudeMinutes"/>
+		<fieldDescription><![CDATA[station.siteImplantation.latitudeMinutes]]></fieldDescription>
+	</field>
+	<field name="siteLatitudeSecondes" class="java.lang.Double">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.latitudeSecondes"/>
+		<fieldDescription><![CDATA[station.siteImplantation.latitudeSecondes]]></fieldDescription>
+	</field>
+	<field name="siteLongitudeSens" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.longitudeSens"/>
+		<fieldDescription><![CDATA[station.siteImplantation.longitudeSens]]></fieldDescription>
+	</field>
+	<field name="siteLongitudeDegres" class="java.lang.Integer">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.longitudeDegres"/>
+		<fieldDescription><![CDATA[station.siteImplantation.longitudeDegres]]></fieldDescription>
+	</field>
+	<field name="siteLongitudeMinutes" class="java.lang.Integer">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.longitudeMinutes"/>
+		<fieldDescription><![CDATA[station.siteImplantation.longitudeMinutes]]></fieldDescription>
+	</field>
+	<field name="siteLongitudeSecondes" class="java.lang.Double">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.longitudeSecondes"/>
+		<fieldDescription><![CDATA[station.siteImplantation.longitudeSecondes]]></fieldDescription>
+	</field>
+	<field name="siteAltitude" class="java.lang.Double">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.siteImplantation.altitude"/>
+		<fieldDescription><![CDATA[station.siteImplantation.altitude]]></fieldDescription>
+	</field>
+	<field name="frequences" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.frequences"/>
+		<fieldDescription><![CDATA[station.frequences]]></fieldDescription>
+	</field>
+	<field name="conclusion" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="conclusion"/>
+		<fieldDescription><![CDATA[conclusion]]></fieldDescription>
+	</field>
+	<variable name="titulaire" class="java.lang.String">
+		<variableExpression><![CDATA[$F{company} != null && !$F{company}.trim().isEmpty() ? $F{company} : $F{clientName}]]></variableExpression>
+	</variable>
+	<variable name="numeroAutorisation" class="java.lang.String">
+		<variableExpression><![CDATA[$F{referenceAttestation} == null ? "……………"
+: $F{referenceAttestation}.matches("\\d+-\\d{2}-\\d{2}-\\d{4}")
+  ? $F{referenceAttestation}.replaceAll("^(\\d+)-\\d{2}-\\d{2}-(\\d{4})$", "$1/AUT/IMPL/ARCEP/$2")
+  : $F{referenceAttestation}]]></variableExpression>
+	</variable>
+	<variable name="dateSignature" class="java.lang.String">
+		<variableExpression><![CDATA[($P{DATE_SIGNATURE} != null ? $P{DATE_SIGNATURE}.toInstant()
+ : $F{dateAttestation} != null && $F{dateAttestation}.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}.*") ? java.time.ZonedDateTime.parse($F{dateAttestation}, java.time.format.DateTimeFormatter.ISO_DATE_TIME.withZone(java.time.ZoneId.of($P{FUSEAU_HORAIRE}))).withZoneSameInstant(java.time.ZoneId.of($P{FUSEAU_HORAIRE})).toInstant()
+ : java.time.Instant.now())
+    .atZone(java.time.ZoneId.of($P{FUSEAU_HORAIRE})).format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", java.util.Locale.FRENCH))]]></variableExpression>
+	</variable>
+	<variable name="siteJson" class="java.lang.String">
+		<variableExpression><![CDATA[((java.util.function.Supplier<String>) () -> {
+  if (($F{siteNom} == null || $F{siteNom}.trim().isEmpty()) && ($F{siteProvince} == null || $F{siteProvince}.trim().isEmpty()) && ($F{siteVille} == null || $F{siteVille}.trim().isEmpty())
+      && $F{siteLatitudeDegres} == null && $F{siteLongitudeDegres} == null && $F{siteAltitude} == null) { return "[]"; }
+  try {
+    com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+    com.fasterxml.jackson.databind.node.ObjectNode o = om.createObjectNode();
+    o.put("nomSite", ($F{siteNom} == null || $F{siteNom}.trim().isEmpty()) ? null : $F{siteNom}.trim());
+    o.put("province", ($F{siteProvince} == null || $F{siteProvince}.trim().isEmpty()) ? null : $F{siteProvince}.trim());
+    o.put("ville", ($F{siteVille} == null || $F{siteVille}.trim().isEmpty()) ? null : $F{siteVille}.trim());
+    o.put("latitudeSens", $F{siteLatitudeSens});
+    o.put("latitudeDegres", $F{siteLatitudeDegres});
+    o.put("latitudeMinutes", $F{siteLatitudeMinutes});
+    o.put("latitudeSecondes", $F{siteLatitudeSecondes});
+    o.put("longitudeSens", $F{siteLongitudeSens});
+    o.put("longitudeDegres", $F{siteLongitudeDegres});
+    o.put("longitudeMinutes", $F{siteLongitudeMinutes});
+    o.put("longitudeSecondes", $F{siteLongitudeSecondes});
+    o.put("altitude", $F{siteAltitude});
+    return om.createArrayNode().add(o).toString();
+  } catch (Exception ex) { return "[]"; }
+}).get()]]></variableExpression>
+	</variable>
+	<variable name="nombreFrequences" class="java.lang.Integer">
+		<variableExpression><![CDATA[((java.util.function.Function<String, Integer>) t -> {
+  if (t == null || t.trim().isEmpty()) { return 0; }
+  try {
+    com.fasterxml.jackson.databind.JsonNode n = new com.fasterxml.jackson.databind.ObjectMapper().readTree(t);
+    return n != null && n.isArray() ? n.size() : 0;
+  } catch (Exception ex) { return 0; }
+}).apply($F{frequences})]]></variableExpression>
+	</variable>
+	<title>
+		<band height="90" splitType="Stretch">
+			<image scaleImage="RetainShape" hAlign="Left" vAlign="Middle" onErrorType="Blank">
+				<reportElement x="9" y="0" width="118" height="76" uuid="467d22e8-854f-5b1f-b6a4-f392f22cc586"/>
+				<imageExpression><![CDATA[$P{arcepLogo}]]></imageExpression>
+			</image>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" onErrorType="Blank">
+				<reportElement x="465" y="12" width="90" height="56" uuid="3af55708-4604-55d8-b26a-d9e3b6f4e30f"/>
+				<imageExpression><![CDATA[$P{RGUTJ}]]></imageExpression>
+			</image>
+			<rectangle>
+				<reportElement mode="Opaque" x="0" y="82" width="185" height="5" forecolor="#00B050" backcolor="#00B050" uuid="c8def41a-42b3-5214-9d7b-c2f96fc5d6d1"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="185" y="82" width="185" height="5" forecolor="#FFFF00" backcolor="#FFFF00" uuid="c731b533-3ca6-56c2-9bfd-e6b8b9a2e196"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="370" y="82" width="185" height="5" forecolor="#0070C0" backcolor="#0070C0" uuid="09f70923-7a11-5a81-b47a-f154d4c986fb"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+		</band>
+	</title>
+	<detail>
+		<band height="98" splitType="Prevent">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement forecolor="#008000" x="0" y="2" width="555" height="44" uuid="ac6f33b3-c7ee-5ccb-afad-d742dfa44118"/>
+				<box topPadding="3" bottomPadding="6">
+					<bottomPen lineWidth="0.5" lineColor="#008000"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="16" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["AUTORISATION D’IMPLANTATION\nDE STATION RADIOÉLECTRIQUE"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" mode="Opaque" backcolor="#D9D9D9" x="105" y="54" width="345" height="22" uuid="bd02d221-2338-5266-bf1b-2aa3876cc81d"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="styled">
+					<font size="10"/>
+				</textElement>
+				<textFieldExpression><![CDATA["N° : <b>" + net.sf.jasperreports.engine.util.JRStringUtil.xmlEncode($V{numeroAutorisation}) + "</b>"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight">
+				<reportElement positionType="Float" mode="Opaque" x="60" y="78" width="435" height="15" forecolor="#C00000" backcolor="#FDECEA" isRemoveLineWhenBlank="true" uuid="e187da2e-3510-57ca-affa-8ca331451307">
+					<printWhenExpression><![CDATA[$F{conclusion} != null && $F{conclusion}.trim().startsWith("Avis défavorable")]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="7.5" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["L’étude technique conclut à un avis défavorable : autorisation à ne pas signer en l’état."]]></textFieldExpression>
+			</textField>
+		</band>
+		<band height="135" splitType="Prevent">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="7c77f7c3-ca0e-5c47-ac42-8f99410a6a5d"/>
+				<textFieldExpression><![CDATA["1. IDENTIFICATION DU TITULAIRE"]]></textFieldExpression>
+			</textField>
+			<frame>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="16" uuid="d4de6669-bf26-5550-b144-8a7579d592c7"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="5c40e8b0-ecbe-5f45-8381-c9754112f01f"/>
+					<textFieldExpression><![CDATA["Titulaire (raison sociale)"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="4be6de14-c2c8-53ad-aba1-d7ca457ad1c1"/>
+					<textElement markup="none"><font isBold="true"/></textElement>
+					<textFieldExpression><![CDATA[$V{titulaire}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="39" width="531" height="16" uuid="f20988ca-63a7-5f7f-8dbf-f60181774ea3"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="53b7acf4-4043-52e3-aa3d-73772065ec1a"/>
+					<textFieldExpression><![CDATA["N° d’inscription au Registre de Commerce"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="74076402-3596-5348-9524-837627f966d8"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{tradeRegisterNumber}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="55" width="531" height="16" uuid="8af2ddec-4b98-5b80-8123-02f10090b444"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="76ef391b-7f88-5dcc-a2b6-faa16bf964a9"/>
+					<textFieldExpression><![CDATA["Représenté par"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="a998b08d-7ff8-5801-a78a-ce316a0e870e"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[($F{applicantName} != null ? $F{applicantName} : "—") + ($F{qualification} != null ? ", " + $F{qualification} : "")]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="71" width="531" height="16" uuid="e5a3ffd1-a6c4-5e69-ba41-6146123d2dcb"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="ec8196f8-0d35-5573-963e-a2b9697db035"/>
+					<textFieldExpression><![CDATA["Nationalité"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="8825f974-1a6e-5ee8-ae26-12e72a02b5f2"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{nationalityComplet} != null ? $F{nationalityComplet}
+: $F{nationality} != null && $F{nationality}.length() == 2
+  ? new java.util.Locale("", $F{nationality}).getDisplayCountry(java.util.Locale.FRENCH)
+  : $F{nationality}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="87" width="531" height="16" uuid="fc1af27e-aaa2-5db6-8c1d-3f5955b49dcf"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="04c26c7f-b801-5733-88af-fae4714d9d38"/>
+					<textFieldExpression><![CDATA["Adresse complète"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="6611aa02-764f-53ce-8335-9cf0b2cf5979"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{address} != null ? $F{address} : $F{applicantAddress}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="103" width="531" height="16" uuid="d3f101ab-7333-5213-a078-71a9e9da6538"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="781124fe-2387-5395-91cc-97ac4f0e3862"/>
+					<textFieldExpression><![CDATA["Téléphone"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="76dd29b8-2bb4-56ee-9577-d67324ce5408"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{phone} != null ? $F{phone} : $F{applicantPhone}]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="119" width="531" height="16" uuid="8ee335ee-c9ca-5cab-b546-cc37a7eef2ae"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="4f699caf-12b1-5409-aca8-1fc02948dabe"/>
+					<textFieldExpression><![CDATA["E-mail"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="0db2858d-da9b-59d9-829c-94675f5c762c"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$F{applicantEmail} != null ? $F{applicantEmail} : $F{email}]]></textFieldExpression>
+				</textField>
+			</frame>
+		</band>
+		<band height="119" splitType="Prevent">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="fb14e793-e95b-521b-bd4c-81cd6ca4544a"/>
+				<textFieldExpression><![CDATA["2. OBJET DE L’AUTORISATION"]]></textFieldExpression>
+			</textField>
+			<frame>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="16" uuid="c941275e-0a63-55e5-92bc-ab9f1a20d8c1"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="cb248541-a72f-5105-8f16-25cade11a290"/>
+					<textFieldExpression><![CDATA["Nature de l’implantation"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="8d6d3f7a-d7b4-5db6-94de-98ab675b6834"/>
+					<textElement markup="none"><font isBold="true"/></textElement>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($F{natureImplantation} == null || $F{natureImplantation}.trim().isEmpty() ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{natureImplantation}.trim(), $F{natureImplantation}.trim())))]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="39" width="531" height="16" uuid="cc968844-310d-5a0b-97d8-cd6f3f708772"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="5c6379df-cab9-564f-9dde-ec5579558dad"/>
+					<textFieldExpression><![CDATA["Type de station"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="7921eb09-012d-5ba7-83df-d3a1848c5f2a"/>
+					<textElement markup="none"><font isBold="true"/></textElement>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply($F{typeStation} == null || $F{typeStation}.trim().isEmpty() ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{typeStation}.trim(), $F{typeStation}.trim())))]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="55" width="531" height="16" uuid="eae3d506-14c7-5b5f-a5e7-84ea45e8b909"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="3e03b07f-950c-56ec-8e18-705acf0c9f27"/>
+					<textFieldExpression><![CDATA["Trafic"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="3adbcab6-1c0d-5495-8632-45879ad29ff4"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply(((java.util.function.BiFunction<String, String, String>) (t, n) ->
+  t == null ? (n == null ? null : "Trafic " + n) : (n == null ? t : t + ", trafic " + n))
+  .apply($F{typeTrafic} == null || $F{typeTrafic}.trim().isEmpty() ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{typeTrafic}.trim(), $F{typeTrafic}.trim())), $F{natureTrafic} == null || $F{natureTrafic}.trim().isEmpty() ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{natureTrafic}.trim(), $F{natureTrafic}.trim()))))]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="71" width="531" height="16" uuid="4eec56ab-92e1-5883-8797-74d54ba5e3e8"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="943dc0bf-d684-5066-a4ee-a743c27d2c0c"/>
+					<textFieldExpression><![CDATA["Support"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="013850f9-2999-56fc-b2b3-f9d8ed12553d"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply(((java.util.function.Function<java.util.List<String>, String>) l -> {
+  String nature = l.get(0), h = l.get(1), ht = l.get(2);
+  java.util.List<String> hauteurs = new java.util.ArrayList<>();
+  if (h != null) { hauteurs.add("hauteur du support " + h); }
+  if (ht != null) { hauteurs.add("hauteur totale " + ht); }
+  String suite = String.join(", ", hauteurs);
+  return nature == null ? (suite.isEmpty() ? null : suite.substring(0, 1).toUpperCase() + suite.substring(1))
+       : (suite.isEmpty() ? nature : nature + " — " + suite);
+}).apply(java.util.Arrays.asList($F{natureSupport} == null || $F{natureSupport}.trim().isEmpty() ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{natureSupport}.trim(), $F{natureSupport}.trim())), $F{hauteurSupport} == null ? null : new java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{hauteurSupport}) + " m", $F{hauteurTotale} == null ? null : new java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{hauteurTotale}) + " m")))]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="87" width="531" height="16" uuid="2222135b-0d2d-57b7-a0c4-42162eeb9175"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="3fe3069b-cc21-52eb-9639-686b4f5ecb31"/>
+					<textFieldExpression><![CDATA["Antenne"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="ebb55aa3-9d6a-50eb-851a-8ff59e907ac3"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[((java.util.function.Function<String, String>) v -> v == null || v.trim().isEmpty() ? "—" : v).apply(((java.util.function.BiFunction<String, String, String>) (t, p) ->
+  t == null ? (p == null ? null : "Positionnement " + p) : (p == null ? t : t + ", positionnement " + p))
+  .apply($F{typeAntenne} == null || $F{typeAntenne}.trim().isEmpty() ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{typeAntenne}.trim(), $F{typeAntenne}.trim())), $F{positionnement} == null || $F{positionnement}.trim().isEmpty() ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{positionnement}.trim(), $F{positionnement}.trim()))))]]></textFieldExpression>
+				</textField>
+			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="103" width="531" height="16" uuid="fe01db8a-6a6a-5d42-8cdc-d09f6529542f"/>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="57430de0-b46f-525a-a8a4-62d2082e0120"/>
+					<textFieldExpression><![CDATA["Durée de validité"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="74aaaecb-3af8-5991-9b18-a86c274fdb99"/>
+					<textElement markup="none"></textElement>
+					<textFieldExpression><![CDATA[$P{DUREE_VALIDITE}]]></textFieldExpression>
+				</textField>
+			</frame>
+		</band>
+		<band height="66" splitType="Stretch">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="14" width="531" height="15" uuid="45c22cbd-3661-5bc5-9368-9a6721f33001"/>
+				<textFieldExpression><![CDATA["3. SITE D’IMPLANTATION DE LA STATION"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="12" y="31" width="531" height="14" uuid="0dd90935-df74-5fc7-8d12-b0eb926ee0cf">
+					<printWhenExpression><![CDATA["[]".equals($V{siteJson})]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="8" isItalic="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Aucun site d’implantation n’est renseigné."]]></textFieldExpression>
+			</textField>
+			<componentElement>
+				<reportElement positionType="Float" x="12" y="29" width="531" height="36" isRemoveLineWhenBlank="true" uuid="bb7d0698-04a3-5c75-ae10-e845b595aa18">
+					<property name="com.jaspersoft.studio.layout" value="com.jaspersoft.studio.editor.layout.VerticalRowLayout"/>
+					<printWhenExpression><![CDATA[!"[]".equals($V{siteJson})]]></printWhenExpression>
+				</reportElement>
+				<jr:table xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd">
+					<datasetRun subDataset="dsSites" uuid="dacd9048-f817-5cb8-bcc4-6cf3876d8af6">
+						<dataSourceExpression><![CDATA["[]".equals($V{siteJson})
+? (net.sf.jasperreports.engine.JRDataSource) new net.sf.jasperreports.engine.JREmptyDataSource(0)
+: ((java.util.function.Function<String, net.sf.jasperreports.engine.JRDataSource>) t -> {
+    try {
+      net.sf.jasperreports.engine.data.JsonDataSource d = new net.sf.jasperreports.engine.data.JsonDataSource(
+          new java.io.ByteArrayInputStream(t.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      d.setLocale(java.util.Locale.ROOT);
+      return d;
+    } catch (net.sf.jasperreports.engine.JRException e) { throw new RuntimeException(e); }
+  }).apply($V{siteJson})]]></dataSourceExpression>
+					</datasetRun>
+					<jr:column width="26" uuid="f2b53c19-d5fe-52cc-93c9-500ddb7e0c23">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="26" height="18" uuid="3799fedf-e8cc-5a72-977e-c953c85509b6"/>
+								<text><![CDATA[N°]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="26" height="18" uuid="194d2952-1791-54b4-838b-7161524b6e2b"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$V{REPORT_COUNT}]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="150" uuid="b81e2516-f437-5fc1-b7c3-2ceac865d47c">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="150" height="18" uuid="d931a29a-2381-5687-a66a-76cd8a925498"/>
+								<text><![CDATA[Site]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="150" height="18" uuid="28ada4d6-86b7-5be0-bff8-be21b9a28690"/>
+								<textElement textAlignment="Left" markup="none"><font isBold="true"/></textElement>
+								<textFieldExpression><![CDATA[$F{nomSite} != null ? $F{nomSite} : "—"]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="90" uuid="a69ba4a1-101b-5e47-a927-4a741d53919c">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="90" height="18" uuid="353b784f-8e5e-5bff-a12d-3cd501cc5bd9"/>
+								<text><![CDATA[Province]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="90" height="18" uuid="a476f84a-d11e-5dcc-8862-432c2af9507b"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{province} != null ? $F{province} : "—"]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="80" uuid="83fd052b-286b-517f-8a02-6a8cf77cbf79">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="80" height="18" uuid="9c57c607-676b-53bd-8073-b1a517fc248c"/>
+								<text><![CDATA[Ville]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="80" height="18" uuid="df611be3-84a5-564e-9244-3cbf1f83ddf8"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{ville} != null ? $F{ville} : "—"]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="70" uuid="86a02926-ad65-595e-8e7b-628223c809d9">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="70" height="18" uuid="f57e2b68-6ad6-5a05-884e-39d253bb5961"/>
+								<text><![CDATA[Latitude]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="70" height="18" uuid="e8c18bf6-dced-5569-950f-73cc674b1a42"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{latitudeDegres} == null ? "—"
+: $F{latitudeDegres} + "° " + String.format("%02d", $F{latitudeMinutes} == null ? 0 : $F{latitudeMinutes}) + "' "
+  + String.format(java.util.Locale.FRANCE, "%05.2f", $F{latitudeSecondes} == null ? 0d : $F{latitudeSecondes}) + "\" "
+  + ($F{latitudeSens} == null ? "" : $F{latitudeSens})]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="70" uuid="88c3c330-f98e-56c1-8689-692817e711bc">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="70" height="18" uuid="a6d944c3-2ff0-532b-b5b2-f71eb1031bd2"/>
+								<text><![CDATA[Longitude]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="70" height="18" uuid="1d66a407-dadb-510d-8352-276c1b4934f2"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{longitudeDegres} == null ? "—"
+: $F{longitudeDegres} + "° " + String.format("%02d", $F{longitudeMinutes} == null ? 0 : $F{longitudeMinutes}) + "' "
+  + String.format(java.util.Locale.FRANCE, "%05.2f", $F{longitudeSecondes} == null ? 0d : $F{longitudeSecondes}) + "\" "
+  + ($F{longitudeSens} == null ? "" : $F{longitudeSens})]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="45" uuid="30f11554-b4f7-5dcd-9e46-ada4f4291624">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="45" height="18" uuid="19929c50-3b84-5f5e-b4ea-95ae79d17a1b"/>
+								<text><![CDATA[Altitude (m)]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="45" height="18" uuid="f616ca55-2624-5d9e-93aa-f11a23e14857"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{altitude} == null ? "—"
+: new java.text.DecimalFormat("0.#", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{altitude})]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+				</jr:table>
+			</componentElement>
+		</band>
+		<band height="62" splitType="Stretch">
+			<textField textAdjust="StretchHeight">
+				<reportElement style="Section" positionType="Float" x="12" y="10" width="531" height="15" uuid="3c813478-bd49-5053-afa8-ef9fdc18f957"/>
+				<textFieldExpression><![CDATA["4. FRÉQUENCES AUTORISÉES (" + $V{nombreFrequences} + ")"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="12" y="27" width="531" height="14" uuid="515ac9f1-42e0-5315-89e4-b927b9ada2fa">
+					<printWhenExpression><![CDATA[$V{nombreFrequences} == 0]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="8" isItalic="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Aucune fréquence déclarée."]]></textFieldExpression>
+			</textField>
+			<componentElement>
+				<reportElement positionType="Float" x="12" y="25" width="531" height="36" isRemoveLineWhenBlank="true" uuid="38309554-36f8-5a3d-bff2-d4228395196b">
+					<property name="com.jaspersoft.studio.layout" value="com.jaspersoft.studio.editor.layout.VerticalRowLayout"/>
+					<printWhenExpression><![CDATA[$V{nombreFrequences} > 0]]></printWhenExpression>
+				</reportElement>
+				<jr:table xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd">
+					<datasetRun subDataset="dsFrequences" uuid="07cdc6cc-8772-5d10-b79d-ffdcd1a37f7b">
+						<dataSourceExpression><![CDATA[((java.util.function.Function<String, net.sf.jasperreports.engine.JRDataSource>) t -> {
+    try {
+      net.sf.jasperreports.engine.data.JsonDataSource d = new net.sf.jasperreports.engine.data.JsonDataSource(
+          new java.io.ByteArrayInputStream(t.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      d.setLocale(java.util.Locale.ROOT);
+      return d;
+    } catch (net.sf.jasperreports.engine.JRException e) { throw new RuntimeException(e); }
+  }).apply($F{frequences})]]></dataSourceExpression>
+					</datasetRun>
+					<jr:column width="26" uuid="9c98381e-b605-5ae2-b43b-e282d877bdae">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="26" height="18" uuid="1225941e-8ae3-52cf-93b2-ba988f2bad97"/>
+								<text><![CDATA[N°]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="26" height="18" uuid="16cf1a7a-2df9-523f-9ed2-2d612360253c"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$V{REPORT_COUNT}]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="95" uuid="461ec785-71dd-5c56-8386-6d793e256462">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="95" height="18" uuid="1c50e1be-01ba-5a5a-b64b-1da49a1368b2"/>
+								<text><![CDATA[Sens]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="95" height="18" uuid="9b2e5af9-88bc-5316-a1e3-b123d7df25a1"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA["EMISSION".equals($F{sens}) ? "Émission" : "RECEPTION".equals($F{sens}) ? "Réception" : $F{sens} == null || $F{sens}.trim().isEmpty() ? "—" : $F{sens}]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="110" uuid="70a23275-8e8c-5a4e-a705-5c46d05836cf">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="110" height="18" uuid="d0556b55-68d3-5b4a-aabb-dca972b0c5a2"/>
+								<text><![CDATA[Fréquence centrale (MHz)]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="110" height="18" uuid="8e0a6dea-d568-5d60-9acc-40ab39d07373"/>
+								<textElement textAlignment="Center" markup="none"><font isBold="true"/></textElement>
+								<textFieldExpression><![CDATA[$F{frequenceCentraleMhz} == null ? "—" : new java.text.DecimalFormat("#,##0.###", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{frequenceCentraleMhz})]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="100" uuid="3a2eceed-cd92-560c-9e94-9a1fcd766df8">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="100" height="18" uuid="080d71a3-ed76-598e-ac21-17b8c511181f"/>
+								<text><![CDATA[Largeur de bande (MHz)]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="100" height="18" uuid="7e1f571e-bcaf-5ad6-9e15-e5b694fc009b"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{bandeMhz} == null ? "—" : new java.text.DecimalFormat("#,##0.###", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{bandeMhz})]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="100" uuid="7df507f3-5a17-5e09-8b53-cbb3282e867f">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="100" height="18" uuid="721ba25f-38ab-56df-9e7e-f835c02f7f7b"/>
+								<text><![CDATA[Zone de service (km)]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="100" height="18" uuid="ed0c1e1a-3448-5b23-b1e6-ae624fb1614a"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{zoneServiceKm} == null ? "—" : new java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{zoneServiceKm})]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+					<jr:column width="100" uuid="4c6dcd49-b216-564b-8c27-01b8a3d2e94d">
+						<jr:columnHeader height="18">
+							<staticText>
+								<reportElement style="Entete" x="0" y="0" width="100" height="18" uuid="316d2c85-885c-5e2e-b32b-a2378a987cdd"/>
+								<text><![CDATA[P.A.R. (W)]]></text>
+							</staticText>
+						</jr:columnHeader>
+						<jr:detailCell height="18">
+							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="100" height="18" uuid="9ab26277-331e-5773-929b-53ac684f160e"/>
+								<textElement textAlignment="Center" markup="none"></textElement>
+								<textFieldExpression><![CDATA[$F{parWatts} == null ? "—" : new java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{parWatts})]]></textFieldExpression>
+							</textField>
+						</jr:detailCell>
+					</jr:column>
+				</jr:table>
+			</componentElement>
+		</band>
+		<band height="176" splitType="Prevent">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" forecolor="#333333" x="12" y="6" width="531" height="34" uuid="540196f7-a415-5397-8339-ef938211628b"/>
+				<textElement textAlignment="Justified" verticalAlignment="Middle" markup="none">
+					<font size="7" isItalic="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["La présente autorisation est délivrée en application de la loi n°026/2018 portant réglementation des communications électroniques en République gabonaise. Elle porte sur la station désignée ci-dessus, implantée sur le site et exploitée sur les fréquences qui y figurent : toute modification de la station, de ses caractéristiques techniques ou de son emplacement doit faire l’objet d’une nouvelle demande auprès de l’ARCEP. Le titulaire veille au respect des limites d’exposition du public aux champs électromagnétiques et des servitudes du site. La présente autorisation est personnelle : elle ne peut être ni cédée ni transférée. Elle peut être retirée par l’ARCEP si ses conditions ne sont pas respectées."]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" forecolor="#00B050" x="330" y="48" width="109" height="16" uuid="b1df7046-ecd4-51b0-8318-45574eca4bd9"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Fait à : "]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="439" y="48" width="104" height="16" uuid="1b24eb86-24f4-5512-b40e-f52e651384f3"/>
+				<box leftPadding="3"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="9"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Libreville"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" forecolor="#00B050" x="330" y="64" width="109" height="16" uuid="585caaa0-2dfc-55e9-b9c3-85d39bb94cd5"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Le : "]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" x="439" y="64" width="104" height="16" uuid="dba60f9e-57e2-5c04-bcc2-f13893015fc0"/>
+				<box leftPadding="3"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="9"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{dateSignature}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="12" y="88" width="210" height="20" uuid="d6c8e359-0ce9-5a59-8223-da5fef3f6bf9"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["VISA DU CHEF DE CENTRE"]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="322" y="88" width="221" height="20" uuid="14e86fa8-d2a5-597c-8a3a-9ce0458ee2d5"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["LE PRÉSIDENT DU CONSEIL DE RÉGULATION"]]></textFieldExpression>
+			</textField>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
+				<reportElement positionType="Float" mode="Transparent" x="12" y="114" width="210" height="56" uuid="567fdd83-1e5d-5cc5-9a08-e92030f53b7a">
+					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
+					<printWhenExpression><![CDATA[($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty())]]></printWhenExpression>
+				</reportElement>
+				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
+    ($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty() ? $F{signatureChefCentre} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+			</image>
+			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
+				<reportElement positionType="Float" mode="Transparent" x="322" y="114" width="221" height="56" uuid="3289897b-7236-5379-989e-0164a9f5c9e0">
+					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
+					<printWhenExpression><![CDATA[($F{signaturePresidence} != null && !$F{signaturePresidence}.trim().isEmpty()) || ($F{signatureDirecteurCommerce} != null && !$F{signatureDirecteurCommerce}.trim().isEmpty())]]></printWhenExpression>
+				</reportElement>
+				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
+    ($F{signaturePresidence} != null && !$F{signaturePresidence}.trim().isEmpty() ? $F{signaturePresidence} : $F{signatureDirecteurCommerce} != null && !$F{signatureDirecteurCommerce}.trim().isEmpty() ? $F{signatureDirecteurCommerce} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+			</image>
+			<componentElement>
+				<reportElement positionType="Float" x="244" y="88" width="56" height="56" uuid="73515162-c462-5f1d-a1de-9556e807c71c"/>
+				<jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" margin="0" errorCorrectionLevel="H">
+					<jr:codeExpression><![CDATA[((java.util.function.Function<String, String>) q -> q.length() > 300 ? q.substring(0, 300) : q).apply(
+    "ARCEP - AUTORISATION IMPLANTATION N " + $V{numeroAutorisation} + " - TITULAIRE " + ($V{titulaire} != null ? $V{titulaire} : "") + " - DOSSIER " + ($F{reference} != null ? $F{reference} : ""))]]></jr:codeExpression>
+				</jr:QRCode>
+			</componentElement>
+			<image hAlign="Center" vAlign="Middle" onErrorType="Blank">
+				<reportElement positionType="Float" mode="Opaque" x="264" y="108" width="16" height="16" backcolor="#FFFFFF" uuid="8236164d-f6dc-59e9-8724-9cd62a95e7b9"/>
+				<box>
+					<pen lineWidth="0.5" lineColor="#030000"/>
+				</box>
+				<imageExpression><![CDATA[$P{logo-arcep-1}]]></imageExpression>
+			</image>
+			<textField isBlankWhenNull="true">
+				<reportElement positionType="Float" x="227" y="146" width="90" height="20" uuid="b508358a-f407-559d-9a92-684109c5a7c3"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="6.5" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Signature Électronique Unique"]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<pageFooter>
+		<band height="22" splitType="Stretch">
+			<rectangle>
+				<reportElement mode="Opaque" x="0" y="4" width="185" height="3" forecolor="#00B050" backcolor="#00B050" uuid="6acc2198-0a01-5144-904b-f24dbf8af2f1"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="185" y="4" width="185" height="3" forecolor="#FFFF00" backcolor="#FFFF00" uuid="4d208acb-3691-591a-9548-d30cc91d0ff6"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<rectangle>
+				<reportElement mode="Opaque" x="370" y="4" width="185" height="3" forecolor="#0070C0" backcolor="#0070C0" uuid="c1af1a84-f32e-5b6b-8913-9b9e0ddaf9b6"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<textField isBlankWhenNull="true">
+				<reportElement forecolor="#0070C0" x="0" y="8" width="515" height="10" uuid="5eb0609b-2cb4-55c2-ad6e-81ad45718f63"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
+					<font size="5.5" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["ARCEP — SIEGE SOCIAL : 1030 AVENUE PAUL MOUKAMBI, KALIKAK | B.P : 50 000 LIBREVILLE | TEL : +241 11 44 68 11/12 | WWW.ARCEP.GA"]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement forecolor="#555555" x="515" y="8" width="26" height="10" uuid="217b848f-de45-5d6d-92c3-a214114af86a"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
+					<font size="6"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER} + " / "]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" evaluationTime="Report">
+				<reportElement forecolor="#555555" x="541" y="8" width="14" height="10" uuid="fe0d0ba5-3244-5c53-bd95-fc375d2c364d"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
+					<font size="6"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageFooter>
+</jasperReport>

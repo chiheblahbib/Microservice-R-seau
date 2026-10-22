@@ -12,6 +12,7 @@ import picosoft.biz.arcep.domain.shared.Applicant;
 import picosoft.biz.arcep.domain.shared.Client;
 import javax.persistence.*;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -57,9 +58,42 @@ public class DemandeImplantation extends Auditable implements Serializable {
     @Column(name = "statut_dossier")
     private String statutDossier;
 
-    /** Oriente la branche de signature : Direction Commerce ou Chef Centre. */
+    /**
+     * Pose par le front (« COMMERCE »). Le circuit refait sur processReseau ne le
+     * teste plus : tout dossier passe par la signature du President.
+     */
     @Column(name = "type_dossier")
     private String typeDossier;
+
+    /**
+     * Conclusion de l'Etude Technique, saisie par le technicien et envoyee avec sa
+     * decision « Pour Validation ». Le rapport technique la lit dans `data` : il est
+     * produit par l'evenement kernel RapportTechniqueImplantation sur cette transition.
+     */
+    @Column(name = "conclusion", length = 4000)
+    private String conclusion;
+
+    /**
+     * Frais de dossier retenus, en FCFA.
+     *
+     * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le montant est
+     * arrete au depot d'apres le referentiel (FRAIS_DOSSIER_DRRRS, cle
+     * IMPLANTATION), et un dossier instruit garde celui qui lui a ete reclame
+     * meme si le referentiel change ensuite.
+     */
+    @Column(name = "frais_dossier", precision = 12, scale = 2)
+    private BigDecimal fraisDossier;
+
+    @Column(name = "devise_frais")
+    private String deviseFrais;
+
+    /**
+     * Le motif d'un ajustement des frais de dossier, saisi a l'Etude technique par
+     * l'agent habilite (particulier_frais_facturation), comme au Reseau. Vide tant
+     * que le montant arrete au depot n'a pas ete modifie.
+     */
+    @Column(name = "commentaire_frais", columnDefinition = "text")
+    private String commentaireFrais;
 
     // ------------------------------------------------------------------
     // Client et Applicant : la FK est portee par la table enfant, comme

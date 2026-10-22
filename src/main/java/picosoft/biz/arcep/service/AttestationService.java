@@ -147,6 +147,24 @@ public class AttestationService {
         return delivrer(attestation, aclClass, "la station", dto.getId());
     }
 
+    /**
+     * L'autorisation d'implantation, delivree par le circuit du DOSSIER depuis sa
+     * refonte sur processReseau (21/10/2026), au passage de « Pour Signature ».
+     *
+     * Elle reste rangee sur LA station du dossier -- un dossier n'en vise qu'une --,
+     * la ou les titres d'implantation l'ont toujours ete : l'historique d'une station
+     * se lit au meme endroit, que le titre vienne de l'ancien circuit enfant
+     * (createAttestationForStation) ou de celui-ci.
+     */
+    public AttestationDTO createAttestationForImplantation(DemandeImplantationOutputDTO dto) {
+        AclClass aclClass = classeAttestation(ImplantationErrors.CLASS, ImplantationErrors.ACL_CLASS_NOT_FOUND);
+        Attestation attestation = new Attestation();
+        attestation.setStation(stationRepository.findByDemandeImplantationId(dto.getId()).stream()
+                .findFirst()
+                .orElseThrow(() -> introuvable("Station du dossier d'implantation", dto.getId())));
+        return delivrer(attestation, aclClass, "l'implantation", dto.getId());
+    }
+
     public AttestationDTO createAttestationForInstallateur(DemandeInstallateurOutputDTO dto) {
         AclClass aclClass = classeAttestation(InstallateurErrors.CLASS, InstallateurErrors.ACL_CLASS_NOT_FOUND);
         Attestation attestation = new Attestation();

@@ -16,6 +16,12 @@ public abstract class DemandeImplantationOutputMapper implements EntityMapper<De
 
     private final Logger log = LoggerFactory.getLogger(DemandeImplantationOutputMapper.class);
 
+    /**
+     * agentDecision et codeNatureFraisDossier n'existent pas sur l'entite : le
+     * service les pose avant chaque decision, comme DemandeUssdOutputMapper.
+     */
+    @Mapping(target = "agentDecision", ignore = true)
+    @Mapping(target = "codeNatureFraisDossier", ignore = true)
     public abstract DemandeImplantationOutputDTO toDto(DemandeImplantation demandeImplantation);
 
     public abstract DemandeImplantation toEntity(DemandeImplantationOutputDTO dto);

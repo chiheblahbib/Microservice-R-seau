@@ -8,6 +8,7 @@ import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.domain.implantation.enumeration.*;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +22,12 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DemandeImplantationOutputDTO implements Serializable {
 
+    /**
+     * Fixe des l'origine : Flowable range ce DTO, serialise en Java, dans la
+     * variable `data` de chaque instance processImplantation. Un champ ajoute ne
+     * rend donc pas illisibles les dossiers deja en circuit, tant que cette
+     * valeur ne change pas.
+     */
     private static final long serialVersionUID = 1L;
 
     private Long id;
@@ -40,6 +47,16 @@ public class DemandeImplantationOutputDTO implements Serializable {
     private String statutDossier;
 
     private String typeDossier;
+
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
+    private BigDecimal fraisDossier;
+
+    private String deviseFrais;
+
+    /** Motif d'un ajustement des frais de dossier, saisi a l'Etude technique. */
+    private String commentaireFrais;
 
     private ClientDTO client;
 
@@ -75,6 +92,22 @@ public class DemandeImplantationOutputDTO implements Serializable {
     private String signataire;
 
     private String signataireKcId;
+
+    /**
+     * Nom de l'agent qui prend la decision en cours, pose par le service juste
+     * avant de faire avancer le circuit ; jamais persiste. La decharge, emise a
+     * l'« Accepter » de la Numerotation, l'imprime comme agent recepteur
+     * (`assignee` n'est que le libelle de l'etape).
+     */
+    private String agentDecision;
+
+    /**
+     * Code comptable (code nature) des frais de dossier, lu dans le referentiel
+     * (CODE_COMPTABLE / FRAIS_DOSSIER_DRRRS) et pose par le service a l'Etude
+     * technique et a l'Ordre de recette ; jamais persiste. La fiche de
+     * facturation et l'ordre de recette l'impriment sur la ligne des frais.
+     */
+    private String codeNatureFraisDossier;
 
     private Long numberOfattachments;
 
