@@ -35,11 +35,7 @@ public class DemandeNavireInputDTO implements Serializable {
 
     private String statutDossier;
 
-    /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
-     */
+    /** Pose par le front ; le circuit refait sur processReseau ne le teste plus. */
     private String typeDossier;
 
     private NatureDemande natureDemande;
@@ -92,12 +88,21 @@ public class DemandeNavireInputDTO implements Serializable {
 
     private String referenceAutorisationAnterieure;
 
+    /** Conclusion de l'Etude Technique, envoyee avec « Pour Validation ». */
+    private String conclusion;
+
+    /**
+     * Arretes par le service au depot, d'apres le referentiel ; l'agent habilite
+     * peut ajuster les frais a l'Etude technique, avec un motif (commentaireFrais).
+     */
     private BigDecimal fraisDossier;
 
     /** Due apres jugement de conformite, quand les frais accompagnent le depot. */
     private BigDecimal redevanceAnnuelle;
 
     private String deviseFrais;
+
+    private String commentaireFrais;
 
     private ClientDTO client;
 

@@ -1,0 +1,15 @@
+{
+ "id": 92,
+ "reference": "0042-22-10-2026",
+ "createdDate": "2026-10-22T10:30:00Z",
+ "client": {
+  "clientType": "INDIVIDUAL",
+  "clientName": "Jean-Baptiste NZIENGUI"
+ },
+ "applicant": {
+  "applicantName": "Jean-Baptiste NZIENGUI"
+ },
+ "autorisationsAnterieures": [],
+ "equipements": [],
+ "attestations": []
+}

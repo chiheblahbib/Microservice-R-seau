@@ -707,3 +707,64 @@ quatre modèles, la fiche et l'ordre de recette du dossier signé totalisant 200
 mille francs CFA ») ; avec quatorze équipements, le rapport et l'autorisation passent sur deux pages,
 l'en-tête du tableau répété, la conclusion restant avec les visas et le texte juridique avec les
 signatures ; un dossier sans données imprime « — » partout. Générés par `python outils/gen_aeronef.py`.
+
+## Modèles Navire (Fréquences, 22/10/2026)
+
+Le dossier de station radioélectrique à bord d'un navire (`DemandeNavire`, circuit `processNavire`)
+est refait sur le Réseau, comme l'aéronef : mêmes étapes, dépôt web, signature du Président du
+Conseil de Régulation, fiche de facturation à l'Étude technique et ordre de recette commun. Ses
+quatre modèles reprennent la mise en page des modèles Réseau.
+
+| Fichier | Nom du modèle au kernel | Produit par |
+|---|---|---|
+| `DechargeNavire.jrxml` | `DechargeNavire` | l'**événement** du même nom, sur « Accepter » de la Numérotation |
+| `RapportTechniqueNavire.jrxml` | `RapportTechniqueNavire` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `FicheFacturationNavire.jrxml` | `FicheFacturationNavire` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `AttestationNavire.jrxml` | `AttestationNavire` | l'écran du dossier (`detail-navire`), aux signatures |
+
+L'ordre de recette est l'événement `OrdreRecetteNavire`, relié au modèle commun
+`OrdreRecetteDrrrsTousTypes`, qui imprime déjà l'intitulé du formulaire et les lignes posées par le
+back (vérifié sur les six exemples). Les modèles se déclarent au kernel comme ceux du Réseau : PDF,
+mêmes trois ressources (`arcepLogo`, `RGUTJ`, `logo-arcep-1`), événements sur la classe
+`DemandeNavire`.
+
+**Frais : les deux postes de l'annexe tarifaire** (décision du 22/10/2026). Frais de dossier,
+200 000 FCFA « par navire », et redevance annuelle, 700 000 FCFA « payable après que l'ARCEP a jugé
+le dossier conforme » : arrêtés au dépôt d'après le référentiel (`FRAIS_DOSSIER_DRRRS` / `NAVIRE` et
+`REDEVANCE_DRRRS` / `NAVIRE`, à créer avec ces montants), la première annuité facturée avec les frais
+sur la fiche et l'ordre de recette (900 000 FCFA), comme celle des installateurs. Le back pose les deux
+lignes (`lignesFacturation[]`, codes comptables `FRAIS_DOSSIER_DRRRS` et `REDEVANCE_NAVIRE` de
+`CODE_COMPTABLE`) sur `data` à l'Étude et à l'Ordre de recette ; sans elles, la fiche compose les mêmes
+deux lignes. Les frais de dossier s'ajustent à l'Étude technique, avec un motif (`commentaireFrais`).
+
+Données propres au navire (racine : `DemandeNavireOutputDTO`) :
+
+- le navire : `nomNavire`, `immatriculationNavire`, la situation antérieure `possedaitNavireRadio`
+  (et `numeroAutorisation`), les autorisations déjà obtenues `autorisationsAnterieures[].reference` ;
+- la station : le lieu d'implantation (`province`, `localite`, `quartier`, coordonnées `latitude` et
+  `longitude` en degrés décimaux), `motifImplantation` et `typeStation` (« Autre » avec leur
+  précision), `bandeFrequencesExploitee`, le trafic à écouler (mêmes champs que l'aéronef) ;
+- les équipements de bord `equipements[]` (`designation`, `marque`, `typeMateriel`, `puissance`,
+  `bandesFrequences`, `aisAsn`) : un tableau au rapport et à l'autorisation, colonne AIS / ASN
+  comprise, leur nombre à la décharge ;
+- la décharge tient le navire (nom et immatriculation) sur une ligne et imprime les deux postes de
+  l'annexe, la redevance « payable après que l'ARCEP a jugé le dossier conforme » ;
+- l'autorisation s'intitule « AUTORISATION D’EXPLOITATION DE STATION RADIOÉLECTRIQUE À BORD D’UN
+  NAVIRE » ; elle est rangée sur le dossier, d'où son numéro `attestations[0].reference`, imprimé
+  « 0071/AUT/NAV/ARCEP/2026 ». Quand la conclusion de l'étude commence par « Avis défavorable », un
+  bandeau rouge la signale comme à ne pas signer en l'état.
+
+**À faire valider par le métier** : le titre, le format du numéro (`AUT/NAV`), le texte juridique
+proposé (loi n°026/2018 ; navire et équipements désignés ; trafic ; modification soumise à nouvelle
+demande ; règles du service mobile maritime ; redevance annuelle ; incessible ; retrait possible) et
+la durée de validité (`DUREE_VALIDITE`, « Cinq (05) ans renouvelable », reprise du Réseau faute de
+mention au formulaire).
+
+Vérifié avec JasperReports 6.21.2 sur six exemples (`exemples/navire/`), dans les trois modes, sans
+échec ni « null » imprimé : un dossier courant et un dossier signé tiennent sur une page pour les
+quatre modèles, la fiche et l'ordre de recette du dossier signé totalisant 900 000 FCFA (« neuf cent
+mille francs CFA ») ; avec quatorze équipements, le rapport et l'autorisation passent sur deux pages,
+la conclusion restant avec les visas et le texte juridique avec les signatures ; un dossier aux
+limites (tous les textes longs, renouvellement) fait passer la confirmation de réception de la
+décharge en page 2, d'un bloc ; un dossier sans données imprime « — » partout. Générés par
+`python outils/gen_navire.py`.
