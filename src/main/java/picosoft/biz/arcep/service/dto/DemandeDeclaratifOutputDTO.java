@@ -19,6 +19,14 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DemandeDeclaratifOutputDTO implements Serializable {
 
+    /**
+     * La valeur que Java calculait pour ce DTO avant le 22/10/2026, figee alors :
+     * Flowable range ce DTO, serialise en Java, dans la variable `data` de chaque
+     * instance processDeclaratif. Les champs ajoutes depuis ne rendent pas
+     * illisibles les dossiers deja en circuit, tant que cette valeur ne change pas.
+     */
+    private static final long serialVersionUID = 8622428321036630814L;
+
     private Long id;
 
     private UUID uuid;
@@ -34,15 +42,14 @@ public class DemandeDeclaratifOutputDTO implements Serializable {
 
     private String statutDossier;
 
-    /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
-     */
+    /** Pose par le front ; le circuit refait sur processReseau ne le teste plus. */
     private String typeDossier;
 
     /** Absente du formulaire, conservee pour la plomberie -- voir DemandeDeclaratif. */
     private NatureDemande natureDemande;
+
+    /** La categorie de l'annexe, qui fixe les montants dus. */
+    private CategorieDeclaratif categorie;
 
     // ---------------- rubrique 4
     private TypeEnregistrement typeEnregistrement;
@@ -85,15 +92,26 @@ public class DemandeDeclaratifOutputDTO implements Serializable {
     /** Le tarif aux USAGERS : une grille, pas une somme due a l'ARCEP. */
     private String tarifUsagers;
 
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
+    // ---------------- annexe : les montants fixes de la categorie, arretes au depot
     private BigDecimal fraisDossier;
 
+    private BigDecimal contrepartieFinanciere;
+
+    private BigDecimal redevanceAnnuelle;
+
     private String deviseFrais;
+
+    /** Motif d'un ajustement des frais d'instruction, saisi a l'Etude technique. */
+    private String commentaireFrais;
 
     private ClientDTO client;
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 7 : les services declares, avec leur calendrier. */
     private List<ServiceDeclareDeclaratifDTO> services;
 
     /** Rubrique 8.a : les caracteristiques de reseau declarees. */
@@ -133,6 +151,30 @@ public class DemandeDeclaratifOutputDTO implements Serializable {
     private Boolean endProcess;
     private String state;
     private Long numberOfattachments;
+
+    /**
+     * Nom de l'agent qui prend la decision en cours, pose par le service juste
+     * avant de faire avancer le circuit ; jamais persiste. La decharge, emise a
+     * l'« Accepter » de la Numerotation, l'imprime comme agent recepteur
+     * (`assignee` n'est que le libelle de l'etape).
+     */
+    private String agentDecision;
+
+    /**
+     * Code comptable (code nature) des frais d'instruction, lu dans le referentiel
+     * (CODE_COMPTABLE / FRAIS_DOSSIER_DRRRS) et pose par le service a l'Etude
+     * technique et a l'Ordre de recette ; jamais persiste.
+     */
+    private String codeNatureFraisDossier;
+
+    /**
+     * Les lignes de la fiche de facturation et de l'ordre de recette : frais
+     * d'instruction, contrepartie financiere et redevance annuelle de la
+     * categorie, avec leur code comptable. Posees par le service aux memes
+     * transitions que codeNatureFraisDossier ; jamais persistees. Les modeles
+     * Jasper les impriment telles quelles.
+     */
+    private List<LigneFacturationDTO> lignesFacturation;
 
     /**
      * Ce que le kernel autorise CET utilisateur a faire sur CE dossier :

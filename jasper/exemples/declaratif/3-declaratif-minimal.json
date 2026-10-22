@@ -1,0 +1,15 @@
+{
+ "id": 102,
+ "reference": "0052-22-10-2026",
+ "createdDate": "2026-10-22T13:40:00Z",
+ "client": {
+  "clientType": "INDIVIDUAL",
+  "clientName": "Serge MBOUMBA"
+ },
+ "applicant": {
+  "applicantName": "Serge MBOUMBA"
+ },
+ "services": [],
+ "infrastructures": [],
+ "attestations": []
+}

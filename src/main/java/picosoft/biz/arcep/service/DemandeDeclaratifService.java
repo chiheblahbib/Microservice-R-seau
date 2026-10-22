@@ -18,24 +18,22 @@ import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
 import picosoft.biz.arcep.client.kernel.model.acl.Permission;
 import picosoft.biz.arcep.client.kernel.model.acl.AclObjectIdentity;
-import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.objects.PublicAttachementDto;
+import picosoft.biz.arcep.client.referentiel.ReferentielInterface;
+import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
+import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.DeclaratifErrors;
 import picosoft.biz.arcep.domain.declaratif.DemandeDeclaratif;
 import picosoft.biz.arcep.domain.shared.Commentaire;
-import picosoft.biz.arcep.domain.drrrs.RapportTechnique;
-import picosoft.biz.arcep.service.dto.RapportTechniqueDTO;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeDeclaratifRepository;
 import picosoft.biz.arcep.service.criteria.DemandeDeclaratifCriteria;
 import picosoft.biz.arcep.domain.declaratif.enumeration.*;
 import picosoft.biz.arcep.service.dto.DemandeDeclaratifDTO;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.domain.declaratif.enumeration.TypeCouverture;
-import picosoft.biz.arcep.domain.declaratif.enumeration.TypeEnregistrement;
-import picosoft.biz.arcep.domain.declaratif.enumeration.TypeServiceDeclare;
 import picosoft.biz.arcep.service.dto.ServiceDeclareDeclaratifDTO;
+import picosoft.biz.arcep.service.dto.LigneFacturationDTO;
 import picosoft.biz.arcep.service.dto.DemandeDeclaratifInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeDeclaratifOutputDTO;
 import picosoft.biz.arcep.service.mapper.DemandeDeclaratifInputMapper;
@@ -50,10 +48,9 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
- * Service metier du dossier parent d'implantation.
+ * Service metier de la declaration des activites relevant du regime declaratif.
  *
  * La transaction canonique reproduit celle de HomologationService :
  *   1. resoudre l'AclClass ;
@@ -61,6 +58,10 @@ import java.util.UUID;
  *   3. appeler le moteur (_initAndNextTask au premier depot, _nextTask ensuite) ;
  *   4. repousser auteurs et lecteurs vers le kernel (applySecurity) et rattacher
  *      l'AclObjectIdentity.
+ *
+ * Refait le 22/10/2026 sur le modele du Reseau, comme l'implantation et les six
+ * types de la Numerotation : frais au referentiel, documents produits par le
+ * kernel, controle de depot a la seule saisie.
  */
 @Service
 @Transactional
@@ -77,6 +78,7 @@ public class DemandeDeclaratifService {
     private final KernelInterface kernelInterface;
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
+    private final ReferentielInterface referentielInterface;
 
     public DemandeDeclaratifService(DemandeDeclaratifRepository demandeDeclaratifRepository,
                                       DemandeDeclaratifQueryService demandeDeclaratifQueryService,
@@ -86,7 +88,8 @@ public class DemandeDeclaratifService {
                                       CommentaireRepository commentaireRepository,
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
-                                      CurrentUser currentUser) {
+                                      CurrentUser currentUser,
+                                      ReferentielInterface referentielInterface) {
         this.demandeDeclaratifRepository = demandeDeclaratifRepository;
         this.demandeDeclaratifQueryService = demandeDeclaratifQueryService;
         this.demandeDeclaratifMapper = demandeDeclaratifMapper;
@@ -96,6 +99,7 @@ public class DemandeDeclaratifService {
         this.kernelInterface = kernelInterface;
         this.workflowService = workflowService;
         this.currentUser = currentUser;
+        this.referentielInterface = referentielInterface;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -132,6 +136,24 @@ public class DemandeDeclaratifService {
         return demandeDeclaratifMapper.toDto(demandeDeclaratifRepository.save(entity));
     }
 
+    /**
+     * Pose l'etape courante et note qui traite le dossier.
+     *
+     * Transpose d'AsiService.updateStep, comme au Reseau. Le circuit n'est PAS
+     * sollicite : c'est un marquage, pas une transition. `sid` peut etre nul --
+     * on retombe alors sur le SID de l'employe courant.
+     */
+    public DemandeDeclaratifDTO updateStep(Long id, Long step, String username, String sid) {
+        DemandeDeclaratif entity = demandeDeclaratifRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(DeclaratifErrors.OBJECT_NOT_FOUND,
+                        DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_FOUND));
+        entity.setStep(step);
+        entity.setAssignee(username);
+        entity.setTraitedBy(username);
+        entity.setSidTraitedBy(sid != null ? sid : currentUser.getEmployeSid());
+        return demandeDeclaratifMapper.toDto(demandeDeclaratifRepository.save(entity));
+    }
+
     public Page<DemandeDeclaratifDTO> findAll(DemandeDeclaratifCriteria criteria, Pageable pageable, Integer size) {
         return demandeDeclaratifQueryService.findByCriteria(criteria, pageable, size);
     }
@@ -146,11 +168,35 @@ public class DemandeDeclaratifService {
      * est precisement ce que la map `components` du circuit decrit.
      */
     public Optional<DemandeDeclaratifDTO> findOne(Long id) {
+        AclClass aclClass = aclClassOuNull();
         return demandeDeclaratifRepository.findById(id).map(entity -> {
             DemandeDeclaratifDTO dto = demandeDeclaratifMapper.toDto(entity);
-            dto.setUserPermission(permissionSur(entity.getId()));
+            dto.setUserPermission(permissionSur(aclClass, entity.getId()));
+
+            // L'IDENTITE ACL, et pas seulement la permission, comme au Reseau :
+            // c'est cette lecture que le detail et le formulaire appellent, et une
+            // piece rattachee au kernel se demande par le couple (classId,
+            // objectId). Sans classId, « Pieces du dossier » resterait vide.
+            // Posee seulement si le kernel a repondu.
+            if (aclClass != null) {
+                dto.setClassId(aclClass.getId());
+                dto.setClassName(aclClass.getClasse());
+            }
             return dto;
         });
+    }
+
+    /**
+     * La classe ACL du dossier, ou null si le kernel se tait.
+     * Resolue UNE fois par lecture : `findOne` en a besoin deux fois.
+     */
+    private AclClass aclClassOuNull() {
+        try {
+            return kernelInterface.getaclClassByClassName(DemandeDeclaratif.class.getName());
+        } catch (Exception e) {
+            log.warn("classe ACL du dossier indisponible : {}", e.toString());
+            return null;
+        }
     }
 
     /**
@@ -162,11 +208,9 @@ public class DemandeDeclaratifService {
      * donnee qu'il n'a pas. Verrouiller sur un silence ferait passer une
      * panne d'infrastructure pour un refus de droits.
      */
-    private String permissionSur(Long id) {
-        if (id == null) { return null; }
+    private String permissionSur(AclClass aclClass, Long id) {
+        if (id == null || aclClass == null) { return null; }
         try {
-            AclClass aclClass = kernelInterface.getaclClassByClassName(DemandeDeclaratif.class.getName());
-            if (aclClass == null) { return null; }
             return kernelInterface.checkSecurity(aclClass.getSimpleName(), id, currentUser.getSid());
         } catch (Exception e) {
             log.warn("checkSecurity indisponible pour le dossier {} : {}", id, e.toString());
@@ -218,8 +262,8 @@ public class DemandeDeclaratifService {
     }
 
     /**
-     * Supprime le dossier et ses enfants structurels (client, demandeur, stations,
-     * sites, frequences) par cascade.
+     * Supprime le dossier et ses enfants structurels (titulaire, correspondant,
+     * services, infrastructures) par cascade.
      *
      * Refuse si le dossier est engage : un circuit demarre laisse une instance
      * Flowable et des entrees ACL derriere lui, et une autorisation delivree est
@@ -240,18 +284,11 @@ public class DemandeDeclaratifService {
             throw new BadRequestAlertException(DeclaratifErrors.OBJECT_ENGAGED,
                     DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_ENGAGED);
         }
-        // Pas de garde par site : contrairement aux stations d'une demande
-        // d'implantation, les sites d'un reseau ne portent pas de circuit propre.
-        // Le reseau est autorise d'un bloc, et c'est le circuit du dossier -- teste
-        // juste au-dessus -- qui protege la suppression.
         demandeDeclaratifRepository.delete(entity);
     }
 
     // -------------------------------------------------------------- workflow
 
-    /**
-     * Premier depot : cree le dossier et demarre le circuit parent.
-     */
     /**
      * Champs exiges pour SOUMETTRE, et seulement pour soumettre.
      *
@@ -262,13 +299,6 @@ public class DemandeDeclaratifService {
      *
      * Le message nomme TOUT ce qui manque en une fois, plutot que de renvoyer
      * l'utilisateur au premier champ vide et de recommencer au suivant.
-     */
-    /**
-     * Ce qui manque pour soumettre, enonce d'un seul coup.
-     *
-     * On rassemble TOUS les manques avant de repondre : renvoyer la premiere
-     * erreur venue obligerait l'usager a soumettre autant de fois qu'il a
-     * d'oublis.
      */
     public void exigerPourSoumission(DemandeDeclaratifInputDTO input) {
         List<String> manques = new ArrayList<>();
@@ -289,7 +319,7 @@ public class DemandeDeclaratifService {
         if (input.getClient() == null
                 || (estVide(input.getClient().getCompany())
                     && estVide(input.getClient().getClientName()))) {
-            manques.add("l'identite du titulaire du reseau");
+            manques.add("l'identite de l'exploitant (denomination sociale ou nom)");
         }
 
         // ----- le correspondant, rubriques 2 et 3
@@ -313,11 +343,6 @@ public class DemandeDeclaratifService {
             }
         }
 
-        // ----- la nature de la demande, rubrique 3
-        if (input.getNatureDemande() == null) {
-            manques.add("la nature de la demande");
-        }
-
         // ----- l'enregistrement, rubrique 4
         if (input.getTypeEnregistrement() == null) {
             manques.add("s'il s'agit d'une nouvelle declaration ou d'une modification");
@@ -325,6 +350,11 @@ public class DemandeDeclaratifService {
                 && estVide(input.getNumeroCertificat())) {
             // Modifier un certificat suppose de dire lequel.
             manques.add("le numero du certificat a modifier");
+        }
+
+        // ----- la categorie de l'annexe : elle fixe les montants dus (decision du 22/10/2026)
+        if (input.getCategorie() == null) {
+            manques.add("la categorie de l'activite (annexe du formulaire)");
         }
 
         // ----- la clientele cible, rubrique 5 : au moins une case
@@ -420,32 +450,126 @@ public class DemandeDeclaratifService {
         }
     }
 
+    // ------------------------------------------------------------------ frais
+
     /**
-     * Les frais de dossier, rubrique 9 du formulaire : un FORFAIT de
-     * 200 000 FCFA par declaratif.
-     *
-     * Pas de grille par service comme le reseau -- l'annexe de ce formulaire
-     * ne connait qu'un montant. Il est arrete au depot et conserve sur le
-     * dossier : un bareme qui change ne doit pas reecrire un dossier deja
-     * instruit.
+     * Les montants de l'annexe du formulaire (page 7) dans le referentiel : un type
+     * par poste, et la cle de la categorie (CategorieDeclaratif.cleReferentiel,
+     * « DECLARATIF_KIOSQUE » par exemple). Decisions du 22/10/2026 : la categorie se
+     * choisit au formulaire, et l'on facture tous les montants FIXES de sa ligne --
+     * frais d'instruction, contrepartie financiere, premiere annuite de la redevance
+     * annuelle --, ensemble, sur la fiche et l'ordre de recette. Les contributions en
+     * pourcentage du chiffre d'affaires restent hors dossier.
      */
+    private static final String TYPE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
+    private static final String TYPE_CONTREPARTIE = "CONTREPARTIE_DRRRS";
+    private static final String TYPE_REDEVANCE = "REDEVANCE_DRRRS";
     private static final String DEVISE_PAR_DEFAUT = "XAF";
 
     /**
-     * Des frais mentionnes, mais AUCUN BAREME.
+     * Arrete les montants de la categorie, au DEPOT et une seule fois.
      *
-     * La liste des pieces se termine par « 19) Frais d'etudes du dossier »
-     * sans dire combien, et le formulaire n'a pas d'annexe tarifaire. Le
-     * principe des frais est donc acquis, leur montant non.
+     * Un montant n'est pose que s'il est absent : un dossier deja depose garde le
+     * sien, faute de quoi une revision du referentiel reecrirait le prix de
+     * dossiers deja instruits, voire deja payes. La contrepartie et la redevance ne
+     * sont cherchees que pour les categories ou l'annexe en fixe une.
      *
-     * On ne pose rien : inventer un forfait facturerait une somme que rien
-     * n'autorise, et mettre zero contredirait la piece 19 en affichant la
-     * gratuite. Une colonne vide, elle, se lit correctement -- « montant a
-     * determiner » -- et c'est exactement l'etat du dossier.
+     * Un parametre absent ou illisible, ou un referentiel muet, ne bloque PAS le
+     * depot : le dossier part sans ce montant et c'est journalise (log.warn).
      */
-    void arreterFraisDossier(DemandeDeclaratifInputDTO input) {
-        if (input.getDeviseFrais() == null) {
+    void arreterFrais(DemandeDeclaratifInputDTO input) {
+        CategorieDeclaratif categorie = input.getCategorie();
+        if (categorie != null) {
+            if (input.getFraisDossier() == null) {
+                input.setFraisDossier(montantDuReferentiel(TYPE_FRAIS_DOSSIER, categorie, "Frais d'instruction"));
+            }
+            if (input.getContrepartieFinanciere() == null && categorie.aUneContrepartie()) {
+                input.setContrepartieFinanciere(
+                        montantDuReferentiel(TYPE_CONTREPARTIE, categorie, "Contrepartie financiere"));
+            }
+            if (input.getRedevanceAnnuelle() == null && categorie.aUneRedevanceFixe()) {
+                input.setRedevanceAnnuelle(montantDuReferentiel(TYPE_REDEVANCE, categorie, "Redevance annuelle"));
+            }
+        }
+        if (estVide(input.getDeviseFrais())) {
             input.setDeviseFrais(DEVISE_PAR_DEFAUT);
+        }
+    }
+
+    /**
+     * Une categorie corrigee a la saisie (Reception, ou deposant web apres un retour)
+     * change les montants dus : ceux du dossier sont repris d'apres la nouvelle. Les
+     * frais d'instruction ne s'ajustent qu'a l'Etude technique, apres la saisie :
+     * aucun ajustement n'est donc perdu.
+     */
+    private void reprendreFraisSiCategorieChange(DemandeDeclaratif entity, DemandeDeclaratifInputDTO input) {
+        if (input.getCategorie() == null || input.getCategorie() == entity.getCategorie()) {
+            return;
+        }
+        // Le partialUpdate ignore les valeurs nulles : un montant que la nouvelle
+        // categorie n'a pas doit etre efface sur l'entite elle-meme.
+        entity.setFraisDossier(null);
+        entity.setContrepartieFinanciere(null);
+        entity.setRedevanceAnnuelle(null);
+        input.setFraisDossier(null);
+        input.setContrepartieFinanciere(null);
+        input.setRedevanceAnnuelle(null);
+        arreterFrais(input);
+    }
+
+    /**
+     * Le montant tenu par le referentiel (type donne, cle de la categorie), ou null
+     * s'il n'y est pas, s'il est illisible ou si le referentiel ne repond pas --
+     * chaque cas est journalise.
+     */
+    private BigDecimal montantDuReferentiel(String type, CategorieDeclaratif categorie, String poste) {
+        String cle = categorie.cleReferentiel();
+        List<ParametreDTO> lignes;
+        try {
+            ParametresPage page = referentielInterface.getParametres(type, cle);
+            lignes = (page == null || page.getContent() == null) ? List.of() : page.getContent();
+        } catch (Exception e) {
+            log.warn("{} : referentiel injoignable (parametre {} / {}) : {}. "
+                    + "Le dossier est depose sans ce montant.", poste, type, cle, e.getMessage());
+            return null;
+        }
+
+        String valeur = lignes.stream()
+                .filter(p -> cle.equals(p.getCle()))
+                .map(ParametreDTO::getValeur)
+                .filter(v -> v != null && !v.isBlank())
+                .findFirst()
+                .orElse(null);
+        if (valeur == null) {
+            log.warn("{} absent(e) du referentiel (parametre {} / {}). "
+                    + "Le dossier est depose sans ce montant.", poste, type, cle);
+            return null;
+        }
+
+        BigDecimal montant = montantOuNull(valeur);
+        if (montant == null) {
+            log.warn("{} illisible dans le referentiel (parametre {} / {}) : « {} ». "
+                    + "Le dossier est depose sans ce montant.", poste, type, cle, valeur);
+        }
+        return montant;
+    }
+
+    /**
+     * « 50 000 » devient 50000 : les espaces, insecables compris, sont ignores.
+     * Tout autre caractere, ou un montant negatif, rend la valeur illisible (null).
+     */
+    private static BigDecimal montantOuNull(String valeur) {
+        StringBuilder chiffres = new StringBuilder();
+        for (char c : valeur.toCharArray()) {
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) {
+                chiffres.append(c);
+            }
+        }
+        try {
+            BigDecimal montant = new BigDecimal(chiffres.toString());
+            return montant.signum() < 0 ? null : montant;
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
@@ -459,7 +583,7 @@ public class DemandeDeclaratifService {
 
         input.setCreatedDate(ZonedDateTime.now());
         input.setSendedDate(ZonedDateTime.now());
-        arreterFraisDossier(input);
+        arreterFrais(input);
 
         DemandeDeclaratif entity = toEntityOrLoad(input);
         entity = demandeDeclaratifRepository.save(entity);
@@ -474,10 +598,9 @@ public class DemandeDeclaratifService {
             output.setReference(entity.getReference());
         }
 
-        ouvrirRapportTechnique(entity);
-
         publierPiecesJointes(input, output, entity, aclClass);
 
+        output.setAgentDecision(currentUser.nomPourCommentaire());
         BpmJob bpmJob = workflowService._initAndNextTask(aclClass.getFwProcess(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -492,12 +615,10 @@ public class DemandeDeclaratifService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeDeclaratifOutputDTO submit(DemandeDeclaratifInputDTO input, AclClass aclClass) throws Exception {
-        exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(DeclaratifErrors.ACL_CLASS_NOT_FOUND,
                     DeclaratifErrors.CLASS, DeclaratifErrors.ACL_CLASS_NOT_FOUND);
         }
-        exigerPiecesObligatoires(input, aclClass);
         if (input.getId() == null) {
             throw new BadRequestAlertException(DeclaratifErrors.OBJECT_NOT_VALID,
                     DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_VALID);
@@ -506,6 +627,16 @@ public class DemandeDeclaratifService {
         DemandeDeclaratif entity = demandeDeclaratifRepository.findById(input.getId())
                 .orElseThrow(() -> new BadRequestAlertException(DeclaratifErrors.OBJECT_NOT_FOUND,
                         DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_FOUND));
+
+        // Le dossier complet n'est exige qu'a la saisie -- depot web, Reception, ou
+        // retour de la Numerotation --, comme au Reseau. Aux etapes suivantes
+        // (Numerotation, Chef Centre, Technique...) l'agent decide sur un dossier
+        // deja complet et n'en renvoie pas forcement tout le graphe.
+        if (enSaisie(entity)) {
+            exigerPourSoumission(input);
+            exigerPiecesObligatoires(input, aclClass);
+            reprendreFraisSiCategorieChange(entity, input);
+        }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
         // seul. Repris d'AsiService.submitAsi : sans WRITE ni INH_WRITE la
@@ -527,6 +658,7 @@ public class DemandeDeclaratifService {
         }
 
         demandeDeclaratifInputMapper.partialUpdate(entity, input);
+        rattacherEnfants(entity);
         entity = demandeDeclaratifRepository.save(entity);
 
         DemandeDeclaratifOutputDTO output = demandeDeclaratifOutputMapper.toDto(entity);
@@ -535,6 +667,19 @@ public class DemandeDeclaratifService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
+        // La variable `data` que lisent les ecouteurs du circuit -- dont la decharge,
+        // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
+        output.setAgentDecision(currentUser.nomPourCommentaire());
+        // La fiche de facturation (« Pour Validation » de l'Etude technique) et l'ordre de
+        // recette (« Pour Validation » de l'Ordre de Recette) impriment les montants fixes de
+        // la categorie -- frais d'instruction, contrepartie financiere, redevance annuelle --
+        // avec leur code comptable tenu par le referentiel.
+        if (produitUnDocumentDeFacturation(entity)) {
+            String codeFrais = codeComptable(CLE_FRAIS_DOSSIER);
+            output.setCodeNatureFraisDossier(codeFrais);
+            output.setLignesFacturation(lignesFacturation(output, codeFrais,
+                    codeComptable(CLE_CODE_CONTREPARTIE), codeComptable(CLE_CODE_REDEVANCE)));
+        }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -563,14 +708,115 @@ public class DemandeDeclaratifService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
-        // le brouillon n'est visible que de son auteur tant qu'il n'est pas soumis
+        // Le brouillon n'est visible que de son auteur TANT QU'IL N'EST PAS SOUMIS.
+        // Une fois le circuit demarre, les droits appartiennent au moteur : les
+        // reecrire ici retirerait le groupe de la tache en cours (ex. ChefCentre)
+        // et le dossier sortirait de ses listes « en cours ». Meme garde qu'au
+        // Reseau et que HomologationService.saveHomologationAsDraft.
+        boolean circuitDemarre = entity.getWfProcessID() != null;
         entity = persistAndApplySecurity(entity,
-                Arrays.asList(currentUser.getEmployeSid()), new ArrayList<>(), aclClass);
+                circuitDemarre ? null : Arrays.asList(currentUser.getEmployeSid()),
+                circuitDemarre ? null : new ArrayList<>(), aclClass);
 
         return demandeDeclaratifOutputMapper.toDto(entity);
     }
 
     // ------------------------------------------------------------- internes
+
+    /** Cle de la tache de saisie dans processDeclaratif.bpmn20.xml (meme id que processReseau). */
+    private static final String TACHE_SAISIE = "Task_saisie";
+
+    /** Cle du depot web, ou le deposant complete et soumet lui-meme son dossier. */
+    private static final String TACHE_DEPOT_WEB = "Task_depot_web";
+
+    /**
+     * Vrai si la tache active du dossier est une saisie -- Reception ou depot web --,
+     * ou s'il n'a pas de tache active connue.
+     */
+    private boolean enSaisie(DemandeDeclaratif entity) {
+        if (entity.getWfProcessID() == null) {
+            return true;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey())
+                || TACHE_DEPOT_WEB.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Établir l'Ordre de Recette » dans processDeclaratif.bpmn20.xml. */
+    private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
+
+    /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
+    private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+
+    /** Code comptable des frais de dossier DRRRS dans le referentiel : un seul code pour tous les types
+     *  DRRRS, distinct du FRAIS_DOSSIER de l'ASI (meme cle que le front). */
+    private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
+    private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
+    /** Codes comptables de la contrepartie et de la redevance du declaratif (memes cles que le front). */
+    private static final String CLE_CODE_CONTREPARTIE = "CONTREPARTIE_DECLARATIF";
+    private static final String CLE_CODE_REDEVANCE = "REDEVANCE_DECLARATIF";
+
+    /**
+     * Les montants fixes de la categorie a facturer, dans l'ordre de l'annexe : les
+     * frais d'instruction (eventuellement ajustes a l'Etude), la contrepartie
+     * financiere et la redevance annuelle. Un poste sans montant est omis ; sans
+     * aucun, null -- les modeles retombent alors sur leurs propres lignes.
+     */
+    private static List<LigneFacturationDTO> lignesFacturation(DemandeDeclaratifOutputDTO output, String codeFrais,
+                                                               String codeContrepartie, String codeRedevance) {
+        List<LigneFacturationDTO> lignes = new ArrayList<>();
+        if (output.getFraisDossier() != null) {
+            lignes.add(new LigneFacturationDTO("Frais d’instruction de dossier", codeFrais,
+                    BigDecimal.ONE, output.getFraisDossier(), output.getFraisDossier()));
+        }
+        if (output.getContrepartieFinanciere() != null) {
+            lignes.add(new LigneFacturationDTO("Contrepartie financière de la déclaration", codeContrepartie,
+                    BigDecimal.ONE, output.getContrepartieFinanciere(), output.getContrepartieFinanciere()));
+        }
+        if (output.getRedevanceAnnuelle() != null) {
+            lignes.add(new LigneFacturationDTO("Redevance annuelle d’exploitation", codeRedevance,
+                    BigDecimal.ONE, output.getRedevanceAnnuelle(), output.getRedevanceAnnuelle()));
+        }
+        return lignes.isEmpty() ? null : lignes;
+    }
+
+    /**
+     * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
+     * (l'ordre de recette, etabli par la Comptabilite) : les deux impriment le code comptable.
+     */
+    private boolean produitUnDocumentDeFacturation(DemandeDeclaratif entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && (TACHE_ETUDE_FACTURATION.equals(tache.getTaskDefinitionKey())
+                || TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey()));
+    }
+
+    /**
+     * Le code nature d'un poste (cle CODE_COMPTABLE), tel que le referentiel le
+     * tient ; null s'il n'y est pas ou si le referentiel ne repond pas. La decision
+     * n'en depend pas : la fiche imprime alors « — » dans la colonne Code nature.
+     */
+    private String codeComptable(String cle) {
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_CODE_COMPTABLE, cle);
+            if (page == null || page.getContent() == null) {
+                return null;
+            }
+            return page.getContent().stream()
+                    .filter(p -> cle.equals(p.getCle()))
+                    .map(ParametreDTO::getValeur)
+                    .filter(v -> v != null && !v.isBlank())
+                    .map(String::trim)
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Code comptable {} injoignable dans le referentiel : {}. "
+                    + "La fiche de facturation l'imprimera « — ».", cle, e.getMessage());
+            return null;
+        }
+    }
 
     private DemandeDeclaratif toEntityOrLoad(DemandeDeclaratifInputDTO input) {
         if (input.getId() != null) {
@@ -643,15 +889,6 @@ public class DemandeDeclaratifService {
         return persiste;
     }
 
-
-    /**
-     * Pose les references retour sur tout le graphe avant persistance.
-     *
-     * Indispensable : la cascade PERSIST/MERGE ecrit bien les enfants, mais c'est
-     * l'enfant qui porte la FK. Sans ce cablage ils sont persistes en orphelins,
-     * et la reponse HTTP parait pourtant correcte puisqu'elle serialise le graphe
-     * en memoire, pas ce qui est relu de la base.
-     */
     /**
      * Repose la cle etrangere sur chaque enfant.
      *
@@ -659,47 +896,12 @@ public class DemandeDeclaratifService {
      * passage, la cascade les insererait avec une cle nulle et la base les
      * refuserait -- ou pire, les accepterait detaches du dossier.
      */
-    /**
-     * Ouvre le rapport technique du dossier, s'il n'en a pas deja un.
-     *
-     * Appele au depot, quand le circuit demarre : c'est la que l'instruction
-     * commence, donc que le rapport a lieu d'exister. Il est cree vide -- la
-     * conclusion est le travail de l'instructeur --, mais avec sa classe ACL
-     * et sa reference, sans lesquelles il ne pourrait pas porter de pieces.
-     *
-     * Silencieux si la classe n'est pas declaree au kernel : un referentiel
-     * incomplet ne doit pas faire echouer un depot. Le rapport sera ouvert au
-     * depot suivant, une fois la classe declaree.
-     */
-    private void ouvrirRapportTechnique(DemandeDeclaratif entity) {
-        if (entity.getRapportTechnique() != null) {
-            return;
-        }
-        AclClass classeRapport =
-                kernelInterface.getaclClassByClassName(RapportTechnique.class.getName());
-        if (classeRapport == null) {
-            log.warn("classe ACL absente pour {} : rapport technique non ouvert",
-                    RapportTechnique.class.getName());
-            return;
-        }
-        RapportTechnique rapport = new RapportTechnique();
-        rapport.setClassId(classeRapport.getId());
-        rapport.setDateRapport(ZonedDateTime.now());
-        rapport.setReference(kernelInterface.getSequenceNumberByClass(
-                new JSONObject(new RapportTechniqueDTO()).toString(),
-                classeRapport.getClasse()));
-        rapport.setDemandeDeclaratif(entity);
-        entity.setRapportTechnique(rapport);
-    }
-
     private void rattacherEnfants(DemandeDeclaratif entity) {
         if (entity.getClient() != null) {
             entity.getClient().setDemandeDeclaratif(entity);
         }
         if (entity.getApplicant() != null) {
-
             entity.getApplicant().setDemandeDeclaratif(entity);
-
         }
         if (entity.getInfrastructures() != null) {
             entity.getInfrastructures().forEach(i -> i.setDemandeDeclaratif(entity));

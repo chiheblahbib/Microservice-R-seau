@@ -35,15 +35,14 @@ public class DemandeDeclaratifInputDTO implements Serializable {
 
     private String statutDossier;
 
-    /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
-     */
+    /** Pose par le front ; le circuit refait sur processReseau ne le teste plus. */
     private String typeDossier;
 
     /** Absente du formulaire, conservee pour la plomberie -- voir DemandeDeclaratif. */
     private NatureDemande natureDemande;
+
+    /** La categorie de l'annexe, qui fixe les montants dus ; exigee a la soumission. */
+    private CategorieDeclaratif categorie;
 
     // ---------------- rubrique 4
     private TypeEnregistrement typeEnregistrement;
@@ -86,15 +85,29 @@ public class DemandeDeclaratifInputDTO implements Serializable {
     /** Le tarif aux USAGERS : une grille, pas une somme due a l'ARCEP. */
     private String tarifUsagers;
 
+    /** Conclusion de l'Etude Technique, envoyee avec « Pour Validation ». */
+    private String conclusion;
+
+    /**
+     * Les montants fixes de la categorie, arretes par le service au depot d'apres
+     * le referentiel ; l'agent habilite peut ajuster les frais d'instruction a
+     * l'Etude technique, avec un motif (commentaireFrais).
+     */
     private BigDecimal fraisDossier;
 
+    private BigDecimal contrepartieFinanciere;
+
+    private BigDecimal redevanceAnnuelle;
+
     private String deviseFrais;
+
+    private String commentaireFrais;
 
     private ClientDTO client;
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 7 : les services declares, avec leur calendrier. */
     private List<ServiceDeclareDeclaratifDTO> services;
 
     /** Rubrique 8.a : les caracteristiques de reseau declarees. */

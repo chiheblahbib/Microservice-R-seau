@@ -55,15 +55,14 @@ public class DemandeDeclaratifDTO implements Serializable {
 
     private String statutDossier;
 
-    /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
-     */
+    /** Pose par le front ; le circuit refait sur processReseau ne le teste plus. */
     private String typeDossier;
 
     /** Absente du formulaire, conservee pour la plomberie -- voir DemandeDeclaratif. */
     private NatureDemande natureDemande;
+
+    /** La categorie de l'annexe, qui fixe les montants dus. */
+    private CategorieDeclaratif categorie;
 
     // ---------------- rubrique 4
     private TypeEnregistrement typeEnregistrement;
@@ -106,9 +105,20 @@ public class DemandeDeclaratifDTO implements Serializable {
     /** Le tarif aux USAGERS : une grille, pas une somme due a l'ARCEP. */
     private String tarifUsagers;
 
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
+
+    // ---------------- annexe : les montants fixes de la categorie, arretes au depot
     private BigDecimal fraisDossier;
 
+    private BigDecimal contrepartieFinanciere;
+
+    private BigDecimal redevanceAnnuelle;
+
     private String deviseFrais;
+
+    /** Motif d'un ajustement des frais d'instruction, saisi a l'Etude technique. */
+    private String commentaireFrais;
 
     private ClientDTO client;
 

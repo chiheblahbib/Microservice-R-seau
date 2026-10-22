@@ -768,3 +768,66 @@ la conclusion restant avec les visas et le texte juridique avec les signatures ;
 limites (tous les textes longs, renouvellement) fait passer la confirmation de réception de la
 décharge en page 2, d'un bloc ; un dossier sans données imprime « — » partout. Générés par
 `python outils/gen_navire.py`.
+
+## Modèles Déclaratif (Fréquences, 22/10/2026)
+
+La déclaration des activités relevant du régime déclaratif (`DemandeDeclaratif`, circuit
+`processDeclaratif`) est refaite sur le Réseau, comme le navire : mêmes étapes, dépôt web,
+signature du Président du Conseil de Régulation, fiche de facturation à l'Étude technique et ordre
+de recette commun. Son livrable est un **certificat d'enregistrement**, et non une autorisation.
+
+| Fichier | Nom du modèle au kernel | Produit par |
+|---|---|---|
+| `DechargeDeclaratif.jrxml` | `DechargeDeclaratif` | l'**événement** du même nom, sur « Accepter » de la Numérotation |
+| `RapportTechniqueDeclaratif.jrxml` | `RapportTechniqueDeclaratif` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `FicheFacturationDeclaratif.jrxml` | `FicheFacturationDeclaratif` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `AttestationDeclaratif.jrxml` | `AttestationDeclaratif` | l'écran du dossier (`detail-declaratif`), aux signatures |
+
+L'ordre de recette est l'événement `OrdreRecetteDeclaratif`, relié au modèle commun
+`OrdreRecetteDrrrsTousTypes`, qui imprime déjà l'intitulé du formulaire et les lignes posées par le
+back (vérifié sur les six exemples ; il garde ses libellés communs, « Titulaire de l'autorisation »
+et « Nature de la demande »). Les modèles se déclarent au kernel comme ceux du Réseau : PDF, mêmes
+trois ressources (`arcepLogo`, `RGUTJ`, `logo-arcep-1`), événements sur la classe `DemandeDeclaratif`.
+
+**Frais : les montants fixes de la catégorie** (décisions du 22/10/2026). Le formulaire n'a pas de
+rubrique de catégorie, mais son annexe (page 7) tarife douze activités (`CategorieDeclaratif`). La
+catégorie se choisit au formulaire et est exigée à la soumission ; le back arrête au dépôt, d'après le
+référentiel, tous les montants FIXES de sa ligne, facturés ensemble sur la fiche et l'ordre de
+recette : frais d'instruction (`FRAIS_DOSSIER_DRRRS`), contrepartie financière à l'attribution de la
+déclaration (`CONTREPARTIE_DRRRS`, quand l'annexe en fixe une) et première annuité de la redevance
+annuelle (`REDEVANCE_DRRRS`, quand l'annexe en fixe le montant) ; clé `DECLARATIF_<catégorie>`, à
+créer avec les montants de l'annexe. Les contributions en pourcentage du chiffre d'affaires restent
+hors dossier. Le back pose les lignes (`lignesFacturation[]`, codes comptables `FRAIS_DOSSIER_DRRRS`,
+`CONTREPARTIE_DECLARATIF` et `REDEVANCE_DECLARATIF` de `CODE_COMPTABLE`) à l'Étude et à l'Ordre de
+recette ; sans elles, la fiche compose les mêmes. Une catégorie corrigée à la saisie fait reprendre
+les montants.
+
+Données propres à la déclaration (racine : `DemandeDeclaratifOutputDTO`) :
+
+- la déclaration : `typeEnregistrement` (et `numeroCertificat` d'une modification), `categorie`, la
+  clientèle cible (`clienteleGrandPublic`, `clienteleProfessionnels`, `clienteleOperateurs`), la
+  couverture (`typeCouverture`, `provinces`), au rapport les moyens propres (réseau de collecte, cœur
+  de réseau, plateformes, produits de gros, chacun avec sa description) et `tarifUsagers` ;
+- les services déclarés `services[]` (`typeService`, `precisionAutre`, `calendrier`) et les
+  infrastructures `infrastructures[]` (`typeInfrastructure`, `precisionDetail`) : des tableaux au
+  rapport, les services au certificat et, en clair, à la décharge ; les sous-jeux reçoivent
+  `LIBELLES` pour traduire leurs énumérations ;
+- la décharge s'intitule « ACCUSÉ DE RÉCEPTION DE DÉCLARATION » ; la ligne « Nature d'activité » du
+  Réseau y porte la forme juridique et la boîte postale ; la fiche nomme le redevable « Déclarant » ;
+- le certificat s'intitule « CERTIFICAT D’ENREGISTREMENT — RÉGIME DÉCLARATIF » ; il est rangé sur le
+  dossier, d'où son numéro `attestations[0].reference`, imprimé « 0081/CE/RD/ARCEP/2026 ». Quand la
+  conclusion de l'étude commence par « Avis défavorable », un bandeau rouge le signale comme à ne pas
+  signer en l'état.
+
+**À faire valider par le métier** : le titre, le format du numéro (`CE/RD`), le texte juridique
+proposé (loi n°026/2018 ; activités et services enregistrés ; déclaration modificative ; contributions
+et redevances de la catégorie ; incessible ; retrait possible), la durée de validité (`DUREE_VALIDITE`,
+« Cinq (05) ans renouvelable », reprise du Réseau) et les libellés courts des douze catégories.
+
+Vérifié avec JasperReports 6.21.2 sur six exemples (`exemples/declaratif/`), dans les trois modes,
+sans échec ni « null » imprimé : un dossier courant et un dossier signé tiennent sur une page pour les
+quatre modèles, la fiche et l'ordre de recette du dossier signé totalisant 800 000 FCFA (« huit cent
+mille francs CFA ») et ceux d'un kiosque 35 000 FCFA (frais ajustés et redevance) ; avec quatorze
+services, le rapport et le certificat passent sur deux pages, la conclusion restant avec les visas et
+le texte juridique avec les signatures, et la confirmation de réception de la décharge passe en page 2,
+d'un bloc ; un dossier sans données imprime « — » partout. Générés par `python outils/gen_declaratif.py`.

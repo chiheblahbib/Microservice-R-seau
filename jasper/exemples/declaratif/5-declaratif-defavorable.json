@@ -1,0 +1,159 @@
+{
+ "id": 101,
+ "uuid": "ad3e4f5a-6b7c-4d8e-9fa0-b1c2d3e4f101",
+ "web": false,
+ "reference": "0051-22-10-2026",
+ "createdDate": "2026-10-22T13:20:05Z",
+ "sendedDate": "2026-10-22T13:20:05Z",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "COMMERCE",
+ "natureDemande": "NOUVEAU",
+ "categorie": "FOURNISSEUR_SVA",
+ "typeEnregistrement": "NOUVELLE_DECLARATION",
+ "numeroCertificat": null,
+ "certificatDelivre": null,
+ "formeJuridique": "SARL",
+ "boitePostale": "BP 4412",
+ "clienteleGrandPublic": true,
+ "clienteleProfessionnels": true,
+ "clienteleOperateurs": false,
+ "typeCouverture": "NATIONAL",
+ "provinces": null,
+ "reseauCollecteHertzien": false,
+ "reseauCollecteFilaire": false,
+ "reseauCollecteDescription": null,
+ "coeurReseauPropre": false,
+ "coeurReseauDescription": null,
+ "plateformesPropres": true,
+ "plateformesDescription": "Plateforme SMS et USSD hébergée à Libreville",
+ "produitsDeGros": true,
+ "produitsDeGrosDescription": "Accès SMPP auprès de deux opérateurs mobiles",
+ "tarifUsagers": "Abonnement mensuel de 2 000 FCFA ; contenus à la demande de 100 à 500 FCFA",
+ "conclusion": "Avis défavorable — Les services déclarés supposent un réseau ouvert au public, hors du régime déclaratif.",
+ "fraisDossier": 300000,
+ "contrepartieFinanciere": 500000,
+ "redevanceAnnuelle": null,
+ "deviseFrais": "XAF",
+ "commentaireFrais": null,
+ "client": {
+  "id": 951,
+  "clientType": "COMPANY",
+  "clientName": null,
+  "qualification": null,
+  "company": "GABON DIGITAL SERVICES",
+  "tradeRegisterNumber": "GA-LBV-2019-B-04512",
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, boulevard Triomphal, immeuble Sigma",
+  "phone": "+241 01 76 54 32",
+  "fax": null,
+  "email": "contact@gds.example",
+  "website": null,
+  "natureActivite": null,
+  "usageEquipement": null,
+  "modeTransport": null
+ },
+ "applicant": {
+  "id": 955,
+  "applicantType": "PERSON",
+  "applicantName": "Nadège BOUSSOUGOU",
+  "qualification": "Directrice juridique",
+  "company": null,
+  "tradeRegisterNumber": null,
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, quartier Batterie IV",
+  "phone": "+241 06 12 34 56",
+  "fax": null,
+  "email": "n.boussougou@gds.example",
+  "website": null
+ },
+ "services": [
+  {
+   "id": 1,
+   "typeService": "MISE_A_DISPOSITION_CONTENU",
+   "precisionAutre": null,
+   "calendrier": "Janvier 2027",
+   "demandeDeclaratifId": 101
+  },
+  {
+   "id": 2,
+   "typeService": "HEBERGEMENT_SVA",
+   "precisionAutre": null,
+   "calendrier": "Mars 2027",
+   "demandeDeclaratifId": 101
+  },
+  {
+   "id": 3,
+   "typeService": "AUTRE",
+   "precisionAutre": "Alertes SMS bancaires",
+   "calendrier": "Juin 2027",
+   "demandeDeclaratifId": 101
+  }
+ ],
+ "infrastructures": [
+  {
+   "id": 1,
+   "typeInfrastructure": "INTERNET_SANS_RESEAU",
+   "precisionDetail": "Hébergement en centre de données tiers",
+   "demandeDeclaratifId": 101
+  },
+  {
+   "id": 2,
+   "typeInfrastructure": "TRAITEMENT_DONNEES",
+   "precisionDetail": null,
+   "demandeDeclaratifId": 101
+  }
+ ],
+ "rapportTechnique": null,
+ "attestations": [
+  {
+   "id": 71,
+   "reference": "0082-22-10-2026",
+   "sysdateCreated": "2026-10-22T15:02:40.55+01:00[Africa/Libreville]"
+  }
+ ],
+ "idsPostAttachments": "81,82",
+ "labelsPostAttachments": "Statuts de l’entreprise,Pièce d’identité du responsable légal",
+ "labelsMissingPostAttachments": "Extrait de casier judiciaire",
+ "wfProcessID": "5e6f7081-c4a1-11f1-8b2f-c603a845aff6",
+ "classId": 36,
+ "className": "picosoft.biz.arcep.domain.declaratif.DemandeDeclaratif",
+ "activityName": "Signature du Président du Conseil de Régulation",
+ "assignee": "Direction Commerce",
+ "traitedBy": "agent.technique",
+ "sidTraitedBy": null,
+ "endProcess": false,
+ "state": "En cours",
+ "signataire": null,
+ "signataireKcId": null,
+ "agentDecision": "Agent Numérotation (test)",
+ "codeNatureFraisDossier": "24",
+ "numberOfattachments": 2,
+ "userPermission": "WRITE",
+ "step": null,
+ "signaturePresidence": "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",
+ "signatureChefCentre": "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",
+ "signatureAgentTechnique": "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",
+ "signatureAgentComptable": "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",
+ "lignesFacturation": [
+  {
+   "designation": "Frais d’instruction de dossier",
+   "codeNature": "24",
+   "quantite": 1,
+   "prixUnitaire": 300000,
+   "montant": 300000
+  },
+  {
+   "designation": "Contrepartie financière de la déclaration",
+   "codeNature": "27",
+   "quantite": 1,
+   "prixUnitaire": 500000,
+   "montant": 500000
+  }
+ ],
+ "montantEnLettres": "huit cent mille francs CFA",
+ "agentComptable": "Agent Comptable (test)",
+ "agentTechnique": "Agent Technique (test)"
+}
