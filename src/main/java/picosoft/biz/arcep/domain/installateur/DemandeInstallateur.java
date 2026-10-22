@@ -44,9 +44,11 @@ import java.util.UUID;
  *     Sous-Distributeur                 redevance annuelle    150 000 FCFA
  *
  * Les frais sont « payables lors du depot », la redevance « communiquee par
- * l'ARCEP apres validation du dossier » -- deux moments distincts, comme pour
- * le navire. Voir DemandeInstallateurService.arreterFraisDossier pour ce que
- * l'annexe ne dit PAS.
+ * l'ARCEP apres validation du dossier ». Decisions du 22/10/2026 : en cas de
+ * cumul, les redevances s'ADDITIONNENT (une ligne par qualite) ; la premiere
+ * annuite est facturee avec les frais, sur la fiche et l'ordre de recette ; un
+ * renouvellement paie les memes montants. Les montants viennent du
+ * referentiel -- voir DemandeInstallateurService.arreterFraisDossier.
  *
  *
  * TROIS PERSONNES POSSIBLES
@@ -90,13 +92,16 @@ public class DemandeInstallateur extends Auditable implements Serializable {
     private String approvedBy;
 
     /**
-     * Compare tel quel par les passerelles du circuit : ${data.statutDossier == 'soumis'}.
-     * Chaine et non enumeration, pour s'aligner sur Asi et sur les diagrammes
-     * deployes, qui testent des chaines nues. La valeur est posee par le front.
+     * Pose par le front (« soumis »). Chaine et non enumeration, comme chez Asi.
+     * Le circuit refait sur processReseau (22/10/2026) ne le teste plus.
      */
     @Column(name = "statut_dossier")
     private String statutDossier;
 
+    /**
+     * Pose par le front (« COMMERCE »). Le circuit refait sur processReseau ne le
+     * teste plus : tout dossier passe par la signature du President.
+     */
     @Column(name = "type_dossier")
     private String typeDossier;
 
@@ -118,6 +123,15 @@ public class DemandeInstallateur extends Auditable implements Serializable {
     /** Reference du titre a renouveler, que le formulaire fait joindre. */
     @Column(name = "reference_autorisation_anterieure")
     private String referenceAutorisationAnterieure;
+
+    /**
+     * Conclusion de l'Etude Technique, saisie par le technicien et envoyee avec sa
+     * decision « Pour Validation ». Le rapport technique la lit dans `data` : il est
+     * produit par l'evenement kernel RapportTechniqueInstallateur sur cette
+     * transition. Meme champ que DemandeReseau.conclusion et DemandeUssd.conclusion.
+     */
+    @Column(name = "conclusion", length = 4000)
+    private String conclusion;
 
     // ------------------------ identite de l'entreprise ------------------
     // La denomination, l'adresse, le telephone, le RCCM et le site web sont
@@ -205,31 +219,54 @@ public class DemandeInstallateur extends Auditable implements Serializable {
     // --------------------------- rubrique 11 ----------------------------
 
     /**
-     * Redevance annuelle retenue, en FCFA.
+     * Redevance annuelle retenue, en FCFA : la SOMME des redevances des qualites
+     * demandees (decision du 22/10/2026), detaillees ci-dessous.
      *
-     * Portee sur le dossier mais non facturee ici : l'annexe la dit
-     * « communiquee par l'ARCEP apres validation du dossier ». Comme pour le
-     * navire, on enregistre le montant applicable au depot et c'est le circuit
-     * qui la declenchera.
+     * L'annexe la dit « communiquee par l'ARCEP apres validation du dossier » :
+     * sa premiere annuite est facturee avec les frais de dossier, sur la fiche
+     * de facturation et l'ordre de recette, avant la signature. Les annuites
+     * suivantes restent hors du dossier.
      */
     @Column(name = "redevance_annuelle", precision = 12, scale = 2)
     private java.math.BigDecimal redevanceAnnuelle;
 
-    // ---------------------------- rubrique 9 ----------------------------
+    /**
+     * Le detail de la redevance, une par qualite demandee (2 000 000, 1 000 000 et
+     * 150 000 FCFA a l'annexe), nul pour une qualite non demandee. Arretes avec les
+     * frais et conserves : la fiche et l'ordre de recette en font une ligne chacun.
+     */
+    @Column(name = "redevance_installateur", precision = 12, scale = 2)
+    private BigDecimal redevanceInstallateur;
+
+    @Column(name = "redevance_distributeur", precision = 12, scale = 2)
+    private BigDecimal redevanceDistributeur;
+
+    @Column(name = "redevance_sous_distributeur", precision = 12, scale = 2)
+    private BigDecimal redevanceSousDistributeur;
 
     /**
-     * Frais de dossier retenus, en FCFA.
+     * Frais de dossier retenus, en FCFA : 100 000 pour un installateur et/ou
+     * distributeur, 50 000 pour un sous-distributeur seul, « payables lors du
+     * depot ».
      *
      * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le bareme
      * evolue, et un dossier instruit l'an dernier doit continuer d'afficher le
-     * montant qui lui a ete reclame. La valeur est calculee au depot d'apres
-     * RefTarif et les types de reseaux declares.
+     * montant qui lui a ete reclame. La valeur est arretee a la saisie d'apres
+     * le referentiel (FRAIS_DOSSIER_DRRRS) et les qualites demandees.
      */
     @Column(name = "frais_dossier", precision = 12, scale = 2)
     private BigDecimal fraisDossier;
 
     @Column(name = "devise_frais")
     private String deviseFrais;
+
+    /**
+     * Le motif d'un ajustement des frais de dossier, saisi a l'Etude technique par
+     * l'agent habilite (particulier_frais_facturation), comme au Reseau. Vide tant
+     * que le montant arrete au depot n'a pas ete modifie.
+     */
+    @Column(name = "commentaire_frais", columnDefinition = "text")
+    private String commentaireFrais;
 
     // ------------------------------------------------------------------
     // Le titulaire porte la FK, comme Client le fait pour Asi et pour la
@@ -282,12 +319,13 @@ public class DemandeInstallateur extends Auditable implements Serializable {
     private List<OutillageDeclare> outillages;
 
     /**
-     * Le rapport technique d'instruction, un par dossier.
+     * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Remplace le tableau de controles que ce service avait herite du
-     * formulaire d'aeronef sans jamais pouvoir le remplir -- voir
-     * RapportTechnique. Ouvert au depot, renseigne pendant l'instruction, et
-     * jamais saisi par le demandeur.
+     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau (22/10/2026),
+     * le rapport technique est le PDF que produit l'evenement
+     * RapportTechniqueInstallateur a partir de `conclusion`, comme a l'USSD. La
+     * relation est gardee pour les dossiers anterieurs et pour ne pas toucher a
+     * l'entite RapportTechnique, que d'autres types emploient.
      */
     @OneToOne(mappedBy = "demandeInstallateur", fetch = FetchType.LAZY,
               cascade = {CascadeType.PERSIST, CascadeType.MERGE})

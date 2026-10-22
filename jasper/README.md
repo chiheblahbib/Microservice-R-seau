@@ -589,3 +589,64 @@ quatre modèles, la fiche et l'ordre de recette du dossier signé totalisant 600
 mille francs CFA ») ; avec douze fréquences, la conclusion reste avec les visas et le texte juridique avec
 les signatures ; un dossier sans station imprime « — » partout. Générés par
 `python outils/gen_implantation.py`.
+
+## Modèles Installateur (Réseaux & Infrastructures, 22/10/2026)
+
+Le dossier d'installateur, distributeur ou sous-distributeur d'équipements de communications
+électroniques (`DemandeInstallateur`, circuit `processInstallateur`) est refait sur le Réseau, comme
+l'implantation : mêmes étapes, dépôt web, signature du Président du Conseil de Régulation, fiche de
+facturation à l'Étude technique et ordre de recette commun. Ses quatre modèles reprennent la mise
+en page des modèles Réseau.
+
+| Fichier | Nom du modèle au kernel | Produit par |
+|---|---|---|
+| `DechargeInstallateur.jrxml` | `DechargeInstallateur` | l'**événement** du même nom, sur « Accepter » de la Numérotation |
+| `RapportTechniqueInstallateur.jrxml` | `RapportTechniqueInstallateur` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `FicheFacturationInstallateur.jrxml` | `FicheFacturationInstallateur` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
+| `AttestationInstallateur.jrxml` | `AttestationInstallateur` | l'écran du dossier (`detail-installateur`), aux signatures |
+
+L'ordre de recette est l'événement `OrdreRecetteInstallateur`, relié au modèle commun
+`OrdreRecetteDrrrsTousTypes`, qui imprime déjà l'intitulé du formulaire et la nature de la demande
+de ce type (vérifié sur les six exemples). Les modèles se déclarent au kernel comme ceux du
+Réseau : PDF, mêmes trois ressources (`arcepLogo`, `RGUTJ`, `logo-arcep-1`), événements sur la
+classe `DemandeInstallateur`.
+
+**Frais : la rubrique 11 du formulaire** (décisions du 22/10/2026). Frais de dossier « payables
+lors du dépôt » : 100 000 FCFA pour un installateur et/ou distributeur, 50 000 pour un
+sous-distributeur seul. Redevance annuelle « communiquée par l'ARCEP après validation du dossier » :
+2 000 000 (installateur), 1 000 000 (distributeur), 150 000 (sous-distributeur), **additionnées** en
+cas de cumul, la première annuité facturée avec les frais sur la fiche et l'ordre de recette ; un
+renouvellement paie les mêmes montants. Les montants viennent du référentiel, à créer :
+`FRAIS_DOSSIER_DRRRS` / `INSTALLATEUR_DISTRIBUTEUR` et `SOUS_DISTRIBUTEUR`, `REDEVANCE_DRRRS` /
+`INSTALLATEUR`, `DISTRIBUTEUR` et `SOUS_DISTRIBUTEUR` ; codes comptables `FRAIS_DOSSIER_DRRRS` et
+`REDEVANCE_INSTALLATEUR` de `CODE_COMPTABLE`. Le back les arrête sur le dossier d'après les qualités
+(une redevance par qualité, et leur somme) et pose `lignesFacturation[]` sur `data` à l'Étude et à
+l'Ordre de recette ; sans elles, la fiche compose les mêmes lignes.
+
+Données propres à l'installateur (racine : `DemandeInstallateurOutputDTO`) :
+
+- la demande : `natureDemande` (et `referenceAutorisationAnterieure` d'un renouvellement), les
+  qualités `qualites[].qualite`, l'étendue `etendues[]` (« Autre » avec `etendueAutrePrecision`), la
+  zone (`zoneLibreville`, `autresLocalites`) ;
+- les moyens, au rapport : accueil (`permanenceAccueil`, `repondeurEnregistreur`), `surfaceLocaux`,
+  `vehicules`, l'outillage `outillages[]` (un « autre matériel » s'imprime par sa désignation),
+  `agences`, `activitesAnterieures`, et les techniciens `techniciens[]` en tableau (même composant
+  que les sites du Réseau) ;
+- la décharge imprime le nombre de techniciens et non leur tableau, qui ferait passer la
+  confirmation de réception en page 2 ; la ligne « Nature d'activité » du Réseau y porte la forme
+  juridique et le NIF ;
+- l'autorisation nomme les qualités dans son titre (« AUTORISATION D’INSTALLATEUR ET DE
+  DISTRIBUTEUR ») ; elle est rangée sur le dossier, d'où son numéro `attestations[0].reference`,
+  imprimé « 0052/AUT/INST/ARCEP/2026 ». Quand la conclusion de l'étude commence par « Avis
+  défavorable », un bandeau rouge la signale comme à ne pas signer en l'état.
+
+**À faire valider par le métier** : le titre, le format du numéro (`AUT/INST`), le texte juridique
+proposé (loi n°026/2018 ; activité limitée aux qualités et à la zone désignées ; moyens déclarés ;
+redevance annuelle ; incessible ; retrait possible) et la durée de validité (`DUREE_VALIDITE`,
+« Cinq (05) ans renouvelable », reprise du Réseau faute de mention au formulaire).
+
+Vérifié avec JasperReports 6.21.2 sur six exemples (`exemples/installateur/`), dans les trois modes,
+sans échec ni « null » imprimé : chaque décharge tient sur une page ; la fiche et l'ordre de recette du
+dossier signé totalisent 3 100 000 FCFA (« trois millions cent mille francs CFA ») ; avec douze
+techniciens et trois qualités, le rapport passe sur deux pages et le titre de l'autorisation sur trois
+lignes ; un dossier sans qualité imprime « — » partout. Générés par `python outils/gen_installateur.py`.

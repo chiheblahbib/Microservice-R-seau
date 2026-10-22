@@ -20,6 +20,14 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DemandeInstallateurOutputDTO implements Serializable {
 
+    /**
+     * La valeur que Java calculait pour ce DTO avant le 22/10/2026, figee alors :
+     * Flowable range ce DTO, serialise en Java, dans la variable `data` de chaque
+     * instance processInstallateur. Les champs ajoutes depuis ne rendent pas
+     * illisibles les dossiers deja en circuit, tant que cette valeur ne change pas.
+     */
+    private static final long serialVersionUID = -1653781352327491433L;
+
     private Long id;
 
     private UUID uuid;
@@ -35,17 +43,16 @@ public class DemandeInstallateurOutputDTO implements Serializable {
 
     private String statutDossier;
 
-    /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
-     */
+    /** Pose par le front ; le circuit refait sur processReseau ne le teste plus. */
     private String typeDossier;
 
     /** Nouvelle demande, ou renouvellement -- voir DemandeInstallateur. */
     private NatureDemande natureDemande;
 
     private String referenceAutorisationAnterieure;
+
+    /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
+    private String conclusion;
 
     // ---------------- identite de l'entreprise : ce que `client` ne porte pas
     private String formeJuridique;
@@ -82,18 +89,26 @@ public class DemandeInstallateurOutputDTO implements Serializable {
     private String activitesAnterieures;
 
     // ---------------- rubrique 11
-    /** Communiquee apres validation ; enregistree au depot. */
+    /** Somme des redevances des qualites demandees, facturee avec les frais. */
     private BigDecimal redevanceAnnuelle;
+
+    /** Le detail de la redevance, par qualite ; nul pour une qualite non demandee. */
+    private BigDecimal redevanceInstallateur;
+    private BigDecimal redevanceDistributeur;
+    private BigDecimal redevanceSousDistributeur;
 
     private BigDecimal fraisDossier;
 
     private String deviseFrais;
 
+    /** Motif d'un ajustement des frais de dossier, saisi a l'Etude technique. */
+    private String commentaireFrais;
+
     private ClientDTO client;
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 1 : les qualites demandees, cumulables. */
     private List<QualiteDemandeeDTO> qualites;
 
     /** Rubrique 2 : l'etendue de l'activite, cumulable. */
@@ -139,6 +154,29 @@ public class DemandeInstallateurOutputDTO implements Serializable {
     private Boolean endProcess;
     private String state;
     private Long numberOfattachments;
+
+    /**
+     * Nom de l'agent qui prend la decision en cours, pose par le service juste
+     * avant de faire avancer le circuit ; jamais persiste. La decharge, emise a
+     * l'« Accepter » de la Numerotation, l'imprime comme agent recepteur
+     * (`assignee` n'est que le libelle de l'etape).
+     */
+    private String agentDecision;
+
+    /**
+     * Code comptable (code nature) des frais de dossier, lu dans le referentiel
+     * (CODE_COMPTABLE / FRAIS_DOSSIER_DRRRS) et pose par le service a l'Etude
+     * technique et a l'Ordre de recette ; jamais persiste.
+     */
+    private String codeNatureFraisDossier;
+
+    /**
+     * Les lignes de la fiche de facturation et de l'ordre de recette : frais de
+     * dossier puis une redevance annuelle par qualite, avec leur code comptable.
+     * Posees par le service aux memes transitions que codeNatureFraisDossier ;
+     * jamais persistees. Les modeles Jasper les impriment telles quelles.
+     */
+    private List<LigneFacturationDTO> lignesFacturation;
 
     /**
      * Ce que le kernel autorise CET utilisateur a faire sur CE dossier :

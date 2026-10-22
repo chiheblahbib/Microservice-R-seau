@@ -1,0 +1,139 @@
+{
+ "id": 71,
+ "uuid": "4b2e1c7e-5b3d-4f0e-9a61-2d7c4e9b1a71",
+ "web": false,
+ "reference": "0021-22-10-2026",
+ "createdDate": "2026-10-22T08:41:12Z",
+ "sendedDate": "2026-10-22T08:41:12Z",
+ "approvedBy": null,
+ "statutDossier": "soumis",
+ "typeDossier": "COMMERCE",
+ "natureDemande": "NOUVEAU",
+ "referenceAutorisationAnterieure": null,
+ "conclusion": null,
+ "formeJuridique": "SARL",
+ "nif": "748211 B",
+ "boitePostale": "BP 2540",
+ "localisation": "Immeuble Les Arcades, 2e étage",
+ "etendueAutrePrecision": null,
+ "permanenceAccueil": true,
+ "repondeurEnregistreur": false,
+ "surfaceLocaux": 85.5,
+ "vehicules": "Deux pick-up Toyota Hilux affectés aux interventions",
+ "zoneLibreville": true,
+ "autresLocalites": "Port-Gentil, Franceville",
+ "agences": null,
+ "activitesAnterieures": "Maintenance de faisceaux hertziens pour le compte d’opérateurs depuis 2016.",
+ "redevanceAnnuelle": 3000000,
+ "redevanceInstallateur": 2000000,
+ "redevanceDistributeur": 1000000,
+ "redevanceSousDistributeur": null,
+ "fraisDossier": 100000,
+ "deviseFrais": "XAF",
+ "commentaireFrais": null,
+ "client": {
+  "id": 911,
+  "clientType": "COMPANY",
+  "clientName": null,
+  "qualification": null,
+  "company": "TELECOM SERVICES GABON SARL",
+  "tradeRegisterNumber": "GA-LBV-2015-B-02231",
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, quartier Louis, rue Pierre Barro",
+  "phone": "+241 01 44 55 66",
+  "fax": null,
+  "email": "contact@tsg.ga",
+  "website": "www.tsg.ga",
+  "natureActivite": null,
+  "usageEquipement": null,
+  "modeTransport": null
+ },
+ "applicant": {
+  "id": 915,
+  "applicantType": "PERSON",
+  "applicantName": "Hervé NDONG ESSONO",
+  "qualification": "Gérant",
+  "company": null,
+  "tradeRegisterNumber": null,
+  "nationality": "GA",
+  "nationalityComplet": "Gabon",
+  "address": "Libreville, quartier Louis",
+  "phone": "+241 06 55 44 33",
+  "fax": null,
+  "email": "h.ndong@tsg.ga",
+  "website": null
+ },
+ "qualites": [
+  {
+   "id": 1,
+   "qualite": "INSTALLATEUR",
+   "demandeInstallateurId": 71
+  },
+  {
+   "id": 2,
+   "qualite": "DISTRIBUTEUR",
+   "demandeInstallateurId": 71
+  }
+ ],
+ "etendues": [
+  "TRANSMISSIONS",
+  "TELEINFORMATIQUE"
+ ],
+ "techniciens": [
+  {
+   "id": 1,
+   "nom": "Paul MBA OBAME",
+   "qualification": "Ingénieur télécoms",
+   "experience": "12 ans",
+   "fonction": "Directeur technique",
+   "demandeInstallateurId": 71
+  },
+  {
+   "id": 2,
+   "nom": "Ines KOUMBA",
+   "qualification": "Technicienne supérieure en radio",
+   "experience": "6 ans",
+   "fonction": "Chef d’équipe",
+   "demandeInstallateurId": 71
+  }
+ ],
+ "outillages": [
+  {
+   "id": 1,
+   "typeOutillage": "WATTMETRE",
+   "designation": null
+  },
+  {
+   "id": 2,
+   "typeOutillage": "ANALYSEUR",
+   "designation": "Analyseur de spectre"
+  },
+  {
+   "id": 3,
+   "typeOutillage": "AUTRE",
+   "designation": "Soudeuse de fibre optique"
+  }
+ ],
+ "rapportTechnique": null,
+ "attestations": [],
+ "idsPostAttachments": "51,52,53",
+ "labelsPostAttachments": "Statuts de la société,Pièce d’identité du demandeur,CV des techniciens",
+ "labelsMissingPostAttachments": "Extrait de casier judiciaire",
+ "wfProcessID": "2b3c4d5e-c4a1-11f1-8b2f-c603a845aff6",
+ "classId": 33,
+ "className": "picosoft.biz.arcep.domain.installateur.DemandeInstallateur",
+ "activityName": "Contrôle & Numérotation du Dossier",
+ "assignee": "Service Numérotation",
+ "traitedBy": null,
+ "sidTraitedBy": null,
+ "endProcess": false,
+ "state": "En attente",
+ "signataire": null,
+ "signataireKcId": null,
+ "agentDecision": "Agent Numérotation (test)",
+ "codeNatureFraisDossier": null,
+ "numberOfattachments": 3,
+ "userPermission": "WRITE",
+ "step": null
+}

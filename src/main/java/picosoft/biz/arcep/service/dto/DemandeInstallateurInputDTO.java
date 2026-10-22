@@ -36,17 +36,16 @@ public class DemandeInstallateurInputDTO implements Serializable {
 
     private String statutDossier;
 
-    /**
-     * Teste par la passerelle Gw_signataire : ${data.typeDossier == 'COMMERCE'}.
-     * L'omettre enverrait tous les dossiers sur la branche par defaut, sans
-     * erreur ni message.
-     */
+    /** Pose par le front ; le circuit refait sur processReseau ne le teste plus. */
     private String typeDossier;
 
     /** Nouvelle demande, ou renouvellement -- voir DemandeInstallateur. */
     private NatureDemande natureDemande;
 
     private String referenceAutorisationAnterieure;
+
+    /** Conclusion de l'Etude Technique, envoyee avec « Pour Validation ». */
+    private String conclusion;
 
     // ---------------- identite de l'entreprise : ce que `client` ne porte pas
     private String formeJuridique;
@@ -83,18 +82,25 @@ public class DemandeInstallateurInputDTO implements Serializable {
     private String activitesAnterieures;
 
     // ---------------- rubrique 11
-    /** Communiquee apres validation ; enregistree au depot. */
-    private BigDecimal redevanceAnnuelle;
+    // Les redevances n'ont PAS de champ ici : le service les arrete sur le dossier,
+    // d'apres le referentiel et les qualites demandees, et elles ne s'ajustent pas.
+    // Un client ne peut donc pas les fixer lui-meme.
 
+    /**
+     * Arretes par le service au depot ; l'agent habilite peut les ajuster a
+     * l'Etude technique, avec un motif (commentaireFrais).
+     */
     private BigDecimal fraisDossier;
 
     private String deviseFrais;
+
+    private String commentaireFrais;
 
     private ClientDTO client;
 
     private ApplicantDTO applicant;
 
-    /** Rubrique 5 : les equipements de bord. */
+    /** Rubrique 1 : les qualites demandees, cumulables. */
     private List<QualiteDemandeeDTO> qualites;
 
     /** Rubrique 2 : l'etendue de l'activite, cumulable. */

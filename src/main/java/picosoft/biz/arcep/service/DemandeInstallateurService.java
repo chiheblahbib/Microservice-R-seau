@@ -3,6 +3,7 @@ package picosoft.biz.arcep.service;
 import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.global.GetRequestFileDefinitionDTO;
 import picosoft.biz.arcep.client.kernel.model.global.AclClassFilesDto;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.HashSet;
 import org.json.JSONObject;
@@ -18,14 +19,14 @@ import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
 import picosoft.biz.arcep.client.kernel.model.acl.Permission;
 import picosoft.biz.arcep.client.kernel.model.acl.AclObjectIdentity;
-import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.objects.PublicAttachementDto;
+import picosoft.biz.arcep.client.referentiel.ReferentielInterface;
+import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
+import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.InstallateurErrors;
 import picosoft.biz.arcep.domain.installateur.DemandeInstallateur;
 import picosoft.biz.arcep.domain.shared.Commentaire;
-import picosoft.biz.arcep.domain.drrrs.RapportTechnique;
-import picosoft.biz.arcep.service.dto.RapportTechniqueDTO;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeInstallateurRepository;
 import picosoft.biz.arcep.service.criteria.DemandeInstallateurCriteria;
@@ -34,6 +35,7 @@ import picosoft.biz.arcep.service.dto.DemandeInstallateurDTO;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
 import picosoft.biz.arcep.domain.installateur.enumeration.EtendueActivite;
 import picosoft.biz.arcep.domain.installateur.enumeration.TypeAutorisation;
+import picosoft.biz.arcep.service.dto.LigneFacturationDTO;
 import picosoft.biz.arcep.service.dto.TechnicienSpecialisteDTO;
 import picosoft.biz.arcep.service.dto.DemandeInstallateurInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeInstallateurOutputDTO;
@@ -49,10 +51,9 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
- * Service metier du dossier parent d'implantation.
+ * Service metier du dossier d'installateur, distributeur ou sous-distributeur.
  *
  * La transaction canonique reproduit celle de HomologationService :
  *   1. resoudre l'AclClass ;
@@ -60,6 +61,10 @@ import java.util.UUID;
  *   3. appeler le moteur (_initAndNextTask au premier depot, _nextTask ensuite) ;
  *   4. repousser auteurs et lecteurs vers le kernel (applySecurity) et rattacher
  *      l'AclObjectIdentity.
+ *
+ * Refait le 22/10/2026 sur le modele du Reseau, comme l'implantation et les six
+ * types de la Numerotation : frais au referentiel, documents produits par le
+ * kernel, controle de depot a la seule saisie.
  */
 @Service
 @Transactional
@@ -76,6 +81,7 @@ public class DemandeInstallateurService {
     private final KernelInterface kernelInterface;
     private final WorkflowService workflowService;
     private final CurrentUser currentUser;
+    private final ReferentielInterface referentielInterface;
 
     public DemandeInstallateurService(DemandeInstallateurRepository demandeInstallateurRepository,
                                       DemandeInstallateurQueryService demandeInstallateurQueryService,
@@ -85,7 +91,8 @@ public class DemandeInstallateurService {
                                       CommentaireRepository commentaireRepository,
                                       KernelInterface kernelInterface,
                                       WorkflowService workflowService,
-                                      CurrentUser currentUser) {
+                                      CurrentUser currentUser,
+                                      ReferentielInterface referentielInterface) {
         this.demandeInstallateurRepository = demandeInstallateurRepository;
         this.demandeInstallateurQueryService = demandeInstallateurQueryService;
         this.demandeInstallateurMapper = demandeInstallateurMapper;
@@ -95,6 +102,7 @@ public class DemandeInstallateurService {
         this.kernelInterface = kernelInterface;
         this.workflowService = workflowService;
         this.currentUser = currentUser;
+        this.referentielInterface = referentielInterface;
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -131,6 +139,24 @@ public class DemandeInstallateurService {
         return demandeInstallateurMapper.toDto(demandeInstallateurRepository.save(entity));
     }
 
+    /**
+     * Pose l'etape courante et note qui traite le dossier.
+     *
+     * Transpose d'AsiService.updateStep, comme au Reseau. Le circuit n'est PAS
+     * sollicite : c'est un marquage, pas une transition. `sid` peut etre nul --
+     * on retombe alors sur le SID de l'employe courant.
+     */
+    public DemandeInstallateurDTO updateStep(Long id, Long step, String username, String sid) {
+        DemandeInstallateur entity = demandeInstallateurRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(InstallateurErrors.OBJECT_NOT_FOUND,
+                        InstallateurErrors.CLASS, InstallateurErrors.OBJECT_NOT_FOUND));
+        entity.setStep(step);
+        entity.setAssignee(username);
+        entity.setTraitedBy(username);
+        entity.setSidTraitedBy(sid != null ? sid : currentUser.getEmployeSid());
+        return demandeInstallateurMapper.toDto(demandeInstallateurRepository.save(entity));
+    }
+
     public Page<DemandeInstallateurDTO> findAll(DemandeInstallateurCriteria criteria, Pageable pageable, Integer size) {
         return demandeInstallateurQueryService.findByCriteria(criteria, pageable, size);
     }
@@ -145,11 +171,35 @@ public class DemandeInstallateurService {
      * est precisement ce que la map `components` du circuit decrit.
      */
     public Optional<DemandeInstallateurDTO> findOne(Long id) {
+        AclClass aclClass = aclClassOuNull();
         return demandeInstallateurRepository.findById(id).map(entity -> {
             DemandeInstallateurDTO dto = demandeInstallateurMapper.toDto(entity);
-            dto.setUserPermission(permissionSur(entity.getId()));
+            dto.setUserPermission(permissionSur(aclClass, entity.getId()));
+
+            // L'IDENTITE ACL, et pas seulement la permission, comme au Reseau :
+            // c'est cette lecture que le detail et le formulaire appellent, et une
+            // piece rattachee au kernel se demande par le couple (classId,
+            // objectId). Sans classId, « Pieces du dossier » resterait vide.
+            // Posee seulement si le kernel a repondu.
+            if (aclClass != null) {
+                dto.setClassId(aclClass.getId());
+                dto.setClassName(aclClass.getClasse());
+            }
             return dto;
         });
+    }
+
+    /**
+     * La classe ACL du dossier d'installateur, ou null si le kernel se tait.
+     * Resolue UNE fois par lecture : `findOne` en a besoin deux fois.
+     */
+    private AclClass aclClassOuNull() {
+        try {
+            return kernelInterface.getaclClassByClassName(DemandeInstallateur.class.getName());
+        } catch (Exception e) {
+            log.warn("classe ACL du dossier d'installateur indisponible : {}", e.toString());
+            return null;
+        }
     }
 
     /**
@@ -161,11 +211,9 @@ public class DemandeInstallateurService {
      * donnee qu'il n'a pas. Verrouiller sur un silence ferait passer une
      * panne d'infrastructure pour un refus de droits.
      */
-    private String permissionSur(Long id) {
-        if (id == null) { return null; }
+    private String permissionSur(AclClass aclClass, Long id) {
+        if (id == null || aclClass == null) { return null; }
         try {
-            AclClass aclClass = kernelInterface.getaclClassByClassName(DemandeInstallateur.class.getName());
-            if (aclClass == null) { return null; }
             return kernelInterface.checkSecurity(aclClass.getSimpleName(), id, currentUser.getSid());
         } catch (Exception e) {
             log.warn("checkSecurity indisponible pour le dossier {} : {}", id, e.toString());
@@ -217,8 +265,8 @@ public class DemandeInstallateurService {
     }
 
     /**
-     * Supprime le dossier et ses enfants structurels (client, demandeur, stations,
-     * sites, frequences) par cascade.
+     * Supprime le dossier et ses enfants structurels (titulaire, personne,
+     * qualites, techniciens, outillage) par cascade.
      *
      * Refuse si le dossier est engage : un circuit demarre laisse une instance
      * Flowable et des entrees ACL derriere lui, et une autorisation delivree est
@@ -239,18 +287,11 @@ public class DemandeInstallateurService {
             throw new BadRequestAlertException(InstallateurErrors.OBJECT_ENGAGED,
                     InstallateurErrors.CLASS, InstallateurErrors.OBJECT_ENGAGED);
         }
-        // Pas de garde par site : contrairement aux stations d'une demande
-        // d'implantation, les sites d'un reseau ne portent pas de circuit propre.
-        // Le reseau est autorise d'un bloc, et c'est le circuit du dossier -- teste
-        // juste au-dessus -- qui protege la suppression.
         demandeInstallateurRepository.delete(entity);
     }
 
     // -------------------------------------------------------------- workflow
 
-    /**
-     * Premier depot : cree le dossier et demarre le circuit parent.
-     */
     /**
      * Champs exiges pour SOUMETTRE, et seulement pour soumettre.
      *
@@ -261,13 +302,6 @@ public class DemandeInstallateurService {
      *
      * Le message nomme TOUT ce qui manque en une fois, plutot que de renvoyer
      * l'utilisateur au premier champ vide et de recommencer au suivant.
-     */
-    /**
-     * Ce qui manque pour soumettre, enonce d'un seul coup.
-     *
-     * On rassemble TOUS les manques avant de repondre : renvoyer la premiere
-     * erreur venue obligerait l'usager a soumettre autant de fois qu'il a
-     * d'oublis.
      */
     public void exigerPourSoumission(DemandeInstallateurInputDTO input) {
         List<String> manques = new ArrayList<>();
@@ -281,17 +315,17 @@ public class DemandeInstallateurService {
             manques.add("la reference de l'autorisation a renouveler");
         }
 
-        // Le titulaire peut etre une societe ou un particulier. La raison sociale
-        // va dans `company`, le nom d'une personne physique dans `clientName` :
-        // n'exiger que le premier interdisait a un particulier de deposer, alors
-        // que le formulaire lui ouvre explicitement ce droit.
+        // Le titulaire peut etre une societe ou un particulier, comme au Reseau. La
+        // denomination sociale va dans `company`, le nom d'une personne physique dans
+        // `clientName` : n'exiger que la premiere interdisait a un particulier de
+        // deposer.
         if (input.getClient() == null
                 || (estVide(input.getClient().getCompany())
                     && estVide(input.getClient().getClientName()))) {
-            manques.add("l'identite du titulaire du reseau");
+            manques.add("l'identite de l'entreprise (denomination sociale ou nom)");
         }
 
-        // ----- la personne du dossier, rubriques 1 et 4
+        // ----- la personne du dossier
         //
         // Le formulaire nomme un representant legal, un requerant et un
         // responsable de l'activite, mais c'est la MEME personne : il porte
@@ -313,15 +347,10 @@ public class DemandeInstallateurService {
             }
         }
 
-        // ----- la nature de la demande, rubrique 3
-        if (input.getNatureDemande() == null) {
-            manques.add("la nature de la demande");
-        }
-
         // ----- les qualites demandees, rubrique 1
         //
         // Au moins une : sans elle, on ne sait ni ce qui est demande ni quel
-        // tarif appliquer -- arreterFraisDossier ne pose alors rien.
+        // tarif appliquer -- arreterFrais ne pose alors rien.
         if (input.getQualites() == null || input.getQualites().isEmpty()) {
             manques.add("au moins une qualite demandee (installateur, distributeur"
                     + " ou sous-distributeur)");
@@ -415,81 +444,175 @@ public class DemandeInstallateurService {
         }
     }
 
+    // ------------------------------------------------------------------ frais
+
     /**
-     * Les frais de dossier, rubrique 9 du formulaire : un FORFAIT de
-     * 200 000 FCFA par installateur.
+     * L'annexe tarifaire, rubrique 11 du formulaire, telle que le referentiel la
+     * tient (en XAF) :
      *
-     * Pas de grille par service comme le reseau -- l'annexe de ce formulaire
-     * ne connait qu'un montant. Il est arrete au depot et conserve sur le
-     * dossier : un bareme qui change ne doit pas reecrire un dossier deja
-     * instruit.
+     *     FRAIS_DOSSIER_DRRRS / INSTALLATEUR_DISTRIBUTEUR    100 000  installateur et/ou distributeur
+     *     FRAIS_DOSSIER_DRRRS / SOUS_DISTRIBUTEUR             50 000  sous-distributeur seul
+     *     REDEVANCE_DRRRS     / INSTALLATEUR               2 000 000
+     *     REDEVANCE_DRRRS     / DISTRIBUTEUR               1 000 000
+     *     REDEVANCE_DRRRS     / SOUS_DISTRIBUTEUR            150 000
+     *
+     * Les frais sont « payables lors du depot », la redevance « communiquee par
+     * l'ARCEP apres validation du dossier ». Decisions du 22/10/2026 : en cas de
+     * cumul, les redevances s'ADDITIONNENT ; la premiere annuite est facturee
+     * avec les frais sur la fiche et l'ordre de recette ; un renouvellement paie
+     * les memes montants qu'une nouvelle demande.
      */
-    /**
-     * L'annexe tarifaire, rubrique 11 :
-     *
-     *     Installateur et/ou Distributeur   frais de dossier      100 000
-     *     Installateur                      redevance annuelle  2 000 000
-     *     Distributeur                      redevance annuelle  1 000 000
-     *     Sous-Distributeur                 frais de dossier       50 000
-     *     Sous-Distributeur                 redevance annuelle    150 000
-     *
-     * Les frais sont payables au depot, la redevance apres validation.
-     */
-    private static final BigDecimal FRAIS_INSTALLATEUR_DISTRIBUTEUR = new BigDecimal("100000");
-    private static final BigDecimal FRAIS_SOUS_DISTRIBUTEUR = new BigDecimal("50000");
-    private static final BigDecimal REDEVANCE_INSTALLATEUR = new BigDecimal("2000000");
-    private static final BigDecimal REDEVANCE_DISTRIBUTEUR = new BigDecimal("1000000");
-    private static final BigDecimal REDEVANCE_SOUS_DISTRIBUTEUR = new BigDecimal("150000");
+    private static final String TYPE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
+    private static final String TYPE_REDEVANCE = "REDEVANCE_DRRRS";
+    private static final String CLE_FRAIS_INSTALLATEUR_DISTRIBUTEUR = "INSTALLATEUR_DISTRIBUTEUR";
+    private static final String CLE_FRAIS_SOUS_DISTRIBUTEUR = "SOUS_DISTRIBUTEUR";
     private static final String DEVISE_PAR_DEFAUT = "XAF";
 
     /**
-     * Arrete les deux montants, d'apres les qualites demandees.
+     * Arrete les montants de la rubrique 11 sur le dossier, d'apres ses qualites.
      *
-     * CE QUE L'ANNEXE NE DIT PAS : elle donne une redevance PAR qualite, et
-     * autorise par ailleurs de cumuler installateur et distributeur -- sans
-     * dire ce qu'on doit alors au titre de l'annuel. Les additionner (3
-     * millions) et retenir la plus forte (2 millions) sont deux lectures
-     * defendables du meme texte.
+     * Un montant arrete n'est JAMAIS recalcule tant que la qualite qui le fonde
+     * reste demandee : une revision du referentiel ne doit pas reecrire le prix
+     * d'un dossier deja instruit, voire deja paye. Seul un changement de qualites
+     * -- une correction a la Reception, par exemple -- fait poser la redevance
+     * d'une qualite ajoutee, retirer celle d'une qualite retiree, et reprendre
+     * les frais si leur ligne change (installateur et/ou distributeur, ou
+     * sous-distributeur seul). Des frais ajustes a l'Etude restent donc tels
+     * quels.
      *
-     * On retient LA PLUS FORTE, et on le dit ici pour que ce soit visible :
-     * c'est le choix le moins couteux a corriger si le metier tranche
-     * autrement -- une ligne a changer, contre des dossiers a recalculer si on
-     * avait surfacture. La regle EST une hypothese, pas une lecture certaine.
+     * Opere sur l'ENTITE, apres application de la saisie : ce sont les montants
+     * deja conserves qui decident, pas ce que le client renvoie.
+     *
+     * Un parametre absent ou illisible, ou un referentiel muet, ne bloque PAS le
+     * depot : le montant reste vide et c'est journalise (log.warn). Il sera pose
+     * a la soumission suivante.
      */
-    void arreterFraisDossier(DemandeInstallateurInputDTO input) {
-        java.util.Set<TypeAutorisation> qualites = new java.util.HashSet<>();
-        if (input.getQualites() != null) {
-            input.getQualites().stream()
-                 .filter(q -> q != null && q.getQualite() != null)
-                 .forEach(q -> qualites.add(q.getQualite()));
+    void arreterFrais(DemandeInstallateur entity) {
+        Set<TypeAutorisation> demandees = EnumSet.noneOf(TypeAutorisation.class);
+        if (entity.getQualites() != null) {
+            entity.getQualites().stream()
+                    .filter(q -> q != null && q.getQualite() != null)
+                    .forEach(q -> demandees.add(q.getQualite()));
+        }
+        if (demandees.isEmpty()) {
+            return;
         }
 
-        if (input.getFraisDossier() == null && !qualites.isEmpty()) {
-            // 50 000 pour le SEUL sous-distributeur ; des qu'une autre qualite
-            // est demandee, la ligne « Installateur et/ou Distributeur »
-            // s'applique et le tarif passe a 100 000.
-            boolean seulementSousDistributeur =
-                    qualites.size() == 1 && qualites.contains(TypeAutorisation.SOUS_DISTRIBUTEUR);
-            input.setFraisDossier(seulementSousDistributeur
-                    ? FRAIS_SOUS_DISTRIBUTEUR : FRAIS_INSTALLATEUR_DISTRIBUTEUR);
+        // La ligne de frais que portaient les redevances deja arretees, ou null
+        // si aucune ne l'etait encore.
+        String ligneAvant = ligneDeFrais(
+                entity.getRedevanceInstallateur() != null,
+                entity.getRedevanceDistributeur() != null,
+                entity.getRedevanceSousDistributeur() != null);
+
+        entity.setRedevanceInstallateur(redevance(demandees, TypeAutorisation.INSTALLATEUR,
+                entity.getRedevanceInstallateur()));
+        entity.setRedevanceDistributeur(redevance(demandees, TypeAutorisation.DISTRIBUTEUR,
+                entity.getRedevanceDistributeur()));
+        entity.setRedevanceSousDistributeur(redevance(demandees, TypeAutorisation.SOUS_DISTRIBUTEUR,
+                entity.getRedevanceSousDistributeur()));
+        entity.setRedevanceAnnuelle(somme(entity.getRedevanceInstallateur(),
+                entity.getRedevanceDistributeur(), entity.getRedevanceSousDistributeur()));
+
+        String ligne = ligneDeFrais(demandees.contains(TypeAutorisation.INSTALLATEUR),
+                demandees.contains(TypeAutorisation.DISTRIBUTEUR),
+                demandees.contains(TypeAutorisation.SOUS_DISTRIBUTEUR));
+        if (entity.getFraisDossier() == null || (ligneAvant != null && !ligneAvant.equals(ligne))) {
+            entity.setFraisDossier(montantDuReferentiel(TYPE_FRAIS_DOSSIER, ligne, "Frais de dossier"));
         }
 
-        if (input.getRedevanceAnnuelle() == null && !qualites.isEmpty()) {
-            BigDecimal plusForte = BigDecimal.ZERO;
-            if (qualites.contains(TypeAutorisation.INSTALLATEUR)) {
-                plusForte = plusForte.max(REDEVANCE_INSTALLATEUR);
+        if (estVide(entity.getDeviseFrais())) {
+            entity.setDeviseFrais(DEVISE_PAR_DEFAUT);
+        }
+    }
+
+    /**
+     * La ligne de frais de l'annexe : « Installateur et/ou Distributeur » des que
+     * l'une de ces qualites est demandee, sinon « Sous-Distributeur » ; null si
+     * aucune qualite.
+     */
+    private static String ligneDeFrais(boolean installateur, boolean distributeur, boolean sousDistributeur) {
+        if (installateur || distributeur) {
+            return CLE_FRAIS_INSTALLATEUR_DISTRIBUTEUR;
+        }
+        return sousDistributeur ? CLE_FRAIS_SOUS_DISTRIBUTEUR : null;
+    }
+
+    /**
+     * La redevance d'une qualite : celle deja arretee si la qualite reste
+     * demandee, celle du referentiel si elle vient de l'etre, rien sinon.
+     */
+    private BigDecimal redevance(Set<TypeAutorisation> demandees, TypeAutorisation qualite, BigDecimal arretee) {
+        if (!demandees.contains(qualite)) {
+            return null;
+        }
+        return arretee != null ? arretee
+                : montantDuReferentiel(TYPE_REDEVANCE, qualite.name(), "Redevance annuelle (" + qualite.name() + ")");
+    }
+
+    /** La somme des montants poses, ou null si aucun ne l'est. */
+    private static BigDecimal somme(BigDecimal... montants) {
+        BigDecimal total = null;
+        for (BigDecimal m : montants) {
+            if (m != null) {
+                total = total == null ? m : total.add(m);
             }
-            if (qualites.contains(TypeAutorisation.DISTRIBUTEUR)) {
-                plusForte = plusForte.max(REDEVANCE_DISTRIBUTEUR);
-            }
-            if (qualites.contains(TypeAutorisation.SOUS_DISTRIBUTEUR)) {
-                plusForte = plusForte.max(REDEVANCE_SOUS_DISTRIBUTEUR);
-            }
-            input.setRedevanceAnnuelle(plusForte);
+        }
+        return total;
+    }
+
+    /**
+     * Le montant tenu par le referentiel (type et cle donnes), ou null s'il n'y
+     * est pas, s'il est illisible ou si le referentiel ne repond pas -- chaque cas
+     * est journalise.
+     */
+    private BigDecimal montantDuReferentiel(String type, String cle, String poste) {
+        List<ParametreDTO> lignes;
+        try {
+            ParametresPage page = referentielInterface.getParametres(type, cle);
+            lignes = (page == null || page.getContent() == null) ? List.of() : page.getContent();
+        } catch (Exception e) {
+            log.warn("{} : referentiel injoignable (parametre {} / {}) : {}. "
+                    + "Le dossier est depose sans ce montant.", poste, type, cle, e.getMessage());
+            return null;
         }
 
-        if (input.getDeviseFrais() == null) {
-            input.setDeviseFrais(DEVISE_PAR_DEFAUT);
+        String valeur = lignes.stream()
+                .filter(p -> cle.equals(p.getCle()))
+                .map(ParametreDTO::getValeur)
+                .filter(v -> v != null && !v.isBlank())
+                .findFirst()
+                .orElse(null);
+        if (valeur == null) {
+            log.warn("{} absent(e) du referentiel (parametre {} / {}). "
+                    + "Le dossier est depose sans ce montant.", poste, type, cle);
+            return null;
+        }
+
+        BigDecimal montant = montantOuNull(valeur);
+        if (montant == null) {
+            log.warn("{} illisible dans le referentiel (parametre {} / {}) : « {} ». "
+                    + "Le dossier est depose sans ce montant.", poste, type, cle, valeur);
+        }
+        return montant;
+    }
+
+    /**
+     * « 50 000 » devient 50000 : les espaces, insecables compris, sont ignores.
+     * Tout autre caractere, ou un montant negatif, rend la valeur illisible (null).
+     */
+    private static BigDecimal montantOuNull(String valeur) {
+        StringBuilder chiffres = new StringBuilder();
+        for (char c : valeur.toCharArray()) {
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) {
+                chiffres.append(c);
+            }
+        }
+        try {
+            BigDecimal montant = new BigDecimal(chiffres.toString());
+            return montant.signum() < 0 ? null : montant;
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
@@ -503,9 +626,9 @@ public class DemandeInstallateurService {
 
         input.setCreatedDate(ZonedDateTime.now());
         input.setSendedDate(ZonedDateTime.now());
-        arreterFraisDossier(input);
 
         DemandeInstallateur entity = toEntityOrLoad(input);
+        arreterFrais(entity);
         entity = demandeInstallateurRepository.save(entity);
 
         DemandeInstallateurOutputDTO output = demandeInstallateurOutputMapper.toDto(entity);
@@ -518,10 +641,9 @@ public class DemandeInstallateurService {
             output.setReference(entity.getReference());
         }
 
-        ouvrirRapportTechnique(entity);
-
         publierPiecesJointes(input, output, entity, aclClass);
 
+        output.setAgentDecision(currentUser.nomPourCommentaire());
         BpmJob bpmJob = workflowService._initAndNextTask(aclClass.getFwProcess(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -536,12 +658,10 @@ public class DemandeInstallateurService {
      * Transitions suivantes : le dossier existe et son instance de process tourne.
      */
     public DemandeInstallateurOutputDTO submit(DemandeInstallateurInputDTO input, AclClass aclClass) throws Exception {
-        exigerPourSoumission(input);
         if (aclClass == null) {
             throw new BadRequestAlertException(InstallateurErrors.ACL_CLASS_NOT_FOUND,
                     InstallateurErrors.CLASS, InstallateurErrors.ACL_CLASS_NOT_FOUND);
         }
-        exigerPiecesObligatoires(input, aclClass);
         if (input.getId() == null) {
             throw new BadRequestAlertException(InstallateurErrors.OBJECT_NOT_VALID,
                     InstallateurErrors.CLASS, InstallateurErrors.OBJECT_NOT_VALID);
@@ -550,6 +670,15 @@ public class DemandeInstallateurService {
         DemandeInstallateur entity = demandeInstallateurRepository.findById(input.getId())
                 .orElseThrow(() -> new BadRequestAlertException(InstallateurErrors.OBJECT_NOT_FOUND,
                         InstallateurErrors.CLASS, InstallateurErrors.OBJECT_NOT_FOUND));
+
+        // Le dossier complet n'est exige qu'a la saisie -- depot web, Reception, ou
+        // retour de la Numerotation --, comme au Reseau. Aux etapes suivantes
+        // (Numerotation, Chef Centre, Technique...) l'agent decide sur un dossier
+        // deja complet et n'en renvoie pas forcement tout le graphe.
+        if (enSaisie(entity)) {
+            exigerPourSoumission(input);
+            exigerPiecesObligatoires(input, aclClass);
+        }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
         // seul. Repris d'AsiService.submitAsi : sans WRITE ni INH_WRITE la
@@ -571,6 +700,8 @@ public class DemandeInstallateurService {
         }
 
         demandeInstallateurInputMapper.partialUpdate(entity, input);
+        rattacherEnfants(entity);
+        arreterFrais(entity);
         entity = demandeInstallateurRepository.save(entity);
 
         DemandeInstallateurOutputDTO output = demandeInstallateurOutputMapper.toDto(entity);
@@ -579,6 +710,18 @@ public class DemandeInstallateurService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
+        // La variable `data` que lisent les ecouteurs du circuit -- dont la decharge,
+        // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
+        output.setAgentDecision(currentUser.nomPourCommentaire());
+        // La fiche de facturation (« Pour Validation » de l'Etude technique) et l'ordre de
+        // recette (« Pour Validation » de l'Ordre de Recette) impriment les postes de la
+        // rubrique 11 -- frais de dossier, puis une redevance annuelle par qualite --, avec
+        // leur code comptable tenu par le referentiel.
+        if (produitUnDocumentDeFacturation(entity)) {
+            String codeFrais = codeComptable(CLE_FRAIS_DOSSIER);
+            output.setCodeNatureFraisDossier(codeFrais);
+            output.setLignesFacturation(lignesFacturation(output, codeFrais, codeComptable(CLE_CODE_REDEVANCE)));
+        }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -607,14 +750,112 @@ public class DemandeInstallateurService {
 
         publierPiecesJointes(input, output, entity, aclClass);
 
-        // le brouillon n'est visible que de son auteur tant qu'il n'est pas soumis
+        // Le brouillon n'est visible que de son auteur TANT QU'IL N'EST PAS SOUMIS.
+        // Une fois le circuit demarre, les droits appartiennent au moteur : les
+        // reecrire ici retirerait le groupe de la tache en cours (ex. ChefCentre)
+        // et le dossier sortirait de ses listes « en cours ». Meme garde qu'au
+        // Reseau et que HomologationService.saveHomologationAsDraft.
+        boolean circuitDemarre = entity.getWfProcessID() != null;
         entity = persistAndApplySecurity(entity,
-                Arrays.asList(currentUser.getEmployeSid()), new ArrayList<>(), aclClass);
+                circuitDemarre ? null : Arrays.asList(currentUser.getEmployeSid()),
+                circuitDemarre ? null : new ArrayList<>(), aclClass);
 
         return demandeInstallateurOutputMapper.toDto(entity);
     }
 
     // ------------------------------------------------------------- internes
+
+    /** Cle de la tache de saisie dans processInstallateur.bpmn20.xml (meme id que processReseau). */
+    private static final String TACHE_SAISIE = "Task_saisie";
+
+    /** Cle du depot web, ou le deposant complete et soumet lui-meme son dossier. */
+    private static final String TACHE_DEPOT_WEB = "Task_depot_web";
+
+    /**
+     * Vrai si la tache active du dossier est une saisie -- Reception ou depot web --,
+     * ou s'il n'a pas de tache active connue.
+     */
+    private boolean enSaisie(DemandeInstallateur entity) {
+        if (entity.getWfProcessID() == null) {
+            return true;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey())
+                || TACHE_DEPOT_WEB.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Établir l'Ordre de Recette » dans processInstallateur.bpmn20.xml. */
+    private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
+
+    /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
+    private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+
+    /** Code comptable des frais de dossier DRRRS dans le referentiel : un seul code pour tous les types
+     *  DRRRS, distinct du FRAIS_DOSSIER de l'ASI (meme cle que le front). */
+    private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
+    private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
+    /** Code comptable de la redevance annuelle des installateurs (meme cle que le front). */
+    private static final String CLE_CODE_REDEVANCE = "REDEVANCE_INSTALLATEUR";
+
+    /**
+     * Les postes de la rubrique 11 a facturer, dans l'ordre de l'annexe : les
+     * frais de dossier (eventuellement ajustes a l'Etude), puis la redevance
+     * annuelle de chaque qualite demandee. Un poste sans montant est omis ; sans
+     * aucun, null -- les modeles retombent alors sur leur ligne de frais de dossier.
+     */
+    private static List<LigneFacturationDTO> lignesFacturation(DemandeInstallateurOutputDTO output,
+                                                               String codeFrais, String codeRedevance) {
+        List<LigneFacturationDTO> lignes = new ArrayList<>();
+        ajouter(lignes, "Frais de dossier", codeFrais, output.getFraisDossier());
+        ajouter(lignes, "Redevance annuelle — installateur", codeRedevance, output.getRedevanceInstallateur());
+        ajouter(lignes, "Redevance annuelle — distributeur", codeRedevance, output.getRedevanceDistributeur());
+        ajouter(lignes, "Redevance annuelle — sous-distributeur", codeRedevance, output.getRedevanceSousDistributeur());
+        return lignes.isEmpty() ? null : lignes;
+    }
+
+    private static void ajouter(List<LigneFacturationDTO> lignes, String designation, String code, BigDecimal montant) {
+        if (montant != null) {
+            lignes.add(new LigneFacturationDTO(designation, code, BigDecimal.ONE, montant, montant));
+        }
+    }
+
+    /**
+     * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
+     * (l'ordre de recette, etabli par la Comptabilite) : les deux impriment le code comptable.
+     */
+    private boolean produitUnDocumentDeFacturation(DemandeInstallateur entity) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && (TACHE_ETUDE_FACTURATION.equals(tache.getTaskDefinitionKey())
+                || TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey()));
+    }
+
+    /**
+     * Le code nature d'un poste (cle CODE_COMPTABLE), tel que le referentiel le
+     * tient ; null s'il n'y est pas ou si le referentiel ne repond pas. La decision
+     * n'en depend pas : la fiche imprime alors « — » dans la colonne Code nature.
+     */
+    private String codeComptable(String cle) {
+        try {
+            ParametresPage page = referentielInterface.getParametres(TYPE_CODE_COMPTABLE, cle);
+            if (page == null || page.getContent() == null) {
+                return null;
+            }
+            return page.getContent().stream()
+                    .filter(p -> cle.equals(p.getCle()))
+                    .map(ParametreDTO::getValeur)
+                    .filter(v -> v != null && !v.isBlank())
+                    .map(String::trim)
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Code comptable {} injoignable dans le referentiel : {}. "
+                    + "La fiche de facturation l'imprimera « — ».", cle, e.getMessage());
+            return null;
+        }
+    }
 
     private DemandeInstallateur toEntityOrLoad(DemandeInstallateurInputDTO input) {
         if (input.getId() != null) {
@@ -687,15 +928,6 @@ public class DemandeInstallateurService {
         return persiste;
     }
 
-
-    /**
-     * Pose les references retour sur tout le graphe avant persistance.
-     *
-     * Indispensable : la cascade PERSIST/MERGE ecrit bien les enfants, mais c'est
-     * l'enfant qui porte la FK. Sans ce cablage ils sont persistes en orphelins,
-     * et la reponse HTTP parait pourtant correcte puisqu'elle serialise le graphe
-     * en memoire, pas ce qui est relu de la base.
-     */
     /**
      * Repose la cle etrangere sur chaque enfant.
      *
@@ -703,47 +935,12 @@ public class DemandeInstallateurService {
      * passage, la cascade les insererait avec une cle nulle et la base les
      * refuserait -- ou pire, les accepterait detaches du dossier.
      */
-    /**
-     * Ouvre le rapport technique du dossier, s'il n'en a pas deja un.
-     *
-     * Appele au depot, quand le circuit demarre : c'est la que l'instruction
-     * commence, donc que le rapport a lieu d'exister. Il est cree vide -- la
-     * conclusion est le travail de l'instructeur --, mais avec sa classe ACL
-     * et sa reference, sans lesquelles il ne pourrait pas porter de pieces.
-     *
-     * Silencieux si la classe n'est pas declaree au kernel : un referentiel
-     * incomplet ne doit pas faire echouer un depot. Le rapport sera ouvert au
-     * depot suivant, une fois la classe declaree.
-     */
-    private void ouvrirRapportTechnique(DemandeInstallateur entity) {
-        if (entity.getRapportTechnique() != null) {
-            return;
-        }
-        AclClass classeRapport =
-                kernelInterface.getaclClassByClassName(RapportTechnique.class.getName());
-        if (classeRapport == null) {
-            log.warn("classe ACL absente pour {} : rapport technique non ouvert",
-                    RapportTechnique.class.getName());
-            return;
-        }
-        RapportTechnique rapport = new RapportTechnique();
-        rapport.setClassId(classeRapport.getId());
-        rapport.setDateRapport(ZonedDateTime.now());
-        rapport.setReference(kernelInterface.getSequenceNumberByClass(
-                new JSONObject(new RapportTechniqueDTO()).toString(),
-                classeRapport.getClasse()));
-        rapport.setDemandeInstallateur(entity);
-        entity.setRapportTechnique(rapport);
-    }
-
     private void rattacherEnfants(DemandeInstallateur entity) {
         if (entity.getClient() != null) {
             entity.getClient().setDemandeInstallateur(entity);
         }
         if (entity.getApplicant() != null) {
-
             entity.getApplicant().setDemandeInstallateur(entity);
-
         }
         if (entity.getTechniciens() != null) {
             entity.getTechniciens().forEach(t -> t.setDemandeInstallateur(entity));

@@ -1,0 +1,21 @@
+{
+ "id": 72,
+ "reference": "0022-22-10-2026",
+ "createdDate": "2026-10-22T09:00:00Z",
+ "client": {
+  "clientType": "INDIVIDUAL",
+  "clientName": "Jeanne OYANE"
+ },
+ "applicant": {
+  "applicantName": "Jeanne OYANE"
+ },
+ "qualites": [
+  {
+   "qualite": "SOUS_DISTRIBUTEUR"
+  }
+ ],
+ "etendues": [],
+ "techniciens": [],
+ "outillages": [],
+ "attestations": []
+}
