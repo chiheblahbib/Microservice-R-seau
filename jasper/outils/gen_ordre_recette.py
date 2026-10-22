@@ -1,6 +1,12 @@
-# Génère OrdreRecetteDrrrs.jrxml, l'ordre de recette COMMUN aux sept types DRRRS à circuit
-# (Réseau, USSD, MMSI, PQ, Numéro Court, Numéro Court Urgences, ISPC), à partir de la fiche
-# de facturation Réseau : même en-tête, mêmes cadres, même tableau des frais, même QR.
+# Génère OrdreRecetteDrrrs.jrxml, l'ordre de recette COMMUN aux types DRRRS à circuit (Réseau,
+# USSD, MMSI, PQ, Numéro Court, Numéro Court Urgences, ISPC, et depuis le 22/10/2026 les cinq
+# types refaits sur le Réseau : Implantation, Installateur, Aéronef, Navire, Déclaratif), à
+# partir de la fiche de facturation Réseau : même en-tête, mêmes cadres, même tableau des frais,
+# même QR.
+#
+# Le kernel ne sait pas mettre à jour un modèle : la version qui connaît les douze types y est
+# déclarée sous un nouveau nom, OrdreRecetteDrrrsTousTypes (voir le README). L'ancien modèle
+# OrdreRecetteDrrrs (id 68), identique pour les sept premiers types, reste relié à leurs événements.
 #
 # Comme l'ordre de recette d'ASI (modèle kernel OrdredeRecette), il est établi par la
 # Comptabilité à « Établir l'Ordre de Recette » ; la fiche de facturation, elle, est établie
@@ -41,13 +47,17 @@ def retirer_cadre(s, uuid_):
 ENTETE = '''<!--
   OrdreRecetteDrrrs : ordre de recette des frais de dossier, COMMUN aux types DRRRS à circuit
   (DemandeReseau, DemandeUssd, DemandeMmsi, DemandePq, DemandeNumeroCourt,
-  DemandeNumeroCourtUrgence, DemandeIspc). Établi par la Comptabilité à l'étape « Établir l'Ordre
-  de Recette », comme l'ordre de recette d'ASI (modèle OrdredeRecette du kernel) ; produit par les
-  événements OrdreRecette<Type> sur « Pour Validation ». Généré par outils/gen_ordre_recette.py à
-  partir de FicheFacturationReseau.jrxml.
-  Données : le JSON du dossier (Demande<Type>OutputDTO) ; le type se lit dans `className`.
+  DemandeNumeroCourtUrgence, DemandeIspc, DemandeImplantation, DemandeInstallateur,
+  DemandeAeronef, DemandeNavire, DemandeDeclaratif). Établi par la Comptabilité à l'étape
+  « Établir l'Ordre de Recette », comme l'ordre de recette d'ASI (modèle OrdredeRecette du
+  kernel) ; produit par les événements OrdreRecette<Type> sur « Pour Validation ». Généré par
+  outils/gen_ordre_recette.py à partir de FicheFacturationReseau.jrxml. Déclaré au kernel sous le
+  nom OrdreRecetteDrrrsTousTypes (la version à sept types reste OrdreRecetteDrrrs, id 68).
+  Données : le JSON du dossier (Demande<Type>OutputDTO) ; le type se lit dans `className`, la
+    nature de l'implantation dans `station.natureImplantation`.
     Frais : fraisDossier (montant éventuellement ajusté à l'Étude technique), deviseFrais,
-    codeNatureFraisDossier ; ou lignesFacturation[] (designation, codeNature, montant).
+    codeNatureFraisDossier ; ou lignesFacturation[] (designation, codeNature, montant), que le
+    back pose pour l'implantation (frais d'étude de dossier et redevance d'implantation).
     Montant en lettres : montantEnLettres s'il est fourni, sinon calculé par le modèle.
     Agent : agentComptable, sinon agentDecision ; signatureAgentComptable, signatureChefCentre.
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
@@ -62,6 +72,11 @@ LIBELLE_DEMANDE = '''((java.util.function.Function<String, String>) k -> {
     case "DemandeNumeroCourt": return "Demande d’attribution d’un numéro court";
     case "DemandeNumeroCourtUrgence": return "Demande d’attribution d’un numéro court de service d’urgence";
     case "DemandeIspc": return "Demande d’un code ISPC (point sémaphore international)";
+    case "DemandeImplantation": return "Demande d’autorisation pour l’implantation d’une station radioélectrique";
+    case "DemandeInstallateur": return "Demande d’autorisation d’installateur, distributeur ou sous-distributeur d’équipements et d’infrastructures de communications électroniques";
+    case "DemandeAeronef": return "Demande d’autorisation d’exploitation d’une station radioélectrique à bord d’un aéronef";
+    case "DemandeNavire": return "Demande d’autorisation d’exploitation d’une station radioélectrique à bord d’un navire";
+    case "DemandeDeclaratif": return "Déclaration d’activités relevant du régime déclaratif";
     default: return "Demande d’autorisation d’établissement et d’exploitation d’un réseau de communications électroniques";
   }
 }).apply($V{typeDossier})'''
@@ -74,6 +89,11 @@ DESIGNATION = '''((java.util.function.Function<String, String>) k -> {
     case "DemandeNumeroCourt": return "Frais de dossier — attribution de numéro court";
     case "DemandeNumeroCourtUrgence": return "Frais de dossier — attribution de numéro court de service d’urgence";
     case "DemandeIspc": return "Frais de dossier — attribution de code ISPC";
+    case "DemandeImplantation": return "Frais d’étude de dossier";
+    case "DemandeInstallateur": return "Frais de dossier — autorisation d’installateur, de distributeur ou de sous-distributeur";
+    case "DemandeAeronef": return "Frais de dossier — station radioélectrique à bord d’un aéronef";
+    case "DemandeNavire": return "Frais de dossier — station radioélectrique à bord d’un navire";
+    case "DemandeDeclaratif": return "Frais de dossier — déclaration d’activités (régime déclaratif)";
     default: {
       String nature = $F{natureReseau} == null ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{natureReseau}, $F{natureReseau}));
       return "Frais de dossier" + (nature != null ? " — " + nature.toLowerCase(java.util.Locale.FRENCH) : "");
@@ -81,7 +101,16 @@ DESIGNATION = '''((java.util.function.Function<String, String>) k -> {
   }
 }).apply($V{typeDossier})'''
 
-NATURE_DEMANDE = '''$F{natureDemande} == null ? null
+# L'implantation porte sa nature sur la station (nouvelle implantation, délocalisation,
+# modification, partage d'infrastructure) ; les autres types, dans `natureDemande`.
+NATURE_DEMANDE = '''"DemandeImplantation".equals($V{typeDossier})
+? ($F{natureImplantation} == null ? null
+   : "NOUVELLE".equals($F{natureImplantation}) ? "Nouvelle implantation"
+   : "DELOCALISATION".equals($F{natureImplantation}) ? "Délocalisation"
+   : "MODIFICATION".equals($F{natureImplantation}) ? "Modification"
+   : "PARTAGE_INFRASTRUCTURE".equals($F{natureImplantation}) ? "Partage d’infrastructure"
+   : $F{natureImplantation})
+: $F{natureDemande} == null ? null
 : "DemandeReseau".equals($V{typeDossier}) || $V{typeDossier}.isEmpty() ? String.valueOf($P{LIBELLES}.getOrDefault($F{natureDemande}, $F{natureDemande}))
 : "NOUVEAU".equals($F{natureDemande}) ? "Nouvelle demande"
 : "MODIFICATION".equals($F{natureDemande}) ? "Modification"
@@ -154,6 +183,7 @@ def ordre():
 
     # --- données : la classe du dossier
     s = un(s, '\t<field name="natureReseau" class="java.lang.String">', champ('className', 'className')
+           + champ('natureImplantation', 'station.natureImplantation')
            + '\t<field name="natureReseau" class="java.lang.String">')
 
     # --- variables : type du dossier et libellés qui en dépendent, avant `titulaire`

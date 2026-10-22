@@ -56,7 +56,11 @@ public class DemandeImplantationDTO implements Serializable {
     /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
     private String conclusion;
 
+    /** Frais d'etude de dossier (annexe 1), arretes au depot. */
     private BigDecimal fraisDossier;
+
+    /** Redevance d'implantation (annexe 1), arretee au depot, facturee avec les frais. */
+    private BigDecimal redevanceImplantation;
 
     private String deviseFrais;
 

@@ -2,13 +2,17 @@
 <!--
   OrdreRecetteDrrrs : ordre de recette des frais de dossier, COMMUN aux types DRRRS à circuit
   (DemandeReseau, DemandeUssd, DemandeMmsi, DemandePq, DemandeNumeroCourt,
-  DemandeNumeroCourtUrgence, DemandeIspc). Établi par la Comptabilité à l'étape « Établir l'Ordre
-  de Recette », comme l'ordre de recette d'ASI (modèle OrdredeRecette du kernel) ; produit par les
-  événements OrdreRecette<Type> sur « Pour Validation ». Généré par outils/gen_ordre_recette.py à
-  partir de FicheFacturationReseau.jrxml.
-  Données : le JSON du dossier (Demande<Type>OutputDTO) ; le type se lit dans `className`.
+  DemandeNumeroCourtUrgence, DemandeIspc, DemandeImplantation, DemandeInstallateur,
+  DemandeAeronef, DemandeNavire, DemandeDeclaratif). Établi par la Comptabilité à l'étape
+  « Établir l'Ordre de Recette », comme l'ordre de recette d'ASI (modèle OrdredeRecette du
+  kernel) ; produit par les événements OrdreRecette<Type> sur « Pour Validation ». Généré par
+  outils/gen_ordre_recette.py à partir de FicheFacturationReseau.jrxml. Déclaré au kernel sous le
+  nom OrdreRecetteDrrrsTousTypes (la version à sept types reste OrdreRecetteDrrrs, id 68).
+  Données : le JSON du dossier (Demande<Type>OutputDTO) ; le type se lit dans `className`, la
+    nature de l'implantation dans `station.natureImplantation`.
     Frais : fraisDossier (montant éventuellement ajusté à l'Étude technique), deviseFrais,
-    codeNatureFraisDossier ; ou lignesFacturation[] (designation, codeNature, montant).
+    codeNatureFraisDossier ; ou lignesFacturation[] (designation, codeNature, montant), que le
+    back pose pour l'implantation (frais d'étude de dossier et redevance d'implantation).
     Montant en lettres : montantEnLettres s'il est fourni, sinon calculé par le modèle.
     Agent : agentComptable, sinon agentDecision ; signatureAgentComptable, signatureChefCentre.
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
@@ -111,6 +115,10 @@
 	<field name="className" class="java.lang.String">
 		<property name="net.sf.jasperreports.json.field.expression" value="className"/>
 		<fieldDescription><![CDATA[className]]></fieldDescription>
+	</field>
+	<field name="natureImplantation" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="station.natureImplantation"/>
+		<fieldDescription><![CDATA[station.natureImplantation]]></fieldDescription>
 	</field>
 	<field name="natureReseau" class="java.lang.String">
 		<property name="net.sf.jasperreports.json.field.expression" value="natureReseau"/>
@@ -232,6 +240,11 @@
     case "DemandeNumeroCourt": return "Demande d’attribution d’un numéro court";
     case "DemandeNumeroCourtUrgence": return "Demande d’attribution d’un numéro court de service d’urgence";
     case "DemandeIspc": return "Demande d’un code ISPC (point sémaphore international)";
+    case "DemandeImplantation": return "Demande d’autorisation pour l’implantation d’une station radioélectrique";
+    case "DemandeInstallateur": return "Demande d’autorisation d’installateur, distributeur ou sous-distributeur d’équipements et d’infrastructures de communications électroniques";
+    case "DemandeAeronef": return "Demande d’autorisation d’exploitation d’une station radioélectrique à bord d’un aéronef";
+    case "DemandeNavire": return "Demande d’autorisation d’exploitation d’une station radioélectrique à bord d’un navire";
+    case "DemandeDeclaratif": return "Déclaration d’activités relevant du régime déclaratif";
     default: return "Demande d’autorisation d’établissement et d’exploitation d’un réseau de communications électroniques";
   }
 }).apply($V{typeDossier})]]></variableExpression>
@@ -245,6 +258,11 @@
     case "DemandeNumeroCourt": return "Frais de dossier — attribution de numéro court";
     case "DemandeNumeroCourtUrgence": return "Frais de dossier — attribution de numéro court de service d’urgence";
     case "DemandeIspc": return "Frais de dossier — attribution de code ISPC";
+    case "DemandeImplantation": return "Frais d’étude de dossier";
+    case "DemandeInstallateur": return "Frais de dossier — autorisation d’installateur, de distributeur ou de sous-distributeur";
+    case "DemandeAeronef": return "Frais de dossier — station radioélectrique à bord d’un aéronef";
+    case "DemandeNavire": return "Frais de dossier — station radioélectrique à bord d’un navire";
+    case "DemandeDeclaratif": return "Frais de dossier — déclaration d’activités (régime déclaratif)";
     default: {
       String nature = $F{natureReseau} == null ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{natureReseau}, $F{natureReseau}));
       return "Frais de dossier" + (nature != null ? " — " + nature.toLowerCase(java.util.Locale.FRENCH) : "");
@@ -253,7 +271,14 @@
 }).apply($V{typeDossier})]]></variableExpression>
 	</variable>
 	<variable name="natureDemandeLibelle" class="java.lang.String">
-		<variableExpression><![CDATA[$F{natureDemande} == null ? null
+		<variableExpression><![CDATA["DemandeImplantation".equals($V{typeDossier})
+? ($F{natureImplantation} == null ? null
+   : "NOUVELLE".equals($F{natureImplantation}) ? "Nouvelle implantation"
+   : "DELOCALISATION".equals($F{natureImplantation}) ? "Délocalisation"
+   : "MODIFICATION".equals($F{natureImplantation}) ? "Modification"
+   : "PARTAGE_INFRASTRUCTURE".equals($F{natureImplantation}) ? "Partage d’infrastructure"
+   : $F{natureImplantation})
+: $F{natureDemande} == null ? null
 : "DemandeReseau".equals($V{typeDossier}) || $V{typeDossier}.isEmpty() ? String.valueOf($P{LIBELLES}.getOrDefault($F{natureDemande}, $F{natureDemande}))
 : "NOUVEAU".equals($F{natureDemande}) ? "Nouvelle demande"
 : "MODIFICATION".equals($F{natureDemande}) ? "Modification"

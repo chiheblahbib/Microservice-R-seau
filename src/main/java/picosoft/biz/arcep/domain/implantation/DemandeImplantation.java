@@ -74,7 +74,8 @@ public class DemandeImplantation extends Auditable implements Serializable {
     private String conclusion;
 
     /**
-     * Frais de dossier retenus, en FCFA.
+     * Frais d'etude de dossier retenus, en FCFA : 100 000 a l'annexe 1 du
+     * formulaire, « payable pour chaque site lors du depot ».
      *
      * CONSERVES SUR LE DOSSIER et non recalcules a l'affichage : le montant est
      * arrete au depot d'apres le referentiel (FRAIS_DOSSIER_DRRRS, cle
@@ -83,6 +84,20 @@ public class DemandeImplantation extends Auditable implements Serializable {
      */
     @Column(name = "frais_dossier", precision = 12, scale = 2)
     private BigDecimal fraisDossier;
+
+    /**
+     * Redevance d'implantation retenue, en FCFA : 500 000 a l'annexe 1,
+     * « payable une seule fois lors de la delivrance de l'autorisation ».
+     *
+     * Arretee au depot d'apres le referentiel (REDEVANCE_DRRRS, cle IMPLANTATION)
+     * et conservee, comme les frais d'etude. Facturee avec eux sur la fiche de
+     * facturation et l'ordre de recette (decision du 22/10/2026) : l'ordre de
+     * recette precede la signature, l'autorisation n'est delivree qu'une fois
+     * tout regle. Les frais de controle annuels de l'annexe, dus chaque annee
+     * par station deployee, restent hors du dossier.
+     */
+    @Column(name = "redevance_implantation", precision = 12, scale = 2)
+    private BigDecimal redevanceImplantation;
 
     @Column(name = "devise_frais")
     private String deviseFrais;

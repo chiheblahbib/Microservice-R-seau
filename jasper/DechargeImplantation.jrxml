@@ -4,8 +4,9 @@
   DechargeImplantation : accusé de réception d'une demande d'autorisation d'implantation de station
   radioélectrique (DRRRS, DemandeImplantation), produit par l'événement kernel du même nom sur
   l'« Accepter » de la Numérotation. Même mise en page que DechargeReseau ; l'objet porte la nature
-  de l'implantation, le type de station et le trafic, la rubrique 3 le site d'implantation (tableau
-  des sites du Réseau, une ligne).
+  de l'implantation, le type de station, le trafic et les deux postes de l'annexe 1 (frais d'étude
+  de dossier, redevance d'implantation due à la délivrance), la rubrique 3 le site d'implantation
+  (tableau des sites du Réseau, une ligne).
   Données : le JSON du dossier (variable Flowable « data », DemandeImplantationOutputDTO) ; la
   station se lit dans « station », son site dans « station.siteImplantation ».
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
@@ -353,6 +354,10 @@
 		<property name="net.sf.jasperreports.json.field.expression" value="station.frequences"/>
 		<fieldDescription><![CDATA[station.frequences]]></fieldDescription>
 	</field>
+	<field name="redevanceImplantation" class="java.math.BigDecimal">
+		<property name="net.sf.jasperreports.json.field.expression" value="redevanceImplantation"/>
+		<fieldDescription><![CDATA[redevanceImplantation]]></fieldDescription>
+	</field>
 	<variable name="dateReception" class="java.time.ZonedDateTime">
 		<variableExpression><![CDATA[$F{sendedDate} != null && $F{sendedDate}.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}.*") ? java.time.ZonedDateTime.parse($F{sendedDate}, java.time.format.DateTimeFormatter.ISO_DATE_TIME.withZone(java.time.ZoneId.of($P{FUSEAU_HORAIRE}))).withZoneSameInstant(java.time.ZoneId.of($P{FUSEAU_HORAIRE}))
 : $F{createdDate} != null && $F{createdDate}.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}.*") ? java.time.ZonedDateTime.parse($F{createdDate}, java.time.format.DateTimeFormatter.ISO_DATE_TIME.withZone(java.time.ZoneId.of($P{FUSEAU_HORAIRE}))).withZoneSameInstant(java.time.ZoneId.of($P{FUSEAU_HORAIRE}))
@@ -669,7 +674,7 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				</textField>
 			</frame>
 		</band>
-		<band height="103" splitType="Prevent">
+		<band height="119" splitType="Prevent">
 			<textField textAdjust="StretchHeight">
 				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="20ad33e0-f0df-5e78-ad88-47f9a09830e2"/>
 				<textFieldExpression><![CDATA["2. OBJET DE LA DEMANDE"]]></textFieldExpression>
@@ -748,7 +753,7 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				</box>
 				<textField textAdjust="StretchHeight">
 					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="28b1d145-8e0e-597d-8702-a1136b474607"/>
-					<textFieldExpression><![CDATA["Frais de dossier"]]></textFieldExpression>
+					<textFieldExpression><![CDATA["Frais d’étude de dossier"]]></textFieldExpression>
 				</textField>
 				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="9db3dc7e-a0ef-5c89-8d35-499b12c3af39"/>
@@ -758,14 +763,32 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
   + " " + ($F{deviseFrais} == null || "XAF".equals($F{deviseFrais}) ? "FCFA" : $F{deviseFrais})]]></textFieldExpression>
 				</textField>
 			</frame>
+			<frame>
+				<reportElement positionType="Float" x="12" y="103" width="531" height="16" isRemoveLineWhenBlank="true" uuid="73010d59-bc6d-50fd-93f2-870ba071e9ac">
+					<printWhenExpression><![CDATA[$F{redevanceImplantation} != null]]></printWhenExpression>
+				</reportElement>
+				<box>
+					<leftPen lineWidth="1.0" lineColor="#BFC9D1"/>
+					<rightPen lineWidth="1.0" lineColor="#BFC9D1"/>
+				</box>
+				<textField textAdjust="StretchHeight">
+					<reportElement style="Libelle" stretchType="ContainerHeight" x="0" y="0" width="200" height="16" uuid="fdf69d64-a8ea-51bd-a499-af3a6a79bcb1"/>
+					<textFieldExpression><![CDATA["Redevance d’implantation"]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement style="Valeur" stretchType="ContainerHeight" x="200" y="0" width="331" height="16" uuid="426ef203-314e-503d-ba6c-fbe08cee0e94"/>
+					<textElement markup="none"><font isBold="true"/></textElement>
+					<textFieldExpression><![CDATA[String.format(java.util.Locale.FRANCE, "%,.0f", $F{redevanceImplantation}).replace(' ', ' ') + " " + ($F{deviseFrais} == null || "XAF".equals($F{deviseFrais}) ? "FCFA" : $F{deviseFrais}) + ", due à la délivrance de l’autorisation"]]></textFieldExpression>
+				</textField>
+			</frame>
 		</band>
 		<band height="62" splitType="Stretch">
 			<textField textAdjust="StretchHeight">
-				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="73010d59-bc6d-50fd-93f2-870ba071e9ac"/>
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="c2d6da17-24e5-5af8-97c3-d9713a71660b"/>
 				<textFieldExpression><![CDATA["3. SITE D’IMPLANTATION DE LA STATION"]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" x="12" y="25" width="531" height="14" uuid="fdf69d64-a8ea-51bd-a499-af3a6a79bcb1">
+				<reportElement positionType="Float" x="12" y="25" width="531" height="14" uuid="7bdb6cf5-e0b2-51df-8c4d-3bf0b80e94e4">
 					<printWhenExpression><![CDATA["[]".equals($V{siteJson})]]></printWhenExpression>
 				</reportElement>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
@@ -774,12 +797,12 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				<textFieldExpression><![CDATA["Aucun site d’implantation n’est renseigné."]]></textFieldExpression>
 			</textField>
 			<componentElement>
-				<reportElement positionType="Float" x="12" y="23" width="531" height="36" isRemoveLineWhenBlank="true" uuid="426ef203-314e-503d-ba6c-fbe08cee0e94">
+				<reportElement positionType="Float" x="12" y="23" width="531" height="36" isRemoveLineWhenBlank="true" uuid="ad520e05-376a-5be1-aa2c-a24535bf2ae1">
 					<property name="com.jaspersoft.studio.layout" value="com.jaspersoft.studio.editor.layout.VerticalRowLayout"/>
 					<printWhenExpression><![CDATA[!"[]".equals($V{siteJson})]]></printWhenExpression>
 				</reportElement>
 				<jr:table xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd">
-					<datasetRun subDataset="dsSites" uuid="c2d6da17-24e5-5af8-97c3-d9713a71660b">
+					<datasetRun subDataset="dsSites" uuid="14fe6ad3-c76f-58c0-81bf-a1a3770ccace">
 						<dataSourceExpression><![CDATA["[]".equals($V{siteJson})
 ? (net.sf.jasperreports.engine.JRDataSource) new net.sf.jasperreports.engine.JREmptyDataSource(0)
 : ((java.util.function.Function<String, net.sf.jasperreports.engine.JRDataSource>) t -> {
@@ -791,76 +814,76 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
     } catch (net.sf.jasperreports.engine.JRException e) { throw new RuntimeException(e); }
   }).apply($V{siteJson})]]></dataSourceExpression>
 					</datasetRun>
-					<jr:column width="26" uuid="7bdb6cf5-e0b2-51df-8c4d-3bf0b80e94e4">
+					<jr:column width="26" uuid="f1e9c02d-95e4-59b3-9ea4-47eafa89fb07">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="26" height="18" uuid="ad520e05-376a-5be1-aa2c-a24535bf2ae1"/>
+								<reportElement style="Entete" x="0" y="0" width="26" height="18" uuid="d0bc3d60-8587-570f-8131-f166b34bacf7"/>
 								<text><![CDATA[N°]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="26" height="18" uuid="14fe6ad3-c76f-58c0-81bf-a1a3770ccace"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="26" height="18" uuid="11dd86e4-2296-5376-a712-70112128ebb1"/>
 								<textElement textAlignment="Center" markup="none"></textElement>
 								<textFieldExpression><![CDATA[$V{REPORT_COUNT}]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:column width="150" uuid="f1e9c02d-95e4-59b3-9ea4-47eafa89fb07">
+					<jr:column width="150" uuid="c47d5bcd-bb61-51f1-9db9-7fa43299f495">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="150" height="18" uuid="d0bc3d60-8587-570f-8131-f166b34bacf7"/>
+								<reportElement style="Entete" x="0" y="0" width="150" height="18" uuid="be9af3d8-0d24-5203-948a-c4206f18e6c1"/>
 								<text><![CDATA[Site]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="150" height="18" uuid="11dd86e4-2296-5376-a712-70112128ebb1"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="150" height="18" uuid="9f471f45-4b01-55cd-8b39-f6503916897f"/>
 								<textElement textAlignment="Left" markup="none"><font isBold="true"/></textElement>
 								<textFieldExpression><![CDATA[$F{nomSite} != null ? $F{nomSite} : "—"]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:column width="90" uuid="c47d5bcd-bb61-51f1-9db9-7fa43299f495">
+					<jr:column width="90" uuid="94b462cd-f50f-562a-91a9-053aa15a9073">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="90" height="18" uuid="be9af3d8-0d24-5203-948a-c4206f18e6c1"/>
+								<reportElement style="Entete" x="0" y="0" width="90" height="18" uuid="f1a08775-7f52-568c-a286-22d593b3fb56"/>
 								<text><![CDATA[Province]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="90" height="18" uuid="9f471f45-4b01-55cd-8b39-f6503916897f"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="90" height="18" uuid="6f97393f-d413-5ef8-88d9-b2b916ec5e85"/>
 								<textElement textAlignment="Center" markup="none"></textElement>
 								<textFieldExpression><![CDATA[$F{province} != null ? $F{province} : "—"]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:column width="80" uuid="94b462cd-f50f-562a-91a9-053aa15a9073">
+					<jr:column width="80" uuid="2885a975-2759-50ec-bfc2-cd53bb388036">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="80" height="18" uuid="f1a08775-7f52-568c-a286-22d593b3fb56"/>
+								<reportElement style="Entete" x="0" y="0" width="80" height="18" uuid="820f105c-b372-5138-8172-f42003107bdc"/>
 								<text><![CDATA[Ville]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="80" height="18" uuid="6f97393f-d413-5ef8-88d9-b2b916ec5e85"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="80" height="18" uuid="ec6ea51f-43b4-54ca-b3bf-f75c7179c260"/>
 								<textElement textAlignment="Center" markup="none"></textElement>
 								<textFieldExpression><![CDATA[$F{ville} != null ? $F{ville} : "—"]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:column width="70" uuid="2885a975-2759-50ec-bfc2-cd53bb388036">
+					<jr:column width="70" uuid="10ddfd47-0547-543b-bd38-49733f8a650f">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="70" height="18" uuid="820f105c-b372-5138-8172-f42003107bdc"/>
+								<reportElement style="Entete" x="0" y="0" width="70" height="18" uuid="89efd82e-ef9b-5a7c-90fd-3265f1d492c7"/>
 								<text><![CDATA[Latitude]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="70" height="18" uuid="ec6ea51f-43b4-54ca-b3bf-f75c7179c260"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="70" height="18" uuid="77fea84f-1fd7-508e-91c5-5d714055ce3f"/>
 								<textElement textAlignment="Center" markup="none"></textElement>
 								<textFieldExpression><![CDATA[$F{latitudeDegres} == null ? "—"
 : $F{latitudeDegres} + "° " + String.format("%02d", $F{latitudeMinutes} == null ? 0 : $F{latitudeMinutes}) + "' "
@@ -869,16 +892,16 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:column width="70" uuid="10ddfd47-0547-543b-bd38-49733f8a650f">
+					<jr:column width="70" uuid="e5c2ac39-da6b-5417-8b5f-9ab1685b6094">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="70" height="18" uuid="89efd82e-ef9b-5a7c-90fd-3265f1d492c7"/>
+								<reportElement style="Entete" x="0" y="0" width="70" height="18" uuid="1150ec4f-9a2b-52c5-b274-47dd95c82621"/>
 								<text><![CDATA[Longitude]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="70" height="18" uuid="77fea84f-1fd7-508e-91c5-5d714055ce3f"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="70" height="18" uuid="a0cf83cb-f16e-5ee0-b9d7-0df38ef6e832"/>
 								<textElement textAlignment="Center" markup="none"></textElement>
 								<textFieldExpression><![CDATA[$F{longitudeDegres} == null ? "—"
 : $F{longitudeDegres} + "° " + String.format("%02d", $F{longitudeMinutes} == null ? 0 : $F{longitudeMinutes}) + "' "
@@ -887,16 +910,16 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:column width="45" uuid="e5c2ac39-da6b-5417-8b5f-9ab1685b6094">
+					<jr:column width="45" uuid="70bb5ceb-394d-5e6c-a7a3-d697d8c047d7">
 						<jr:columnHeader height="18">
 							<staticText>
-								<reportElement style="Entete" x="0" y="0" width="45" height="18" uuid="1150ec4f-9a2b-52c5-b274-47dd95c82621"/>
+								<reportElement style="Entete" x="0" y="0" width="45" height="18" uuid="1fe711ed-4627-526d-87ca-2bde84236a6e"/>
 								<text><![CDATA[Altitude (m)]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:detailCell height="18">
 							<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="45" height="18" uuid="a0cf83cb-f16e-5ee0-b9d7-0df38ef6e832"/>
+								<reportElement style="Cellule" stretchType="ContainerHeight" x="0" y="0" width="45" height="18" uuid="81c96069-b16e-514a-bee9-c21e5bc857cc"/>
 								<textElement textAlignment="Center" markup="none"></textElement>
 								<textFieldExpression><![CDATA[$F{altitude} == null ? "—"
 : new java.text.DecimalFormat("0.#", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE)).format($F{altitude})]]></textFieldExpression>
@@ -908,16 +931,16 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 		</band>
 		<band height="43" splitType="Prevent">
 			<textField textAdjust="StretchHeight">
-				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="70bb5ceb-394d-5e6c-a7a3-d697d8c047d7"/>
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="bbb35e43-84e3-5182-a060-929dec237e74"/>
 				<textFieldExpression><![CDATA["4. PIÈCES JOINTES AU DOSSIER"]]></textFieldExpression>
 			</textField>
 			<frame>
-				<reportElement positionType="Float" x="12" y="23" width="531" height="20" uuid="1fe711ed-4627-526d-87ca-2bde84236a6e"/>
+				<reportElement positionType="Float" x="12" y="23" width="531" height="20" uuid="ed3191c4-dc66-59aa-aa7d-9376f7d60161"/>
 				<box>
 					<pen lineWidth="1.0" lineColor="#BFC9D1"/>
 				</box>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement x="0" y="0" width="265" height="16" uuid="81c96069-b16e-514a-bee9-c21e5bc857cc"/>
+				<reportElement x="0" y="0" width="265" height="16" uuid="578f5265-3c73-5f21-9ad3-6feb9057339c"/>
 				<box topPadding="3" leftPadding="10"/>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="styled">
 					<font size="8"/>
@@ -925,7 +948,7 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				<textFieldExpression><![CDATA["<b>Pièces reçues</b>"]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement x="0" y="16" width="265" height="4" uuid="bbb35e43-84e3-5182-a060-929dec237e74"/>
+				<reportElement x="0" y="16" width="265" height="4" uuid="dae0a26d-01fa-58d0-b141-db815aa8abb4"/>
 				<box leftPadding="10" bottomPadding="4"/>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
 					<font size="8"/>
@@ -933,7 +956,7 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				<textFieldExpression><![CDATA[$V{piecesRecues}.isEmpty() ? "—" : $V{piecesRecues}]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement x="266" y="0" width="265" height="16" uuid="ed3191c4-dc66-59aa-aa7d-9376f7d60161"/>
+				<reportElement x="266" y="0" width="265" height="16" uuid="cc9b73a0-4f70-5d68-bf00-4caf087477fd"/>
 				<box topPadding="3" leftPadding="10"/>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="styled">
 					<font size="8"/>
@@ -941,7 +964,7 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				<textFieldExpression><![CDATA["<b>Pièces manquantes à compléter</b>"]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement x="266" y="16" width="265" height="4" uuid="578f5265-3c73-5f21-9ad3-6feb9057339c">
+				<reportElement x="266" y="16" width="265" height="4" uuid="1fd5908c-f4dc-5d94-b86e-397911b3bf60">
 					<propertyExpression name="net.sf.jasperreports.style.forecolor"><![CDATA[$V{piecesManquantes}.isEmpty() ? "#000000" : "#C00000"]]></propertyExpression>
 				</reportElement>
 				<box leftPadding="10" bottomPadding="4"/>
@@ -951,17 +974,17 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				<textFieldExpression><![CDATA[$V{piecesManquantes}.isEmpty() ? "Aucune" : $V{piecesManquantes}]]></textFieldExpression>
 			</textField>
 				<line>
-					<reportElement stretchType="ContainerHeight" x="265" y="0" width="1" height="20" forecolor="#BFC9D1" uuid="dae0a26d-01fa-58d0-b141-db815aa8abb4"/>
+					<reportElement stretchType="ContainerHeight" x="265" y="0" width="1" height="20" forecolor="#BFC9D1" uuid="39ddd6fd-854e-59cd-ade9-a554ae1275b2"/>
 				</line>
 			</frame>
 		</band>
 		<band height="172" splitType="Prevent">
 			<textField textAdjust="StretchHeight">
-				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="cc9b73a0-4f70-5d68-bf00-4caf087477fd"/>
+				<reportElement style="Section" positionType="Float" x="12" y="8" width="531" height="15" uuid="f3faf412-73fb-51ad-a67b-d80d67d71457"/>
 				<textFieldExpression><![CDATA["5. CONFIRMATION DE RÉCEPTION"]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" x="12" y="27" width="531" height="22" uuid="1fd5908c-f4dc-5d94-b86e-397911b3bf60"/>
+				<reportElement positionType="Float" x="12" y="27" width="531" height="22" uuid="22dd521c-116b-5462-b74e-70fa7057a8aa"/>
 				<box leftPadding="10" rightPadding="10"/>
 				<textElement textAlignment="Justified" verticalAlignment="Middle" markup="none">
 					<font size="8"/>
@@ -969,7 +992,7 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				<textFieldExpression><![CDATA["Nous accusons bonne réception de votre demande enregistrée sous la référence ci-dessus. Votre dossier est désormais transmis aux services compétents pour instruction."]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" mode="Opaque" backcolor="#DEEBF7" x="12" y="52" width="531" height="26" uuid="39ddd6fd-854e-59cd-ade9-a554ae1275b2"/>
+				<reportElement positionType="Float" mode="Opaque" backcolor="#DEEBF7" x="12" y="52" width="531" height="26" uuid="6f7e3b65-c184-55cf-801b-0faf379b4fa6"/>
 				<box topPadding="4" leftPadding="10" bottomPadding="4" rightPadding="10"/>
 				<textElement textAlignment="Justified" verticalAlignment="Middle" markup="styled">
 					<font size="8"/>
@@ -977,7 +1000,7 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				<textFieldExpression><![CDATA["<b>Important :</b> conservez ce document. La référence du dossier vous sera demandée pour tout suivi. Vous pouvez consulter l’état d’avancement de votre demande en ligne sur <b>www.arcep.ga</b> ou par téléphone au <b>+241 11 44 68 11/12</b>."]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement positionType="Float" x="12" y="82" width="531" height="14" uuid="f3faf412-73fb-51ad-a67b-d80d67d71457"/>
+				<reportElement positionType="Float" x="12" y="82" width="531" height="14" uuid="9f02865e-7ecc-5e2c-9c75-c9c5d5de8b28"/>
 				<box leftPadding="10"/>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="styled">
 					<font size="8"/>
@@ -985,21 +1008,21 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 				<textFieldExpression><![CDATA["Agent récepteur : <b>" + net.sf.jasperreports.engine.util.JRStringUtil.xmlEncode(($F{agentDecision} != null && !$F{agentDecision}.trim().isEmpty() ? $F{agentDecision} : ($F{assignee} != null && !$F{assignee}.trim().isEmpty() ? $F{assignee} : null)) != null ? ($F{agentDecision} != null && !$F{agentDecision}.trim().isEmpty() ? $F{agentDecision} : ($F{assignee} != null && !$F{assignee}.trim().isEmpty() ? $F{assignee} : null)) : "—") + "</b>"]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement positionType="Float" x="190" y="100" width="175" height="14" uuid="22dd521c-116b-5462-b74e-70fa7057a8aa"/>
+				<reportElement positionType="Float" x="190" y="100" width="175" height="14" uuid="af90fdbe-e88e-5008-b518-f582da6d4ba9"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["Signature Électronique Unique"]]></textFieldExpression>
 			</textField>
 			<componentElement>
-				<reportElement positionType="Float" x="251" y="116" width="52" height="52" uuid="6f7e3b65-c184-55cf-801b-0faf379b4fa6"/>
+				<reportElement positionType="Float" x="251" y="116" width="52" height="52" uuid="0bcf901b-491e-5953-8265-98fe5a3f32f2"/>
 				<jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" margin="0" errorCorrectionLevel="H">
 					<jr:codeExpression><![CDATA[((java.util.function.Function<String, String>) q -> q.length() > 300 ? q.substring(0, 300) : q).apply(
     "ARCEP - ACCUSE DE RECEPTION - DOSSIER IMPLANTATION N " + ($F{reference} != null ? $F{reference} : "") + ($V{dateReception} != null ? " - RECU LE " + $V{dateReception}.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : ""))]]></jr:codeExpression>
 				</jr:QRCode>
 			</componentElement>
 			<image hAlign="Center" vAlign="Middle" onErrorType="Blank">
-				<reportElement positionType="Float" mode="Opaque" x="269" y="134" width="16" height="16" backcolor="#FFFFFF" uuid="9f02865e-7ecc-5e2c-9c75-c9c5d5de8b28"/>
+				<reportElement positionType="Float" mode="Opaque" x="269" y="134" width="16" height="16" backcolor="#FFFFFF" uuid="67d34a14-c52d-5906-a06b-bb9f8665be2b"/>
 				<box>
 					<pen lineWidth="0.5" lineColor="#030000"/>
 				</box>
@@ -1010,39 +1033,39 @@ java.util.Arrays.stream($F{labelsMissingPostAttachments}.split("[,;]")).map(Stri
 	<pageFooter>
 		<band height="22" splitType="Stretch">
 			<rectangle>
-				<reportElement mode="Opaque" x="0" y="4" width="185" height="3" forecolor="#00B050" backcolor="#00B050" uuid="af90fdbe-e88e-5008-b518-f582da6d4ba9"/>
+				<reportElement mode="Opaque" x="0" y="4" width="185" height="3" forecolor="#00B050" backcolor="#00B050" uuid="56304ba2-d4aa-51ab-8a67-25b659ccc3fe"/>
 				<graphicElement>
 					<pen lineWidth="0.0"/>
 				</graphicElement>
 			</rectangle>
 			<rectangle>
-				<reportElement mode="Opaque" x="185" y="4" width="185" height="3" forecolor="#FFFF00" backcolor="#FFFF00" uuid="0bcf901b-491e-5953-8265-98fe5a3f32f2"/>
+				<reportElement mode="Opaque" x="185" y="4" width="185" height="3" forecolor="#FFFF00" backcolor="#FFFF00" uuid="df72a410-0761-5283-bdc3-c61948e6d0fd"/>
 				<graphicElement>
 					<pen lineWidth="0.0"/>
 				</graphicElement>
 			</rectangle>
 			<rectangle>
-				<reportElement mode="Opaque" x="370" y="4" width="185" height="3" forecolor="#0070C0" backcolor="#0070C0" uuid="67d34a14-c52d-5906-a06b-bb9f8665be2b"/>
+				<reportElement mode="Opaque" x="370" y="4" width="185" height="3" forecolor="#0070C0" backcolor="#0070C0" uuid="8e8ed49b-5099-5b36-b186-4aa9f293fb40"/>
 				<graphicElement>
 					<pen lineWidth="0.0"/>
 				</graphicElement>
 			</rectangle>
 			<textField isBlankWhenNull="true">
-				<reportElement forecolor="#0070C0" x="0" y="8" width="515" height="10" uuid="56304ba2-d4aa-51ab-8a67-25b659ccc3fe"/>
+				<reportElement forecolor="#0070C0" x="0" y="8" width="515" height="10" uuid="c3e33013-3664-5b83-89bb-506462eeb1b6"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="5.5" isBold="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["ARCEP — SIEGE SOCIAL : 1030 AVENUE PAUL MOUKAMBI, KALIKAK | B.P : 50 000 LIBREVILLE | TEL : +241 11 44 68 11/12 | WWW.ARCEP.GA"]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement forecolor="#555555" x="515" y="8" width="26" height="10" uuid="df72a410-0761-5283-bdc3-c61948e6d0fd"/>
+				<reportElement forecolor="#555555" x="515" y="8" width="26" height="10" uuid="59331a31-9676-5bc4-b73a-3a7c2c989c31"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle" markup="none">
 					<font size="6"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$V{PAGE_NUMBER} + " / "]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true" evaluationTime="Report">
-				<reportElement forecolor="#555555" x="541" y="8" width="14" height="10" uuid="8e8ed49b-5099-5b36-b186-4aa9f293fb40"/>
+				<reportElement forecolor="#555555" x="541" y="8" width="14" height="10" uuid="f4319c33-15eb-5bce-a06e-a1e9fd333571"/>
 				<textElement textAlignment="Left" verticalAlignment="Middle" markup="none">
 					<font size="6"/>
 				</textElement>

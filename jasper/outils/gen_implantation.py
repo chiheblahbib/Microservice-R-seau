@@ -147,6 +147,9 @@ CHAMPS_CONTRAINTES = (''.join(champ(n, SI + n, 'java.lang.Boolean') for n, _ in 
                       + champ('pylonePresent', SI + 'pylonePresent', 'java.lang.Boolean')
                       + champ('pyloneRaisonSociale', SI + 'pyloneRaisonSociale'))
 
+# La redevance d'implantation de l'annexe 1 (500 000 FCFA, due a la delivrance de l'autorisation).
+CHAMP_REDEVANCE = champ('redevanceImplantation', 'redevanceImplantation', 'java.math.BigDecimal')
+
 JN = 'com.fasterxml.jackson.databind.JsonNode'
 OM = 'com.fasterxml.jackson.databind.ObjectMapper'
 
@@ -230,6 +233,10 @@ INSTALLATEUR = ou_tiret('''((java.util.function.BiFunction<String, String, Strin
 }).apply($F{installateurRaisonSociale}, $F{installateurIdentite})''')
 FREQUENCES_DECLAREES = ('$V{nombreFrequences} == 0 ? "Aucune" : $V{nombreFrequences} + " fréquence"'
                         ' + ($V{nombreFrequences} > 1 ? "s" : "")')
+# Mis en forme comme les frais de dossier du Réseau (espace fine insécable remplacée).
+REDEVANCE = (r'''String.format(java.util.Locale.FRANCE, "%,.0f", $F{redevanceImplantation}).replace(' ', ' ')'''
+             r''' + " " + ($F{deviseFrais} == null || "XAF".equals($F{deviseFrais}) ? "FCFA" : $F{deviseFrais})'''
+             r''' + ", due à la délivrance de l’autorisation"''')
 SITE_RESUME = ou_tiret(f'''((java.util.function.Function<java.util.List<String>, String>) l -> {{
   java.util.List<String> lieu = new java.util.ArrayList<>();
   for (String x : l.subList(1, l.size())) {{ if (x != null && !x.trim().isEmpty()) {{ lieu.add(x.trim()); }} }}
@@ -506,8 +513,9 @@ def decharge():
   DechargeImplantation : accusé de réception d'une demande d'autorisation d'implantation de station
   radioélectrique (DRRRS, DemandeImplantation), produit par l'événement kernel du même nom sur
   l'« Accepter » de la Numérotation. Même mise en page que DechargeReseau ; l'objet porte la nature
-  de l'implantation, le type de station et le trafic, la rubrique 3 le site d'implantation (tableau
-  des sites du Réseau, une ligne).
+  de l'implantation, le type de station, le trafic et les deux postes de l'annexe 1 (frais d'étude
+  de dossier, redevance d'implantation due à la délivrance), la rubrique 3 le site d'implantation
+  (tableau des sites du Réseau, une ligne).
   Données : le JSON du dossier (variable Flowable « data », DemandeImplantationOutputDTO) ; la
   station se lit dans « station », son site dans « station.siteImplantation ».
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
@@ -517,20 +525,22 @@ def decharge():
                            'typesReseau', 'services', 'sites', 'liaisons')
     for v in ['typesLibelle', 'servicesLibelle', 'nombreSites']:
         s = retirer(s, 'variable', v)
-    s = avec_champs_et_variables(s, CHAMPS_IMPLANTATION, [V_SITE, V_NB_FREQ])
+    s = avec_champs_et_variables(s, CHAMPS_IMPLANTATION + CHAMP_REDEVANCE, [V_SITE, V_NB_FREQ])
     tete, b, queue = bandes(s)
     assert len(b) == 6, len(b)
     assert '"Nature d\'activité"' in b[1]
-    # 2. objet : nature de l'implantation, station, trafic, fréquences déclarées, frais.
+    # 2. objet : nature de l'implantation, station, trafic, fréquences déclarées, puis les deux
+    # postes de l'annexe 1 : frais d'étude de dossier (le cadre des frais du Réseau) et redevance.
     objet = cadres(b[2])
-    frais = objet[5]
-    assert '"Frais de dossier"' in frais
+    frais = un(objet[5], '"Frais de dossier"', '"Frais d’étude de dossier"')
     corps, y = empiler([section('"2. OBJET DE LA DEMANDE"'),
                         ligne(0, 'Nature de l’implantation', NATURE_IMPL, gras=True),
                         ligne(0, 'Type de station', TYPE_STATION, gras=True),
                         ligne(0, 'Trafic', TRAFIC),
                         ligne(0, 'Fréquences déclarées', FREQUENCES_DECLAREES),
-                        frais.lstrip('\n') + '\n'])
+                        frais.lstrip('\n') + '\n',
+                        ligne(0, 'Redevance d’implantation', REDEVANCE, gras=True,
+                              print_when='$F{redevanceImplantation} != null')])
     objet_b = bande(corps, y)
     site_b = bande_site(b[3], '"3. SITE D’IMPLANTATION DE LA STATION"')
     assert '"4. PIÈCES JOINTES AU DOSSIER"' in b[4]
@@ -592,22 +602,46 @@ def fiche():
   FicheFacturationImplantation : fiche de facturation d'une demande d'autorisation d'implantation de
   station radioélectrique (DRRRS, DemandeImplantation), produite par l'événement kernel du même nom
   sur « Pour Validation » de l'Étude Technique. Même mise en page que FicheFacturationReseau.
-  Données : le JSON du dossier (DemandeImplantationOutputDTO), complété au besoin par le front :
-    lignesFacturation[] (designation, codeNature, quantite, prixUnitaire, montant),
-    montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
-  Sans lignesFacturation, la fiche porte une ligne unique : « Frais de dossier — autorisation
-  d'implantation de station radioélectrique » au montant de fraisDossier (code nature :
-  codeNatureFraisDossier).
+  Données : le JSON du dossier (DemandeImplantationOutputDTO) : lignesFacturation[] (designation,
+  codeNature, quantite, prixUnitaire, montant), posées par le back à l'Étude et à l'Ordre de
+  recette ; montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
+  Sans lignesFacturation, la fiche porte les deux postes de l'annexe 1 du formulaire : « Frais
+  d'étude de dossier » (fraisDossier, code nature codeNatureFraisDossier) et « Redevance
+  d'implantation » (redevanceImplantation).
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
   arcepLogo, RGUTJ, logo-arcep-1.''')
     s = champs_reseau_hors(s, 'natureReseau', 'natureDemande', 'referenceAutorisationAnterieure', 'typesReseau', 'sites')
     for v in ['typesLibelle', 'nombreSites']:
         s = retirer(s, 'variable', v)
-    s = un(s, '''    String nature = $F{natureReseau} == null ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{natureReseau}, $F{natureReseau}));
-    l.put("designation", "Frais de dossier" + (nature != null ? " — " + nature.toLowerCase(java.util.Locale.FRENCH) : ""));''',
-           '''    l.put("designation", "Frais de dossier — autorisation d’implantation de station radioélectrique");''')
+    # Sans lignesFacturation (le back les pose a l'Etude et a l'Ordre de recette), les deux
+    # postes de l'annexe 1 : frais d'etude de dossier et redevance d'implantation.
+    s = un(s, '''    if ($F{fraisDossier} == null) { return "[]"; }
+    com.fasterxml.jackson.databind.node.ObjectNode l = om.createObjectNode();
+    String nature = $F{natureReseau} == null ? null : String.valueOf($P{LIBELLES}.getOrDefault($F{natureReseau}, $F{natureReseau}));
+    l.put("designation", "Frais de dossier" + (nature != null ? " — " + nature.toLowerCase(java.util.Locale.FRENCH) : ""));
+    if ($F{codeNatureFraisDossier} != null) { l.put("codeNature", $F{codeNatureFraisDossier}); }
+    l.put("quantite", java.math.BigDecimal.ONE);
+    l.put("prixUnitaire", $F{fraisDossier});
+    l.put("montant", $F{fraisDossier});
+    return om.createArrayNode().add(l).toString();''', '''    com.fasterxml.jackson.databind.node.ArrayNode a = om.createArrayNode();
+    if ($F{fraisDossier} != null) {
+      com.fasterxml.jackson.databind.node.ObjectNode l = a.addObject();
+      l.put("designation", "Frais d’étude de dossier");
+      if ($F{codeNatureFraisDossier} != null) { l.put("codeNature", $F{codeNatureFraisDossier}); }
+      l.put("quantite", java.math.BigDecimal.ONE);
+      l.put("prixUnitaire", $F{fraisDossier});
+      l.put("montant", $F{fraisDossier});
+    }
+    if ($F{redevanceImplantation} != null) {
+      com.fasterxml.jackson.databind.node.ObjectNode r = a.addObject();
+      r.put("designation", "Redevance d’implantation");
+      r.put("quantite", java.math.BigDecimal.ONE);
+      r.put("prixUnitaire", $F{redevanceImplantation});
+      r.put("montant", $F{redevanceImplantation});
+    }
+    return a.toString();''')
     s = un(s, 'DOSSIER RESEAU N ', 'DOSSIER IMPLANTATION N ')
-    s = inserer_avant(s, '\t<variable ', CHAMPS_IMPLANTATION)
+    s = inserer_avant(s, '\t<variable ', CHAMPS_IMPLANTATION + CHAMP_REDEVANCE)
     tete, b, queue = bandes(s)
     assert len(b) == 5, len(b)
     assert '"2. OBJET DE LA FACTURATION"' in b[2]

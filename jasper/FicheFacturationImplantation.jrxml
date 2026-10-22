@@ -4,12 +4,12 @@
   FicheFacturationImplantation : fiche de facturation d'une demande d'autorisation d'implantation de
   station radioélectrique (DRRRS, DemandeImplantation), produite par l'événement kernel du même nom
   sur « Pour Validation » de l'Étude Technique. Même mise en page que FicheFacturationReseau.
-  Données : le JSON du dossier (DemandeImplantationOutputDTO), complété au besoin par le front :
-    lignesFacturation[] (designation, codeNature, quantite, prixUnitaire, montant),
-    montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
-  Sans lignesFacturation, la fiche porte une ligne unique : « Frais de dossier — autorisation
-  d'implantation de station radioélectrique » au montant de fraisDossier (code nature :
-  codeNatureFraisDossier).
+  Données : le JSON du dossier (DemandeImplantationOutputDTO) : lignesFacturation[] (designation,
+  codeNature, quantite, prixUnitaire, montant), posées par le back à l'Étude et à l'Ordre de
+  recette ; montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
+  Sans lignesFacturation, la fiche porte les deux postes de l'annexe 1 du formulaire : « Frais
+  d'étude de dossier » (fraisDossier, code nature codeNatureFraisDossier) et « Redevance
+  d'implantation » (redevanceImplantation).
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
   arcepLogo, RGUTJ, logo-arcep-1.
 -->
@@ -315,6 +315,10 @@
 		<property name="net.sf.jasperreports.json.field.expression" value="station.frequences"/>
 		<fieldDescription><![CDATA[station.frequences]]></fieldDescription>
 	</field>
+	<field name="redevanceImplantation" class="java.math.BigDecimal">
+		<property name="net.sf.jasperreports.json.field.expression" value="redevanceImplantation"/>
+		<fieldDescription><![CDATA[redevanceImplantation]]></fieldDescription>
+	</field>
 	<variable name="titulaire" class="java.lang.String">
 		<variableExpression><![CDATA[$F{company} != null && !$F{company}.trim().isEmpty() ? $F{company} : $F{clientName}]]></variableExpression>
 	</variable>
@@ -333,14 +337,23 @@
       com.fasterxml.jackson.databind.JsonNode n = om.readTree($F{lignesFacturation});
       if (n != null && n.isArray() && n.size() > 0) { return n.toString(); }
     }
-    if ($F{fraisDossier} == null) { return "[]"; }
-    com.fasterxml.jackson.databind.node.ObjectNode l = om.createObjectNode();
-    l.put("designation", "Frais de dossier — autorisation d’implantation de station radioélectrique");
-    if ($F{codeNatureFraisDossier} != null) { l.put("codeNature", $F{codeNatureFraisDossier}); }
-    l.put("quantite", java.math.BigDecimal.ONE);
-    l.put("prixUnitaire", $F{fraisDossier});
-    l.put("montant", $F{fraisDossier});
-    return om.createArrayNode().add(l).toString();
+    com.fasterxml.jackson.databind.node.ArrayNode a = om.createArrayNode();
+    if ($F{fraisDossier} != null) {
+      com.fasterxml.jackson.databind.node.ObjectNode l = a.addObject();
+      l.put("designation", "Frais d’étude de dossier");
+      if ($F{codeNatureFraisDossier} != null) { l.put("codeNature", $F{codeNatureFraisDossier}); }
+      l.put("quantite", java.math.BigDecimal.ONE);
+      l.put("prixUnitaire", $F{fraisDossier});
+      l.put("montant", $F{fraisDossier});
+    }
+    if ($F{redevanceImplantation} != null) {
+      com.fasterxml.jackson.databind.node.ObjectNode r = a.addObject();
+      r.put("designation", "Redevance d’implantation");
+      r.put("quantite", java.math.BigDecimal.ONE);
+      r.put("prixUnitaire", $F{redevanceImplantation});
+      r.put("montant", $F{redevanceImplantation});
+    }
+    return a.toString();
   } catch (Exception ex) { return "[]"; }
 }).get()]]></variableExpression>
 	</variable>

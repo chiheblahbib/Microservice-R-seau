@@ -35,6 +35,7 @@ import picosoft.biz.arcep.service.criteria.DemandeImplantationCriteria;
 import picosoft.biz.arcep.service.dto.DemandeImplantationDTO;
 import picosoft.biz.arcep.service.dto.DemandeImplantationInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeImplantationOutputDTO;
+import picosoft.biz.arcep.service.dto.LigneFacturationDTO;
 import picosoft.biz.arcep.service.mapper.DemandeImplantationInputMapper;
 import picosoft.biz.arcep.service.mapper.DemandeImplantationMapper;
 import picosoft.biz.arcep.service.mapper.DemandeImplantationOutputMapper;
@@ -415,26 +416,35 @@ public class DemandeImplantationService {
         }
     }
 
-    /** Montant des frais de dossier d'implantation dans le referentiel : type et cle du parametre. */
+    /**
+     * Les montants de l'annexe 1 du formulaire dans le referentiel : type et cle
+     * de chaque parametre. Frais d'etude de dossier : 100 000 FCFA par site, payables
+     * au depot. Redevance d'implantation : 500 000 FCFA, payable une seule fois a
+     * la delivrance de l'autorisation.
+     */
     private static final String TYPE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
-    private static final String CLE_FRAIS_IMPLANTATION = "IMPLANTATION";
+    private static final String TYPE_REDEVANCE = "REDEVANCE_DRRRS";
+    private static final String CLE_IMPLANTATION = "IMPLANTATION";
     private static final String DEVISE_PAR_DEFAUT = "XAF";
 
     /**
-     * Arrete le montant des frais de dossier, au DEPOT et une seule fois.
+     * Arrete les montants de l'annexe 1, au DEPOT et une seule fois : les frais
+     * d'etude de dossier et la redevance d'implantation, tels que les tient le
+     * referentiel (en XAF), comme pour chaque type de la Numerotation.
      *
-     * Le montant est celui que tient le referentiel (parametre de type
-     * FRAIS_DOSSIER_DRRRS, cle IMPLANTATION, en XAF), comme pour chaque type de
-     * la Numerotation. Il n'est pose que s'il est absent : un dossier deja depose
-     * garde le sien, faute de quoi une revision du referentiel reecrirait le prix
-     * de dossiers deja instruits, voire deja payes.
+     * Un montant n'est pose que s'il est absent : un dossier deja depose garde le
+     * sien, faute de quoi une revision du referentiel reecrirait le prix de
+     * dossiers deja instruits, voire deja payes.
      *
      * Un parametre absent ou illisible, ou un referentiel muet, ne bloque PAS le
-     * depot : le dossier part sans montant et c'est journalise (log.warn).
+     * depot : le dossier part sans ce montant et c'est journalise (log.warn).
      */
     void arreterFraisDossier(DemandeImplantationInputDTO input) {
         if (input.getFraisDossier() == null) {
-            input.setFraisDossier(fraisDossierDuReferentiel());
+            input.setFraisDossier(montantDuReferentiel(TYPE_FRAIS_DOSSIER, "Frais d'etude de dossier"));
+        }
+        if (input.getRedevanceImplantation() == null) {
+            input.setRedevanceImplantation(montantDuReferentiel(TYPE_REDEVANCE, "Redevance d'implantation"));
         }
         if (estVide(input.getDeviseFrais())) {
             input.setDeviseFrais(DEVISE_PAR_DEFAUT);
@@ -442,36 +452,37 @@ public class DemandeImplantationService {
     }
 
     /**
-     * Le montant tenu par le referentiel, ou null s'il n'y est pas, s'il est
-     * illisible ou si le referentiel ne repond pas -- chaque cas est journalise.
+     * Le montant tenu par le referentiel (type donne, cle IMPLANTATION), ou null
+     * s'il n'y est pas, s'il est illisible ou si le referentiel ne repond pas --
+     * chaque cas est journalise.
      */
-    private BigDecimal fraisDossierDuReferentiel() {
+    private BigDecimal montantDuReferentiel(String type, String poste) {
         List<ParametreDTO> lignes;
         try {
-            ParametresPage page = referentielInterface.getParametres(TYPE_FRAIS_DOSSIER, CLE_FRAIS_IMPLANTATION);
+            ParametresPage page = referentielInterface.getParametres(type, CLE_IMPLANTATION);
             lignes = (page == null || page.getContent() == null) ? List.of() : page.getContent();
         } catch (Exception e) {
-            log.warn("Frais de dossier d'implantation : referentiel injoignable (parametre {} / {}) : {}. "
-                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_IMPLANTATION, e.getMessage());
+            log.warn("{} : referentiel injoignable (parametre {} / {}) : {}. "
+                    + "Le dossier est depose sans ce montant.", poste, type, CLE_IMPLANTATION, e.getMessage());
             return null;
         }
 
         String valeur = lignes.stream()
-                .filter(p -> CLE_FRAIS_IMPLANTATION.equals(p.getCle()))
+                .filter(p -> CLE_IMPLANTATION.equals(p.getCle()))
                 .map(ParametreDTO::getValeur)
                 .filter(v -> v != null && !v.isBlank())
                 .findFirst()
                 .orElse(null);
         if (valeur == null) {
-            log.warn("Frais de dossier d'implantation absents du referentiel (parametre {} / {}). "
-                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_IMPLANTATION);
+            log.warn("{} absent(e) du referentiel (parametre {} / {}). "
+                    + "Le dossier est depose sans ce montant.", poste, type, CLE_IMPLANTATION);
             return null;
         }
 
         BigDecimal montant = montantOuNull(valeur);
         if (montant == null) {
-            log.warn("Frais de dossier d'implantation illisibles dans le referentiel (parametre {} / {}) : « {} ». "
-                    + "Le dossier est depose sans montant.", TYPE_FRAIS_DOSSIER, CLE_FRAIS_IMPLANTATION, valeur);
+            log.warn("{} illisible dans le referentiel (parametre {} / {}) : « {} ». "
+                    + "Le dossier est depose sans ce montant.", poste, type, CLE_IMPLANTATION, valeur);
         }
         return montant;
     }
@@ -591,10 +602,13 @@ public class DemandeImplantationService {
         // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
         output.setAgentDecision(currentUser.nomPourCommentaire());
         // La fiche de facturation (« Pour Validation » de l'Etude technique) et l'ordre de
-        // recette (« Pour Validation » de l'Ordre de Recette) impriment le code comptable des
-        // frais de dossier tenu par le referentiel.
+        // recette (« Pour Validation » de l'Ordre de Recette) impriment les deux postes de
+        // l'annexe 1 -- frais d'etude de dossier et redevance d'implantation -- avec leur
+        // code comptable tenu par le referentiel.
         if (produitUnDocumentDeFacturation(entity)) {
-            output.setCodeNatureFraisDossier(codeNatureFraisDossier());
+            String codeFrais = codeComptable(CLE_FRAIS_DOSSIER);
+            output.setCodeNatureFraisDossier(codeFrais);
+            output.setLignesFacturation(lignesFacturation(output, codeFrais, codeComptable(CLE_CODE_REDEVANCE)));
         }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
@@ -668,6 +682,28 @@ public class DemandeImplantationService {
      *  DRRRS, distinct du FRAIS_DOSSIER de l'ASI (meme cle que le front). */
     private static final String TYPE_CODE_COMPTABLE = "CODE_COMPTABLE";
     private static final String CLE_FRAIS_DOSSIER = "FRAIS_DOSSIER_DRRRS";
+    /** Code comptable de la redevance d'implantation (meme cle que le front). */
+    private static final String CLE_CODE_REDEVANCE = "REDEVANCE_IMPLANTATION";
+
+    /**
+     * Les postes de l'annexe 1 a facturer, dans l'ordre de l'annexe : les frais
+     * d'etude de dossier (eventuellement ajustes a l'Etude) et la redevance
+     * d'implantation. Un poste sans montant est omis ; sans aucun, null -- les
+     * modeles retombent alors sur leur ligne de frais de dossier.
+     */
+    private static List<LigneFacturationDTO> lignesFacturation(DemandeImplantationOutputDTO output,
+                                                               String codeFrais, String codeRedevance) {
+        List<LigneFacturationDTO> lignes = new ArrayList<>();
+        if (output.getFraisDossier() != null) {
+            lignes.add(new LigneFacturationDTO("Frais d’étude de dossier", codeFrais,
+                    BigDecimal.ONE, output.getFraisDossier(), output.getFraisDossier()));
+        }
+        if (output.getRedevanceImplantation() != null) {
+            lignes.add(new LigneFacturationDTO("Redevance d’implantation", codeRedevance,
+                    BigDecimal.ONE, output.getRedevanceImplantation(), output.getRedevanceImplantation()));
+        }
+        return lignes.isEmpty() ? null : lignes;
+    }
 
     /**
      * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
@@ -683,18 +719,18 @@ public class DemandeImplantationService {
     }
 
     /**
-     * Le code nature des frais de dossier, tel que le referentiel le tient ; null
-     * s'il n'y est pas ou si le referentiel ne repond pas. La decision n'en depend
-     * pas : la fiche imprime alors « — » dans la colonne Code nature.
+     * Le code nature d'un poste (cle CODE_COMPTABLE), tel que le referentiel le
+     * tient ; null s'il n'y est pas ou si le referentiel ne repond pas. La decision
+     * n'en depend pas : la fiche imprime alors « — » dans la colonne Code nature.
      */
-    private String codeNatureFraisDossier() {
+    private String codeComptable(String cle) {
         try {
-            ParametresPage page = referentielInterface.getParametres(TYPE_CODE_COMPTABLE, CLE_FRAIS_DOSSIER);
+            ParametresPage page = referentielInterface.getParametres(TYPE_CODE_COMPTABLE, cle);
             if (page == null || page.getContent() == null) {
                 return null;
             }
             return page.getContent().stream()
-                    .filter(p -> CLE_FRAIS_DOSSIER.equals(p.getCle()))
+                    .filter(p -> cle.equals(p.getCle()))
                     .map(ParametreDTO::getValeur)
                     .filter(v -> v != null && !v.isBlank())
                     .map(String::trim)
@@ -702,7 +738,7 @@ public class DemandeImplantationService {
                     .orElse(null);
         } catch (Exception e) {
             log.warn("Code comptable {} injoignable dans le referentiel : {}. "
-                    + "La fiche de facturation l'imprimera « — ».", CLE_FRAIS_DOSSIER, e.getMessage());
+                    + "La fiche de facturation l'imprimera « — ».", cle, e.getMessage());
             return null;
         }
     }

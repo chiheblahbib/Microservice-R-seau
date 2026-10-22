@@ -51,7 +51,11 @@ public class DemandeImplantationOutputDTO implements Serializable {
     /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
     private String conclusion;
 
+    /** Frais d'etude de dossier (annexe 1), arretes au depot. */
     private BigDecimal fraisDossier;
+
+    /** Redevance d'implantation (annexe 1), arretee au depot, facturee avec les frais. */
+    private BigDecimal redevanceImplantation;
 
     private String deviseFrais;
 
@@ -108,6 +112,14 @@ public class DemandeImplantationOutputDTO implements Serializable {
      * facturation et l'ordre de recette l'impriment sur la ligne des frais.
      */
     private String codeNatureFraisDossier;
+
+    /**
+     * Les lignes de la fiche de facturation et de l'ordre de recette : frais
+     * d'etude de dossier et redevance d'implantation, avec leur code comptable.
+     * Posees par le service aux memes transitions que codeNatureFraisDossier ;
+     * jamais persistees. Les modeles Jasper les impriment telles quelles.
+     */
+    private List<LigneFacturationDTO> lignesFacturation;
 
     private Long numberOfattachments;
 

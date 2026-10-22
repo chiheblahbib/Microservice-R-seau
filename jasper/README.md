@@ -518,6 +518,16 @@ dossier minimal, en trois modes, sans échec ; montants éprouvés : 50 000, 71,
 Les dossiers déjà engagés gardent la version de circuit sous laquelle ils ont démarré : fiche à
 l'Ordre de recette, sans ordre de recette.
 
+**Version à douze types (22/10/2026).** Le modèle commun nommait la demande d'après `className`
+pour les sept premiers types et retombait sur le libellé du Réseau pour tout autre : un dossier
+d'implantation s'y lisait « réseau ». `OrdreRecetteDrrrs.jrxml` connaît désormais les cinq types
+refaits sur le Réseau (Implantation, Installateur, Aéronef, Navire, Déclaratif : intitulés des
+formulaires officiels, désignation de repli des frais) et lit la nature de l'implantation sur la
+station. Le kernel ne sachant pas mettre à jour un modèle, cette version y est déclarée sous le nom
+**`OrdreRecetteDrrrsTousTypes`**, reliée aux événements `OrdreRecette<Type>` des cinq nouveaux
+types ; l'ancien `OrdreRecetteDrrrs` (id 68) reste relié aux sept premiers, pour lesquels les deux
+versions impriment le même texte (vérifié sur les huit exemples du banc, dans les trois modes).
+
 ## Modèles Implantation (Réseaux & Infrastructures, 21/10/2026)
 
 Le dossier d'implantation de station radioélectrique (`DemandeImplantation`, circuit
@@ -533,10 +543,21 @@ Réseau.
 | `FicheFacturationImplantation.jrxml` | `FicheFacturationImplantation` | l'**événement** du même nom, sur « Pour Validation » de l'Étude Technique |
 | `AttestationImplantation.jrxml` | `AttestationImplantation` | l'écran du dossier (`detail-implantation-station`), aux signatures |
 
-L'ordre de recette est l'événement `OrdreRecetteImplantation`, relié au modèle commun
-`OrdreRecetteDrrrs`. Les modèles se déclarent au kernel comme ceux du Réseau : PDF, mêmes trois
-ressources (`arcepLogo`, `RGUTJ`, `logo-arcep-1`), événements sur la classe `DemandeImplantation`.
-Type neuf, la fiche n'a pas d'ancien modèle : un seul nom, sans « Forfait ».
+L'ordre de recette est l'événement `OrdreRecetteImplantation`, relié au modèle commun dans sa
+version à douze types, `OrdreRecetteDrrrsTousTypes` (voir plus haut). Les modèles se déclarent au
+kernel comme ceux du Réseau : PDF, mêmes trois ressources (`arcepLogo`, `RGUTJ`, `logo-arcep-1`),
+événements sur la classe `DemandeImplantation`. Type neuf, la fiche n'a pas d'ancien modèle : un
+seul nom, sans « Forfait ».
+
+**Frais : les deux postes de l'annexe 1 du formulaire** (décision du 22/10/2026). Frais d'étude
+de dossier, 100 000 FCFA « payable pour chaque site lors du dépôt », et redevance d'implantation,
+500 000 FCFA « payable une seule fois lors de la délivrance de l'autorisation » : arrêtés au dépôt
+d'après le référentiel (`FRAIS_DOSSIER_DRRRS` / `IMPLANTATION` et `REDEVANCE_DRRRS` /
+`IMPLANTATION`, à créer avec ces montants), facturés ensemble sur la fiche et sur l'ordre de recette
+(600 000 FCFA). Le back pose les deux lignes (`lignesFacturation[]`, codes comptables
+`FRAIS_DOSSIER_DRRRS` et `REDEVANCE_IMPLANTATION` de `CODE_COMPTABLE`) sur `data` à l'Étude et à
+l'Ordre de recette ; sans elles, la fiche compose les mêmes deux lignes. Les frais de contrôle
+annuels de l'annexe (par station et par service) restent hors du dossier.
 
 Données propres à l'implantation (racine : `DemandeImplantationOutputDTO`) :
 
@@ -550,8 +571,8 @@ Données propres à l'implantation (racine : `DemandeImplantationOutputDTO`) :
   (établissements sensibles, zones réglementées, pylône à moins de 500 m) ;
 - les fréquences, `station.frequences[]` (`sens`, `frequenceCentraleMhz`, `bandeMhz`, `zoneServiceKm`,
   `parWatts`) : un tableau au rapport et à l'autorisation, leur nombre à la décharge ;
-- la fiche a pour ligne par défaut « Frais de dossier — autorisation d’implantation de station
-  radioélectrique » ;
+- la décharge imprime les deux postes de l'annexe 1 (la redevance « due à la délivrance de
+  l'autorisation ») ; la fiche, ses deux lignes ;
 - l'autorisation s'intitule « AUTORISATION D’IMPLANTATION DE STATION RADIOÉLECTRIQUE » ; elle est
   rangée sur la station du dossier, d'où son numéro `station.attestations[0].reference`, imprimé
   « 0045/AUT/IMPL/ARCEP/2026 ». Quand la conclusion de l'étude commence par « Avis défavorable », un
@@ -564,6 +585,7 @@ demande ; exposition du public ; incessible ; retrait possible) et la durée de 
 
 Vérifié avec JasperReports 6.21.2 sur six exemples (`exemples/implantation/`), dans les trois modes,
 sans échec ni « null » imprimé : un dossier courant et un dossier signé tiennent sur une page pour les
-quatre modèles ; avec douze fréquences, la conclusion reste avec les visas et le texte juridique avec
+quatre modèles, la fiche et l'ordre de recette du dossier signé totalisant 600 000 FCFA (« six cent
+mille francs CFA ») ; avec douze fréquences, la conclusion reste avec les visas et le texte juridique avec
 les signatures ; un dossier sans station imprime « — » partout. Générés par
 `python outils/gen_implantation.py`.

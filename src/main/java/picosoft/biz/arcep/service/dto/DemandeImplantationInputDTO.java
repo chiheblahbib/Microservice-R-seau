@@ -56,6 +56,9 @@ public class DemandeImplantationInputDTO implements Serializable {
      */
     private BigDecimal fraisDossier;
 
+    /** Arretee par le service au depot, d'apres le referentiel ; jamais ajustee. */
+    private BigDecimal redevanceImplantation;
+
     private String deviseFrais;
 
     private String commentaireFrais;

@@ -9,7 +9,8 @@
  "statutDossier": "soumis",
  "typeDossier": "COMMERCE",
  "conclusion": null,
- "fraisDossier": 250000,
+ "fraisDossier": 100000,
+ "redevanceImplantation": 500000,
  "deviseFrais": "XAF",
  "commentaireFrais": null,
  "client": {
