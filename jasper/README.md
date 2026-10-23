@@ -38,6 +38,12 @@ Sur ARCEP-DEV, les trois premiers modèles sont déclarés sous les id 33, 34 et
 est celui de ce dossier, recopié le 30/09/2026. `FicheFacturationReseau` y est déclaré
 depuis le 01/10/2026, avec les mêmes ressources.
 
+Les modèles des cinq types refaits sur le Réseau (Implantation, Installateurs, Aéronef, Navire,
+Déclaratif), l'ordre de recette `OrdreRecetteDrrrsTousTypes` et les quatre modèles du registre
+de numérotation restent à déclarer (23/10/2026). La séance est préparée dans `../kernel/A-FAIRE.md` :
+le script `../kernel/configuration.js` crée modèles, images, événements, paramètres et rôles,
+étape par étape.
+
 ## Données attendues
 
 La racine du JSON est le dossier : `DemandeReseauOutputDTO`, tel que le moteur le pose dans la
