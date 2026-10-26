@@ -74,9 +74,9 @@
   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   L'annexe du formulaire (page 7) tarife douze categories d'activites. Decisions du
   22/10/2026 : la categorie se choisit au formulaire (exigee a la soumission), et l'on facture
-  tous les montants FIXES de sa ligne -- frais d'instruction de dossier, contrepartie
+  tous les montants FIXES de sa ligne (frais d'instruction de dossier, contrepartie
   financiere pour l'attribution de la declaration, premiere annuite de la redevance annuelle
-  quand l'annexe en fixe le montant --, ensemble, sur la fiche de facturation et l'ordre de
+  quand l'annexe en fixe le montant), ensemble, sur la fiche de facturation et l'ordre de
   recette (lignesFacturation sur data). Les contributions en pourcentage du chiffre
   d'affaires restent hors dossier. Les montants sont tenus par le referentiel
   (FRAIS_DOSSIER_DRRRS, CONTREPARTIE_DRRRS et REDEVANCE_DRRRS, cle DECLARATIF_<categorie>, en
