@@ -58,6 +58,9 @@ relancer après toute modification du script.
      `can_access_menu_drrrs_sva` (menu « Déclaration activités »).
    - Les rôles `<type>_can_create/edit/read_<type>` des cinq types sont exigés par leurs contrôleurs :
      sans eux, un dépôt ou l'ouverture d'un dossier répond 403.
+   - Le 26/10, ces 15 rôles manquaient. `roles-keycloak.json` les crée en une seule fois dans la
+     console Keycloak, par « Partial import » (Realm settings, menu Action) : cocher « Client roles »
+     et, si une ressource existe déjà, « Skip ».
 
 ### Matériel
 

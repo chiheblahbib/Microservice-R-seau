@@ -1,0 +1,23 @@
+{
+  "roles": {
+    "client": {
+      "kernelClient": [
+        { "name": "implantation_can_create_implantation", "description": "DRRRS - deposer une demande d'implantation de station", "composite": false, "clientRole": true },
+        { "name": "implantation_can_edit_implantation", "description": "DRRRS - traiter une demande d'implantation de station", "composite": false, "clientRole": true },
+        { "name": "implantation_can_read_implantation", "description": "DRRRS - consulter une demande d'implantation de station", "composite": false, "clientRole": true },
+        { "name": "installateur_can_create_installateur", "description": "DRRRS - deposer une demande d'installateur ou de distributeur", "composite": false, "clientRole": true },
+        { "name": "installateur_can_edit_installateur", "description": "DRRRS - traiter une demande d'installateur ou de distributeur", "composite": false, "clientRole": true },
+        { "name": "installateur_can_read_installateur", "description": "DRRRS - consulter une demande d'installateur ou de distributeur", "composite": false, "clientRole": true },
+        { "name": "aeronef_can_create_aeronef", "description": "DRRRS - deposer une demande de station a bord d'un aeronef", "composite": false, "clientRole": true },
+        { "name": "aeronef_can_edit_aeronef", "description": "DRRRS - traiter une demande de station a bord d'un aeronef", "composite": false, "clientRole": true },
+        { "name": "aeronef_can_read_aeronef", "description": "DRRRS - consulter une demande de station a bord d'un aeronef", "composite": false, "clientRole": true },
+        { "name": "navire_can_create_navire", "description": "DRRRS - deposer une demande de station a bord d'un navire", "composite": false, "clientRole": true },
+        { "name": "navire_can_edit_navire", "description": "DRRRS - traiter une demande de station a bord d'un navire", "composite": false, "clientRole": true },
+        { "name": "navire_can_read_navire", "description": "DRRRS - consulter une demande de station a bord d'un navire", "composite": false, "clientRole": true },
+        { "name": "declaratif_can_create_declaratif", "description": "DRRRS - deposer une declaration d'activites (regime declaratif)", "composite": false, "clientRole": true },
+        { "name": "declaratif_can_edit_declaratif", "description": "DRRRS - traiter une declaration d'activites (regime declaratif)", "composite": false, "clientRole": true },
+        { "name": "declaratif_can_read_declaratif", "description": "DRRRS - consulter une declaration d'activites (regime declaratif)", "composite": false, "clientRole": true }
+      ]
+    }
+  }
+}
