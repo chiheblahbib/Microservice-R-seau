@@ -357,4 +357,20 @@ await scenario('classe Declaratif deja presente, nue (ancien initClass)', { decl
   console.log('OK  sans jeton : arret avant toute lecture');
 }
 
+// Jeton garde dans le stockage de la page, sans cookie (front du kernel) : il est trouve.
+{
+  const s = etatInitial();
+  const kcfg = charger(s);
+  globalThis.document = { cookie: 'langue=fr' };
+  globalThis.localStorage = { length: 2, key: i => ['langue', 'jwt'][i],
+    getItem: k => (k === 'jwt' ? '"eyJhbGciOi.eyJzdWIi.c2lnbmF0dXJl"' : 'fr') };
+  try {
+    const t = await silencieux(() => kcfg.inventaire());
+    assert.match(t, /INVENTAIRE/);
+  } finally {
+    delete globalThis.localStorage;
+  }
+  console.log('OK  jeton du stockage de la page : inventaire lu sans cookie');
+}
+
 if (process.argv.includes('--journal')) { console.log(journal.join('\n\n')); }

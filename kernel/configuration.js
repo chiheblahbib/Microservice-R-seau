@@ -185,9 +185,28 @@
 
   // ------------------------------------------------------------------ acces
 
-  function entetes(json) {
+  /**
+   * Le jeton de la session ouverte dans la page : le cookie `token` du front DRRRS, sinon un jeton
+   * (JWT) garde dans le stockage de la page, comme peut le faire le front du kernel. Il ne quitte
+   * jamais la page : il n'accompagne que les appels au kernel et au referentiel.
+   */
+  function jetonDeLaPage() {
     var m = String(document.cookie || '').match(/(?:^|;\s*)token=([^;]*)/);
-    var jeton = m ? decodeURIComponent(m[1]) : '';
+    if (m && m[1]) { return decodeURIComponent(m[1]); }
+    var stockages = [];
+    try { if (window.localStorage) { stockages.push(window.localStorage); } } catch (e) { /* stockage refuse */ }
+    try { if (window.sessionStorage) { stockages.push(window.sessionStorage); } } catch (e) { /* stockage refuse */ }
+    for (var s = 0; s < stockages.length; s++) {
+      for (var i = 0; i < stockages[s].length; i++) {
+        var brut = String(stockages[s].getItem(stockages[s].key(i)) || '').replace(/^"|"$/g, '').replace(/^Bearer\s+/, '');
+        if (/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(brut)) { return 'Bearer ' + brut; }
+      }
+    }
+    return '';
+  }
+
+  function entetes(json) {
+    var jeton = jetonDeLaPage();
     if (!jeton) { throw new Error('Aucun jeton : se connecter dans cette page avant de lancer le script.'); }
     var h = { Authorization: jeton.indexOf('Bearer') === 0 ? jeton : 'Bearer ' + jeton, Application: 'kernel' };
     if (json) { h['Content-Type'] = 'application/json'; }
