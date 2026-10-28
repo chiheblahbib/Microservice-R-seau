@@ -15,6 +15,7 @@ import picosoft.biz.arcep.domain.shared.Client;
 import javax.persistence.*;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -115,6 +116,26 @@ public class DemandeReseau extends Auditable implements Serializable {
      */
     @Column(name = "conclusion", length = 4000)
     private String conclusion;
+
+    // ---------------------------- paiement ------------------------------
+
+    /**
+     * La preuve de paiement des frais, inseree par la DRRRS a « Insertion de la Preuve
+     * de Paiement » (rapport d'etude ARCEP, processus Infrastructure et Reseau) : la
+     * reference et la date du reglement, son mode, et l'uuid de la piece deposee au
+     * kernel. Le dossier ne part au visa du SE1 qu'avec la reference, la date et la piece.
+     */
+    @Column(name = "reference_paiement")
+    private String referencePaiement;
+
+    @Column(name = "date_paiement")
+    private LocalDate datePaiement;
+
+    @Column(name = "mode_paiement")
+    private String modePaiement;
+
+    @Column(name = "preuve_paiement_uuid")
+    private String preuvePaiementUuid;
 
     // ---------------------------- rubrique 9 ----------------------------
 

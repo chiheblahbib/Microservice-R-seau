@@ -609,6 +609,9 @@ public class DemandeReseauService {
         }
 
         demandeReseauInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
+            exigerPreuvePaiement(entity);
+        }
         entity = demandeReseauRepository.save(entity);
 
         DemandeReseauOutputDTO output = demandeReseauOutputMapper.toDto(entity);
@@ -681,7 +684,42 @@ public class DemandeReseauService {
         return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey());
     }
 
-    /** Cle de la tache « Établir l'Ordre de Recette » dans processReseau.bpmn20.xml. */
+    /** Cle de la tache « Insertion de la Preuve de Paiement » dans processReseau.bpmn20.xml. */
+    private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
+
+    /** Vrai si la tache active du dossier est celle-ci. */
+    private boolean aLaTache(DemandeReseau entity, String cle) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && cle.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * La DRRRS ne transmet au visa du SE1 qu'un dossier paye : la reference et la date
+     * du reglement, et la piece deposee au kernel (son uuid). Seule decision de la tache,
+     * « Transmettre pour Visa » : le controle porte donc sur toute soumission.
+     */
+    private void exigerPreuvePaiement(DemandeReseau entity) {
+        List<String> manques = new ArrayList<>();
+        if (estVide(entity.getReferencePaiement())) {
+            manques.add("la reference du paiement");
+        }
+        if (entity.getDatePaiement() == null) {
+            manques.add("la date du paiement");
+        }
+        if (estVide(entity.getPreuvePaiementUuid())) {
+            manques.add("la piece justificative du paiement");
+        }
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Preuve de paiement incomplete : " + String.join(", ", manques),
+                    ReseauErrors.CLASS, ReseauErrors.PREUVE_PAIEMENT_MANQUANTE);
+        }
+    }
+
+    /** Cle de la tache « Demande de Preuve de Paiement » (l'ancien « Établir l'Ordre de Recette »). */
     private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
 
     /** Code comptable des frais de dossier DRRRS dans le referentiel : un seul code pour tous les types
@@ -693,8 +731,9 @@ public class DemandeReseauService {
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
 
     /**
-     * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
-     * (l'ordre de recette, etabli par la Comptabilite) : les deux impriment le code comptable.
+     * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a la Demande de
+     * Preuve de Paiement (l'ordre de recette, ou devis, etabli par la DRRRS) : les deux
+     * impriment le code comptable.
      */
     private boolean produitUnDocumentDeFacturation(DemandeReseau entity) {
         if (entity.getWfProcessID() == null) {
