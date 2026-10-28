@@ -96,9 +96,6 @@ public class DemandeInstallateurDTO implements Serializable {
 
     private String autresLocalites;
 
-    /** Les localites posees sur la carte, en JSON (voir DemandeInstallateur). */
-    private String localitesCarte;
-
     private String agences;
 
     // ---------------- rubrique 9
