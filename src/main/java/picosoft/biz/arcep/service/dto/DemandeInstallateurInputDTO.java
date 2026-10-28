@@ -112,6 +112,9 @@ public class DemandeInstallateurInputDTO implements Serializable {
     /** Rubrique 7-2 : l'outillage professionnel. */
     private List<OutillageDeclareDTO> outillages;
 
+    /** Rubrique 7-1 : l'identification des vehicules affectes a l'activite. */
+    private List<VehiculeAffecteDTO> vehiculesAffectes;
+
     /**
      * Le rapport d'instruction. Renseigne par l'ARCEP, jamais par le
      * demandeur -- voir RapportTechnique.

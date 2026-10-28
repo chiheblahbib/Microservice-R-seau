@@ -948,6 +948,9 @@ public class DemandeInstallateurService {
         if (entity.getOutillages() != null) {
             entity.getOutillages().forEach(o -> o.setDemandeInstallateur(entity));
         }
+        if (entity.getVehiculesAffectes() != null) {
+            entity.getVehiculesAffectes().forEach(v -> v.setDemandeInstallateur(entity));
+        }
         if (entity.getQualites() != null) {
             entity.getQualites().forEach(e -> e.setDemandeInstallateur(entity));
         }

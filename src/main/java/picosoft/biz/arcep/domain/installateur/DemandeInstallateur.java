@@ -188,11 +188,10 @@ public class DemandeInstallateur extends Auditable implements Serializable {
     // ---------------------------- rubrique 7 ----------------------------
 
     /**
-     * Les vehicules affectes a l'activite, rubrique 7-1.
-     *
-     * Texte libre : le formulaire ouvre « 7-1 VEHICULE » sans colonnes ni
-     * cases. Une table aurait impose une structure -- marque, immatriculation,
-     * annee -- que rien ne demande.
+     * Les vehicules affectes a l'activite, rubrique 7-1, en texte : le resume
+     * de `vehiculesAffectes` (une ligne par vehicule), que les modeles Jasper
+     * impriment. Un dossier saisi avant l'identification des vehicules n'a que
+     * ce texte.
      */
     @Column(name = "vehicules", columnDefinition = "text")
     private String vehicules;
@@ -317,6 +316,11 @@ public class DemandeInstallateur extends Auditable implements Serializable {
     @OneToMany(mappedBy = "demandeInstallateur", fetch = FetchType.LAZY,
                cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
     private List<OutillageDeclare> outillages;
+
+    /** Rubrique 7-1 : l'identification des vehicules affectes a l'activite. */
+    @OneToMany(mappedBy = "demandeInstallateur", fetch = FetchType.LAZY,
+               cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, orphanRemoval = true)
+    private List<VehiculeAffecte> vehiculesAffectes;
 
     /**
      * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
