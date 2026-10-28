@@ -206,6 +206,15 @@ public class DemandeInstallateur extends Auditable implements Serializable {
     @Column(name = "autres_localites")
     private String autresLocalites;
 
+    /**
+     * Les localites de la zone telles que posees sur la carte du formulaire, en
+     * JSON : [{"nom":"Port-Gentil","lat":-0.71,"lon":8.78}]. autres_localites en
+     * reste la forme lisible (les noms, separes par des virgules), celle que les
+     * modeles Jasper impriment ; cette colonne ne sert qu'a replacer les points.
+     */
+    @Column(name = "localites_carte", columnDefinition = "text")
+    private String localitesCarte;
+
     /** Liste et adresses des agences assurant un service permanent local. */
     @Column(name = "agences", columnDefinition = "text")
     private String agences;
