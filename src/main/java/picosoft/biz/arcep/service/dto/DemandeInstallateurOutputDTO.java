@@ -9,6 +9,7 @@ import picosoft.biz.arcep.domain.installateur.enumeration.*;
 import picosoft.biz.arcep.domain.installateur.enumeration.EtendueActivite;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -53,6 +54,12 @@ public class DemandeInstallateurOutputDTO implements Serializable {
 
     /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
     private String conclusion;
+
+    /** Preuve de paiement, saisie a « Insertion de la Preuve de Paiement ». */
+    private String referencePaiement;
+    private LocalDate datePaiement;
+    private String modePaiement;
+    private String preuvePaiementUuid;
 
     // ---------------- identite de l'entreprise : ce que `client` ne porte pas
     private String formeJuridique;

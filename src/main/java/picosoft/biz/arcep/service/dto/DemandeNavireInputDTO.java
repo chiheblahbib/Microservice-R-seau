@@ -8,6 +8,7 @@ import picosoft.biz.arcep.domain.navire.enumeration.*;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -90,6 +91,12 @@ public class DemandeNavireInputDTO implements Serializable {
 
     /** Conclusion de l'Etude Technique, envoyee avec « Pour Validation ». */
     private String conclusion;
+
+    /** Preuve de paiement, saisie a « Insertion de la Preuve de Paiement ». */
+    private String referencePaiement;
+    private LocalDate datePaiement;
+    private String modePaiement;
+    private String preuvePaiementUuid;
 
     /**
      * Arretes par le service au depot, d'apres le referentiel ; l'agent habilite

@@ -590,6 +590,9 @@ public class DemandeImplantationService {
         }
 
         demandeImplantationInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
+            exigerPreuvePaiement(entity);
+        }
         entity = demandeImplantationRepository.save(entity);
 
         DemandeImplantationOutputDTO output = demandeImplantationOutputMapper.toDto(entity);
@@ -670,6 +673,41 @@ public class DemandeImplantationService {
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
         return tache == null || TACHE_SAISIE.equals(tache.getTaskDefinitionKey())
                 || TACHE_DEPOT_WEB.equals(tache.getTaskDefinitionKey());
+    }
+
+    /** Cle de la tache « Insertion de la Preuve de Paiement » dans le circuit. */
+    private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
+
+    /** Vrai si la tache active du dossier est celle-ci. */
+    private boolean aLaTache(DemandeImplantation entity, String cle) {
+        if (entity.getWfProcessID() == null) {
+            return false;
+        }
+        org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
+        return tache != null && cle.equals(tache.getTaskDefinitionKey());
+    }
+
+    /**
+     * La DRRRS ne transmet au visa du SE1 qu'un dossier paye : la reference et la date
+     * du reglement, et la piece deposee au kernel (son uuid). Seule decision de la tache,
+     * « Transmettre pour Visa » : le controle porte donc sur toute soumission.
+     */
+    private void exigerPreuvePaiement(DemandeImplantation entity) {
+        List<String> manques = new ArrayList<>();
+        if (estVide(entity.getReferencePaiement())) {
+            manques.add("la reference du paiement");
+        }
+        if (entity.getDatePaiement() == null) {
+            manques.add("la date du paiement");
+        }
+        if (estVide(entity.getPreuvePaiementUuid())) {
+            manques.add("la piece justificative du paiement");
+        }
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Preuve de paiement incomplete : " + String.join(", ", manques),
+                    ImplantationErrors.CLASS, ImplantationErrors.PREUVE_PAIEMENT_MANQUANTE);
+        }
     }
 
     /** Cle de la tache « Établir l'Ordre de Recette » dans processImplantation.bpmn20.xml. */

@@ -1,176 +1,84 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   ============================================================================================
-  processIspc - demande d'attribution d'un code ISPC (code de point semaphore international)
+  processIspc - Processus d'attribution de code ISPC
   ============================================================================================
-  TRANSPOSE DE processIspc, lui-meme transpose de processReseau (v27, identique a la version
-  deployee, seule version du circuit DRRRS menee jusqu'a la cloture). Memes taches, memes ids
-  de taches, de flux et de passerelles, memes groupes, memes lecteurs (candidateUsers), memes
-  echeances, memes decisions et proprietes de boutons, memes etats et meme diagramme. Ne
-  changent que :
-      * l'id du process (processIspc, egal au fw_process de la classe ACL DemandeIspc),
-        les ids du debut et de la fin (Start_ispc, End_ispc) ;
-      * les sections de la map `components` (voir SECTIONS) ;
-      * les evenements propres au type : DepotIspcNotif, NumeriserIspcNotif, DechargeIspc,
-        RapportTechniqueIspc, FicheFacturationIspc ;
-      * l'expression d'attestation : attestationService.createAttestationForIspc(data).
-  Toute correction du circuit Reseau (ou ISPC) est a reporter ici, et inversement.
+  CIRCUIT DU RAPPORT D'ETUDE ARCEP (RAPPORT-1905, page 14, « Processus Infrastructure et
+  Reseau »), applique a ce type le 29/10/2026 comme a processReseau le 28/10 :
+      Secretariat (saisie, numerisation, decharge) -> Presidence (annoter) -> Secretaire
+      Executif (annoter, orienter) -> Secretaire Executif Adjoint 1 (annoter pour la DRRRS)
+      -> Directeur DRRRS (analyser, affecter) -> Service de la Numérotation (traiter)
+      -> Directeur DRRRS (valider) -> Direction des Marches -> Direction Juridique
+      -> Directeur DRRRS (devis, demande puis insertion de la preuve de paiement)
+      -> visa du SE1 -> visa du SE -> signature du President -> Secretariat (classer).
+  Genere par gen_circuit.py depuis l'ancien circuit : nom du process, sections de chaque
+  etape, creation de l'autorisation et suffixe des evenements (Ispc) en sont repris.
+  Les dossiers engages avant continuent sur leur version.
 
-  A DEPLOYER EN XML DIRECT. Ne pas passer par "Import Process" du Modeler : l'import
-  supprime les blocs <flowable:properties> (ordre / color / icon / decisionMessageConfirmation)
-  et <flowable:inputOutput>, mesure avec BpmnJsonConverter 6.7.2.
+  Groupes (tous au PREMIER NIVEAU de Keycloak, sinon le kernel ne les traduit pas en
+  identifiant et personne n'a la main) : Reception (Secretariat), Presidence, « Secretaire
+  Executif », « Secretaire Executif Adjoint 1 », DirectionDRRRS, ServiceNumerotation,
+  DirectionMarches, DirectionJuridique.
 
-  CONVENTIONS REPRODUITES DEPUIS LES CIRCUITS DEPLOYES
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  [1] Les conditions testent l'ID DU FLUX QUI LES PORTE, jamais son libelle :
-          ${Decision == 'Flow_xxx'}
-      getGatewayDecision renvoie au front 'id' (l'id du flux) et 'decision' (son name,
-      pour le texte du bouton). C'est l'id qui revient dans la variable Decision.
-
-  [2] Les flux nommes 'sys_...' sont EXCLUS de la liste des decisions
-      (WorkflowService:200). C'est ainsi qu'on cache une branche automatique.
-
-      Ce circuit n'a pas d'aiguillage pilote par la donnee. L'ancien gabarit ISPC
-      testait encore data.statutDossier (Gw_frais, ordre de recette requis ?) et
-      data.typeDossier (Gw_signataire, quel signataire ?) : les deux passerelles sont
-      retirees, comme dans la v22 du Reseau. « Soumettre » mene toujours a l'ordre de
-      recette, « Pour Signature » toujours au President.
-
-      Attention : mettre 'sys_' sur TOUTES les sorties d'une gateway rend muette la
-      tache qui la precede ~~ getGatewayDecision renvoie alors une liste vide et le
-      dossier se bloque, sans erreur.
-
-  [3] Les sorties uniques de userTask ne portent PAS de condition : sur une sortie
-      unique elle n'apporte aucun routage et transforme un Decision null en
-      FlowableException au premier submit.
-
-  LE CIRCUIT
-  ~~~~~~~~~~
-  Debut -> (depot web : « Depot depuis le web », aux mains du deposant) -> Saisie et
-  etude de completude (Reception) -> Controle et Numerotation (Numerotation, P3D) ->
-  Orientation (Chef Centre, P2D) -> Etude technique (Service Technique) -> Validation
-  du rapport (Chef Centre) -> Ordre de recette (Comptabilite) -> Validation de l'ordre
-  (Chef Centre) -> Signature du President du Conseil de Regulation (Direction Commerce)
-  -> Signature du Dossier (Chef Centre) -> Cloture.
-
-  Chaque controle peut renvoyer le dossier a l'etape precedente « Pour Vérification »
-  (« Retourner » pour la Reception vers le deposant web), a gauche (ordre 0, orange) ;
-  l'action qui fait avancer le dossier est a droite (ordre 1, verte).
-
-  Etats poses par le circuit (data.setState, reportes sur l'entite par le service) :
-  « En attente » (depot), « En cours » (des l'Orientation), « À vérifier » (sur chaque
-  retour, sauf « Retourner » de l'Etude), « Clôturé » (fin). « Brouillon » vient de la
-  declaration de la classe au kernel, pas du circuit.
-
-  FRAIS DE DOSSIER
-  ~~~~~~~~~~~~~~~~
-  Le formulaire ISPC n'a pas d'annexe tarifaire : le montant des frais de dossier est
-  tenu par le referentiel (parametre de type FRAIS_DOSSIER_DRRRS, cle ISPC, en XAF).
-  DemandeIspcService l'arrete une seule fois, au depot ; si le parametre manque, le
-  dossier est depose sans montant et le service le journalise. L'ordre de recette est
-  systematique, comme au Reseau. L'ancien forfait de 200 000 FCFA, que le formulaire ne
-  porte pas, et la passerelle Gw_frais sont retires.
-
-  DOCUMENTS ET NOTIFICATIONS
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~
-  Un modele de document par type, produit par l'evenement kernel du meme nom (classe
-  DemandeIspc) et range dans jrxml-events :
-      * DechargeIspc, sur « Accepter » de la Numerotation ;
-      * RapportTechniqueIspc, sur « Pour Validation » de l'Etude technique ;
-      * FicheFacturationIspc, sur « Pour Validation » de l'Etude technique ;
-      * OrdreRecetteIspc, sur « Pour Validation » de l'Ordre de recette.
-  Notifications au debut des etapes : DepotIspcNotif, NumeriserIspcNotif, puis les alias
-  generiques du Reseau (OrientationDossierNotif, EducationDossierNotif,
-  ValidationDossierNotif, ComptabilisationDossierNotif, SignaturePresidenceNotif,
-  SignatureDossierNotif), une ligne par alias a declarer au kernel pour la classe
-  DemandeIspc. Un evenement non declare est seulement journalise (createEvent) : le
-  circuit continue sans lui.
-
-  L'attribution delivree porte sur le code ISPC attribue (codeIspcAttribue, saisi a
-  l'Etude technique) : une seule Attestation, rattachee au dossier, creee au passage de
-  « Pour Signature ».
-
-  SECTIONS (map `components`, lue par le front)
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-      * SectionDemandeur      : le titulaire et la personne a contacter (rubriques 1
-                                a 5) ;
-      * SectionDemande        : les donnees propres a la demande ISPC ~~ fonctions dans
-                                le reseau, point semaphore local, lieu MPT en projet,
-                                point semaphore distant (rubriques 6 a 13) ;
-      * SectionPostAttachment : les pieces declarees par le deposant ;
-      * SectionAttachment     : les pieces du dossier (numerisees) ;
-      * DemandeComplement     : la demande de complement ;
-      * ActiveSection         : les sections ouvertes par defaut.
-  La matrice READ / WRITE est celle du Reseau, SectionDemande tenant la place de ses
-  sections de donnees.
-
-  TYPAGE DE statutDossier ET typeDossier
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  Les deux sont des String poses par le front, jamais des enumerations. Ce circuit ne
-  les teste plus : le formulaire ISPC peut continuer d'envoyer 'soumis' et 'COMMERCE'
-  sans effet sur le routage.
-
-  A CONFIRMER AVEC LE METIER
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~
-  Les etapes ci-dessous sont celles du Reseau ; elles n'ont PAS ete validees pour
-  l'attribution de code ISPC :
-      * la suite Saisie -> Numerotation -> Orientation -> Etude technique ->
-      Validation du rapport -> Ordre de recette -> Validation de l'ordre ;
-      * le signataire final : le formulaire s'adresse a M. le President du Conseil de
-      Regulation. Tout dossier passe donc par sa signature, puis revient au Chef
-      Centre qui le confirme et le cloture ;
-      * les frais de dossier sont dus dans TOUS LES CAS, au montant tenu par le
-      referentiel.
-
-  SYNCHRONISATION AVEC LE KERNEL : au demarrage, drrrs-back redeploie les process de ce
-  dossier s'ils different du dernier « SpringBootAutoDeployment ». Un fichier en retard
-  efface une version deployee depuis l'editeur BPM du kernel (vu le 28/09/2026 sur
-  processReseau, v23). Avant de modifier ce fichier ou de redemarrer apres une
-  intervention de l'admin, relire la derniere version deployee.
+  A DEPLOYER EN XML DIRECT (pas d'« Import Process » du Modeler, qui supprime
+  <flowable:properties> et <flowable:inputOutput>). Conventions : les conditions testent
+  l'id du flux qui les porte ; les sorties uniques de userTask n'ont pas de condition.
+  Avant de modifier ce fichier ou de redemarrer apres une intervention de l'admin kernel,
+  relire la derniere version deployee.
   ============================================================================================
 -->
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:flowable="http://flowable.org/bpmn" targetNamespace="http://flowable.org/test">
   <collaboration id="Collaboration_processIspc">
-    <participant id="pool_processIspc" name="Processus d&#39;attribution de code ISPC" processRef="processIspc" />
+    <participant id="pool_processIspc" name="Processus d'attribution de code ISPC" processRef="processIspc" />
   </collaboration>
-  <process id="processIspc" name="Processus d&#39;attribution de code ISPC" isExecutable="true">
+  <process id="processIspc" name="Processus d'attribution de code ISPC" isExecutable="true">
     <laneSet id="laneSet_processIspc">
-      <lane id="lane_reception" name="Réception">
+      <lane id="lane_secretariat" name="Demandeur / Secrétariat">
         <flowNodeRef>Start_ispc</flowNodeRef>
-        <flowNodeRef>Task_saisie</flowNodeRef>
         <flowNodeRef>Gw_debut</flowNodeRef>
         <flowNodeRef>Task_depot_web</flowNodeRef>
+        <flowNodeRef>Task_saisie</flowNodeRef>
         <flowNodeRef>Gw_retour_saisie</flowNodeRef>
-      </lane>
-      <lane id="lane_numerotation" name="Numérotation">
-        <flowNodeRef>Task_numerotation</flowNodeRef>
-        <flowNodeRef>Gw_retour_numerotation</flowNodeRef>
-      </lane>
-      <lane id="lane_chefcentre" name="Chef Centre">
-        <flowNodeRef>Task_orientation</flowNodeRef>
-        <flowNodeRef>Gw_retour_orientation</flowNodeRef>
-        <flowNodeRef>Task_validation_rapport</flowNodeRef>
-        <flowNodeRef>Gw_retour_validation</flowNodeRef>
-        <flowNodeRef>Gw_retour_ordre</flowNodeRef>
-        <flowNodeRef>Task_validation_ordre</flowNodeRef>
-        <flowNodeRef>Task_signature_chef</flowNodeRef>
+        <flowNodeRef>Task_classement</flowNodeRef>
         <flowNodeRef>End_ispc</flowNodeRef>
       </lane>
-      <lane id="lane_technique" name="Service Technique">
+      <lane id="lane_presidence" name="Présidence">
+        <flowNodeRef>Task_annotation_presidence</flowNodeRef>
+        <flowNodeRef>Task_signature_presidence</flowNodeRef>
+      </lane>
+      <lane id="lane_se" name="Secrétariat Exécutif">
+        <flowNodeRef>Task_annotation_se</flowNodeRef>
+        <flowNodeRef>Task_visa_se</flowNodeRef>
+        <flowNodeRef>Gw_visa_se</flowNodeRef>
+      </lane>
+      <lane id="lane_se1" name="Secrétariat Exécutif Adjoint 1">
+        <flowNodeRef>Task_annotation_se1</flowNodeRef>
+        <flowNodeRef>Task_visa_se1</flowNodeRef>
+        <flowNodeRef>Gw_visa_se1</flowNodeRef>
+      </lane>
+      <lane id="lane_drrrs" name="Direction DRRRS">
+        <flowNodeRef>Task_analyse</flowNodeRef>
+        <flowNodeRef>Task_validation_traitement</flowNodeRef>
+        <flowNodeRef>Gw_validation_traitement</flowNodeRef>
+        <flowNodeRef>Task_ordre_recette</flowNodeRef>
+        <flowNodeRef>Task_preuve_paiement</flowNodeRef>
+      </lane>
+      <lane id="lane_service" name="Service de la Numérotation">
         <flowNodeRef>Task_etude</flowNodeRef>
         <flowNodeRef>Gw_retour_etude</flowNodeRef>
       </lane>
-      <lane id="lane_comptabilite" name="Comptabilité">
-        <flowNodeRef>Task_ordre_recette</flowNodeRef>
+      <lane id="lane_dm" name="Direction des Marchés">
+        <flowNodeRef>Task_validation_dm</flowNodeRef>
+        <flowNodeRef>Gw_validation_dm</flowNodeRef>
       </lane>
-      <lane id="lane_commerce" name="Direction Commerce">
-        <flowNodeRef>Task_signature_presidence</flowNodeRef>
+      <lane id="lane_dj" name="Direction Juridique">
+        <flowNodeRef>Task_validation_dj</flowNodeRef>
+        <flowNodeRef>Gw_validation_dj</flowNodeRef>
       </lane>
     </laneSet>
     <startEvent id="Start_ispc" name="Début" />
-    <!-- Comme processAsi : un dossier deposé depuis le web (data.web) passe d'abord par
-         « Dépôt depuis le web », aux mains du déposant, qui le soumet à la Réception ;
-         un dossier déposé au guichet va directement à la saisie. -->
+    <!-- Comme processAsi : un dossier depose depuis le web (data.web) passe d'abord par « Depot depuis le web »,
+         aux mains du deposant, qui le soumet au Secretariat ; un dossier depose au guichet va directement a la saisie. -->
     <exclusiveGateway id="Gw_debut" />
     <userTask id="Task_depot_web" name="Dépôt depuis le web" flowable:assignee="Demandeur" flowable:candidateGroups="${initiator}" flowable:formFieldValidation="true">
       <extensionElements>
@@ -186,8 +94,10 @@
         </flowable:inputOutput>
       </extensionElements>
     </userTask>
-    <exclusiveGateway id="Gw_retour_saisie" />
-    <userTask id="Task_saisie" name="Saisie &#38; Étude Complétude Dossier" flowable:assignee="Réception" flowable:candidateUsers="${initiator}" flowable:candidateGroups="Reception" flowable:formFieldValidation="true">
+    <!-- « Deposer la Demande » du rapport : le Secretariat (groupe Reception) saisit le dossier, controle sa
+         completude et numerise les pieces ; l'ancienne etape Numerotation n'existe plus. La decharge part
+         quand il transmet le dossier a la Presidence (Flow_soumettre). -->
+    <userTask id="Task_saisie" name="Saisie &amp; Étude Complétude Dossier" flowable:assignee="Secrétariat" flowable:candidateUsers="${initiator}" flowable:candidateGroups="Reception" flowable:formFieldValidation="true">
       <extensionElements>
         <flowable:executionListener expression="${data.state == null ? data.setState('En attente') : null}" event="start" />
         <flowable:executionListener expression="${createEvent._execute(execution,'DepotIspcNotif')}" event="start" />
@@ -204,31 +114,62 @@
         </flowable:inputOutput>
       </extensionElements>
     </userTask>
-    <!-- Regle DRRRS (ecart voulu avec ASI) : la Numerotation CONSULTE le dossier, sans le
-         modifier ; elle numerise les pieces, puis accepte ou renvoie « Pour Vérification ».
-         Etat : « En attente » (depot, onglet « À numériser ») ou « À vérifier » (renvoye par
-         le Chef Centre, onglet « Retournés pour vérification »), comme dans processAsi. -->
-    <userTask id="Task_numerotation" name="Contrôle &#38; Numérotation du Dossier" flowable:assignee="Service Numérotation" flowable:candidateUsers="Reception,${initiator}" flowable:candidateGroups="Numerotation" flowable:dueDate="P3D" flowable:formFieldValidation="true">
+    <exclusiveGateway id="Gw_retour_saisie" />
+    <!-- LES TROIS ANNOTATIONS du rapport (Presidence, Secretariat Executif, Secretaire Executif Adjoint 1),
+         gardees telles que le schema les montre (decision du 28/10/2026). L'annotation est le commentaire
+         saisi avec la decision ; chaque etape n'a qu'une sortie, sans retour. -->
+    <userTask id="Task_annotation_presidence" name="Annotation de la Présidence" flowable:assignee="Présidence" flowable:candidateGroups="Presidence" flowable:formFieldValidation="true">
       <extensionElements>
-        <flowable:executionListener expression="${createEvent._execute(execution,'NumeriserIspcNotif')}" event="start" />
+        <flowable:executionListener expression="${createEvent._execute(execution,'OrientationDossierNotif')}" event="start" />
+        <flowable:executionListener expression="${data.setState('En cours')}" event="start" />
         <flowable:inputOutput>
           <flowable:inputParameter name="components">
             <flowable:map>
               <flowable:entry key="SectionDemandeur">READ</flowable:entry>
               <flowable:entry key="SectionDemande">READ</flowable:entry>
-              <flowable:entry key="SectionPostAttachment">WRITE</flowable:entry>
-              <flowable:entry key="SectionAttachment">WRITE</flowable:entry>
-              <flowable:entry key="ActiveSection">SectionPostAttachment,SectionAttachment</flowable:entry>
+              <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
+              <flowable:entry key="SectionAttachment">READ</flowable:entry>
+              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande,SectionAttachment</flowable:entry>
             </flowable:map>
           </flowable:inputParameter>
         </flowable:inputOutput>
       </extensionElements>
     </userTask>
-    <exclusiveGateway id="Gw_retour_numerotation" />
-    <userTask id="Task_orientation" name="Orientation du Dossier" flowable:assignee="Chef Centre" flowable:candidateGroups="ChefCentre" flowable:dueDate="P2D" flowable:formFieldValidation="true">
+    <userTask id="Task_annotation_se" name="Annotation &amp; Orientation du SE" flowable:assignee="Secrétaire Exécutif" flowable:candidateGroups="Secrétaire Exécutif" flowable:formFieldValidation="true">
       <extensionElements>
         <flowable:executionListener expression="${createEvent._execute(execution,'OrientationDossierNotif')}" event="start" />
-        <flowable:executionListener expression="${data.setState('En cours')}" event="start" />
+        <flowable:inputOutput>
+          <flowable:inputParameter name="components">
+            <flowable:map>
+              <flowable:entry key="SectionDemandeur">READ</flowable:entry>
+              <flowable:entry key="SectionDemande">READ</flowable:entry>
+              <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
+              <flowable:entry key="SectionAttachment">READ</flowable:entry>
+              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande,SectionAttachment</flowable:entry>
+            </flowable:map>
+          </flowable:inputParameter>
+        </flowable:inputOutput>
+      </extensionElements>
+    </userTask>
+    <userTask id="Task_annotation_se1" name="Annotation pour la DRRRS" flowable:assignee="Secrétaire Exécutif Adjoint 1" flowable:candidateGroups="Secrétaire Exécutif Adjoint 1" flowable:formFieldValidation="true">
+      <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'OrientationDossierNotif')}" event="start" />
+        <flowable:inputOutput>
+          <flowable:inputParameter name="components">
+            <flowable:map>
+              <flowable:entry key="SectionDemandeur">READ</flowable:entry>
+              <flowable:entry key="SectionDemande">READ</flowable:entry>
+              <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
+              <flowable:entry key="SectionAttachment">READ</flowable:entry>
+              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande,SectionAttachment</flowable:entry>
+            </flowable:map>
+          </flowable:inputParameter>
+        </flowable:inputOutput>
+      </extensionElements>
+    </userTask>
+    <userTask id="Task_analyse" name="Analyse du Dossier" flowable:assignee="Directeur DRRRS" flowable:candidateGroups="DirectionDRRRS" flowable:dueDate="P2D" flowable:formFieldValidation="true">
+      <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'OrientationDossierNotif')}" event="start" />
         <flowable:inputOutput>
           <flowable:inputParameter name="components">
             <flowable:map>
@@ -243,13 +184,11 @@
         </flowable:inputOutput>
       </extensionElements>
     </userTask>
-    <exclusiveGateway id="Gw_retour_orientation" />
-    <!-- candidateUsers = LECTEURS (WorkflowService._getCandidateUsers -> applySecurity readers) :
-         le Chef Centre garde la lecture pendant l'etude, ce qui alimente son onglet
-         « Dossier a affecter » (liste findAll, masques 1-2-4) et son action Affecter,
-         comme pour le dossier ASI. Sans lui, applySecurity non cumulatif ne laisse
-         au dossier que le groupe ServiceTechnique. -->
-    <userTask id="Task_etude" name="Étude Technique" flowable:assignee="Service Technique" flowable:candidateGroups="ServiceTechnique" flowable:candidateUsers="ChefCentre" flowable:formFieldValidation="true">
+    <!-- « Traiter le Dossier » du service (ServiceNumerotation). candidateUsers = LECTEURS
+         (WorkflowService._getCandidateUsers -> applySecurity readers) : le Directeur DRRRS garde la
+         lecture pendant le traitement, ce qui alimente son onglet « Dossier a affecter ». Les sections
+         de cette etape sont celles de l'ancienne Etude Technique, a l'identique. -->
+    <userTask id="Task_etude" name="Étude Technique" flowable:assignee="Service de la Numérotation" flowable:candidateGroups="ServiceNumerotation" flowable:candidateUsers="DirectionDRRRS" flowable:formFieldValidation="true">
       <extensionElements>
         <flowable:executionListener expression="${createEvent._execute(execution,'EducationDossierNotif')}" event="start" />
         <flowable:inputOutput>
@@ -267,7 +206,7 @@
       </extensionElements>
     </userTask>
     <exclusiveGateway id="Gw_retour_etude" />
-    <userTask id="Task_validation_rapport" name="Validation Rapport Technique" flowable:assignee="Chef Centre" flowable:candidateGroups="ChefCentre" flowable:formFieldValidation="true">
+    <userTask id="Task_validation_traitement" name="Validation du Traitement" flowable:assignee="Directeur DRRRS" flowable:candidateGroups="DirectionDRRRS" flowable:formFieldValidation="true">
       <extensionElements>
         <flowable:executionListener expression="${createEvent._execute(execution,'ValidationDossierNotif')}" event="start" />
         <flowable:inputOutput>
@@ -284,26 +223,11 @@
         </flowable:inputOutput>
       </extensionElements>
     </userTask>
-    <!-- Comme processAsi : le Chef Centre valide le rapport, ou le renvoie a l'Etude
-         Technique « Pour Vérification » (etat « À vérifier »). -->
-    <exclusiveGateway id="Gw_retour_validation" />
-    <userTask id="Task_ordre_recette" name="Établir l&#39;Ordre de Recette" flowable:assignee="Service Comptabilité" flowable:candidateGroups="Comptabilite" flowable:formFieldValidation="true">
-      <extensionElements>
-        <flowable:executionListener expression="${createEvent._execute(execution,'ComptabilisationDossierNotif')}" event="start" />
-        <flowable:inputOutput>
-          <flowable:inputParameter name="components">
-            <flowable:map>
-              <flowable:entry key="SectionDemandeur">WRITE</flowable:entry>
-              <flowable:entry key="SectionDemande">WRITE</flowable:entry>
-              <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
-              <flowable:entry key="SectionAttachment">READ</flowable:entry>
-              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande</flowable:entry>
-            </flowable:map>
-          </flowable:inputParameter>
-        </flowable:inputOutput>
-      </extensionElements>
-    </userTask>
-    <userTask id="Task_validation_ordre" name="Validation Ordre de Recette" flowable:assignee="Chef Centre" flowable:candidateGroups="ChefCentre" flowable:formFieldValidation="true">
+    <exclusiveGateway id="Gw_validation_traitement" />
+    <!-- VALIDATIONS EN CHAINE du rapport : Directeur DRRRS, puis Direction des Marches, puis Direction
+         Juridique. Un refus de la DM ou de la DJ renvoie le dossier « Pour Revision » a la validation du
+         Directeur DRRRS, comme le schema (etat « A verifier »). -->
+    <userTask id="Task_validation_dm" name="Validation Direction des Marchés" flowable:assignee="Direction des Marchés" flowable:candidateGroups="DirectionMarches" flowable:formFieldValidation="true">
       <extensionElements>
         <flowable:executionListener expression="${createEvent._execute(execution,'ValidationDossierNotif')}" event="start" />
         <flowable:inputOutput>
@@ -319,10 +243,99 @@
         </flowable:inputOutput>
       </extensionElements>
     </userTask>
-    <!-- Comme processAsi : le Chef Centre valide l'ordre de recette (« Pour Signature »),
-         ou le renvoie a la Comptabilite « Pour Vérification » (etat « À vérifier »). -->
-    <exclusiveGateway id="Gw_retour_ordre" />
-    <userTask id="Task_signature_presidence" name="Signature du Pr&#233;sident du Conseil de R&#233;gulation" flowable:assignee="Direction Commerce" flowable:candidateGroups="DirectionCommerce" flowable:formFieldValidation="true">
+    <exclusiveGateway id="Gw_validation_dm" />
+    <userTask id="Task_validation_dj" name="Validation Direction Juridique" flowable:assignee="Direction Juridique" flowable:candidateGroups="DirectionJuridique" flowable:formFieldValidation="true">
+      <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'ValidationDossierNotif')}" event="start" />
+        <flowable:inputOutput>
+          <flowable:inputParameter name="components">
+            <flowable:map>
+              <flowable:entry key="SectionDemandeur">READ</flowable:entry>
+              <flowable:entry key="SectionDemande">READ</flowable:entry>
+              <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
+              <flowable:entry key="SectionAttachment">READ</flowable:entry>
+              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande</flowable:entry>
+            </flowable:map>
+          </flowable:inputParameter>
+        </flowable:inputOutput>
+      </extensionElements>
+    </userTask>
+    <exclusiveGateway id="Gw_validation_dj" />
+    <!-- PAIEMENT, comme le schema : la DRRRS etablit le devis (l'ordre de recette, evenement OrdreRecetteIspc,
+         modele commun OrdreRecetteDrrrs) et demande la preuve de paiement des frais ; la Comptabilite et la
+         Direction Commerce ne sont plus dans ce circuit. L'id Task_ordre_recette est garde : le back y
+         pose le code comptable des frais (produitUnDocumentDeFacturation). -->
+    <userTask id="Task_ordre_recette" name="Demande de Preuve de Paiement" flowable:assignee="Directeur DRRRS" flowable:candidateGroups="DirectionDRRRS" flowable:formFieldValidation="true">
+      <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'ComptabilisationDossierNotif')}" event="start" />
+        <flowable:inputOutput>
+          <flowable:inputParameter name="components">
+            <flowable:map>
+              <flowable:entry key="SectionDemandeur">READ</flowable:entry>
+              <flowable:entry key="SectionDemande">READ</flowable:entry>
+              <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
+              <flowable:entry key="SectionAttachment">READ</flowable:entry>
+              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande</flowable:entry>
+            </flowable:map>
+          </flowable:inputParameter>
+        </flowable:inputOutput>
+      </extensionElements>
+    </userTask>
+    <!-- La DRRRS insere la preuve de paiement : reference, date, mode et piece deposee au kernel. Le back refuse
+         la transmission sans reference, date ni piece (exigerPreuvePaiement). -->
+    <userTask id="Task_preuve_paiement" name="Insertion de la Preuve de Paiement" flowable:assignee="Directeur DRRRS" flowable:candidateGroups="DirectionDRRRS" flowable:formFieldValidation="true">
+      <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'ComptabilisationDossierNotif')}" event="start" />
+        <flowable:inputOutput>
+          <flowable:inputParameter name="components">
+            <flowable:map>
+              <flowable:entry key="SectionDemandeur">READ</flowable:entry>
+              <flowable:entry key="SectionDemande">READ</flowable:entry>
+              <flowable:entry key="SectionPostAttachment">WRITE</flowable:entry>
+              <flowable:entry key="SectionAttachment">READ</flowable:entry>
+              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande,SectionPostAttachment</flowable:entry>
+            </flowable:map>
+          </flowable:inputParameter>
+        </flowable:inputOutput>
+      </extensionElements>
+    </userTask>
+    <!-- VISAS du rapport : le Secretaire Executif Adjoint 1, puis le Secretaire Executif, avant la signature du
+         President. Un refus du SE1 renvoie a l'insertion de la preuve de paiement ; un refus du SE, au SE1. -->
+    <userTask id="Task_visa_se1" name="Visa du Secrétaire Exécutif Adjoint 1" flowable:assignee="Secrétaire Exécutif Adjoint 1" flowable:candidateGroups="Secrétaire Exécutif Adjoint 1" flowable:formFieldValidation="true">
+      <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'ValidationDossierNotif')}" event="start" />
+        <flowable:inputOutput>
+          <flowable:inputParameter name="components">
+            <flowable:map>
+              <flowable:entry key="SectionDemandeur">READ</flowable:entry>
+              <flowable:entry key="SectionDemande">READ</flowable:entry>
+              <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
+              <flowable:entry key="SectionAttachment">READ</flowable:entry>
+              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande</flowable:entry>
+            </flowable:map>
+          </flowable:inputParameter>
+        </flowable:inputOutput>
+      </extensionElements>
+    </userTask>
+    <exclusiveGateway id="Gw_visa_se1" />
+    <userTask id="Task_visa_se" name="Visa du Secrétaire Exécutif" flowable:assignee="Secrétaire Exécutif" flowable:candidateGroups="Secrétaire Exécutif" flowable:formFieldValidation="true">
+      <extensionElements>
+        <flowable:executionListener expression="${createEvent._execute(execution,'ValidationDossierNotif')}" event="start" />
+        <flowable:inputOutput>
+          <flowable:inputParameter name="components">
+            <flowable:map>
+              <flowable:entry key="SectionDemandeur">READ</flowable:entry>
+              <flowable:entry key="SectionDemande">READ</flowable:entry>
+              <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
+              <flowable:entry key="SectionAttachment">READ</flowable:entry>
+              <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande</flowable:entry>
+            </flowable:map>
+          </flowable:inputParameter>
+        </flowable:inputOutput>
+      </extensionElements>
+    </userTask>
+    <exclusiveGateway id="Gw_visa_se" />
+    <userTask id="Task_signature_presidence" name="Signature du Président du Conseil de Régulation" flowable:assignee="Présidence" flowable:candidateGroups="Presidence" flowable:formFieldValidation="true">
       <extensionElements>
         <flowable:executionListener expression="${createEvent._execute(execution,'SignaturePresidenceNotif')}" event="start" />
         <flowable:inputOutput>
@@ -338,7 +351,8 @@
         </flowable:inputOutput>
       </extensionElements>
     </userTask>
-    <userTask id="Task_signature_chef" name="Signature du Dossier" flowable:assignee="Chef Centre" flowable:candidateGroups="ChefCentre" flowable:formFieldValidation="true">
+    <!-- « Classer le dossier » : le Secretariat cloture le dossier signe. -->
+    <userTask id="Task_classement" name="Classement du Dossier" flowable:assignee="Secrétariat" flowable:candidateGroups="Reception" flowable:formFieldValidation="true">
       <extensionElements>
         <flowable:executionListener expression="${createEvent._execute(execution,'SignatureDossierNotif')}" event="start" />
         <flowable:inputOutput>
@@ -348,7 +362,6 @@
               <flowable:entry key="SectionDemande">READ</flowable:entry>
               <flowable:entry key="SectionPostAttachment">READ</flowable:entry>
               <flowable:entry key="SectionAttachment">READ</flowable:entry>
-              <flowable:entry key="DemandeComplement">WRITE</flowable:entry>
               <flowable:entry key="ActiveSection">SectionDemandeur,SectionDemande</flowable:entry>
             </flowable:map>
           </flowable:inputParameter>
@@ -373,15 +386,14 @@
           <flowable:property name="ordre" value="0" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Soumettre le dossier à la réception" />
+          <flowable:property name="decisionMessageConfirmation" value="Soumettre le dossier au secrétariat" />
           <flowable:property name="decisionComponentAlert" value="PieceJointe" />
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('En attente')}" event="take" />
       </extensionElements>
     </sequenceFlow>
-    <!-- Comme processAsi : la Réception soumet à la Numérotation, ou « Retourner » le dossier
-         au déposant web (état « À vérifier »). Toute décision autre que le retour soumet,
-         ce qui laisse passer le premier dépôt (_initAndNextTask). -->
+    <!-- Le Secretariat transmet a la Presidence, ou « Retourner » le dossier au deposant web (etat « A verifier »).
+         Toute decision autre que le retour transmet, ce qui laisse passer le premier depot (_initAndNextTask). -->
     <sequenceFlow id="Flow_vers_gw_saisie" sourceRef="Task_saisie" targetRef="Gw_retour_saisie" />
     <sequenceFlow id="Flow_saisie_retour" name="Retourner" sourceRef="Gw_retour_saisie" targetRef="Task_depot_web">
       <extensionElements>
@@ -396,94 +408,73 @@
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_saisie_retour'}</conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="Flow_soumettre" name="Soumettre" sourceRef="Gw_retour_saisie" targetRef="Task_numerotation">
+    <!-- DECHARGE (accuse de reception), comme processAsi : l'evenement kernel DechargeIspc produit le PDF avec le
+         modele Jasper du meme nom et le range dans jrxml-events, d'ou le front le relit. Un evenement non
+         declare au kernel est seulement journalise (createEvent), le circuit continue. -->
+    <sequenceFlow id="Flow_soumettre" name="Soumettre" sourceRef="Gw_retour_saisie" targetRef="Task_annotation_presidence">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="1" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Soumettre le dossier au service numérotation" />
-          <flowable:property name="decisionComponentAlert" value="PieceJointe" />
-        </flowable:properties>
-        <flowable:executionListener expression="${data.setState('En attente')}" event="take" />
-      </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision != 'Flow_saisie_retour'}</conditionExpression>
-    </sequenceFlow>
-    <!-- Copie de processAsi (lu sur ARCEP-DEV le 24/09/2026) : la Numerotation accepte le
-         dossier (Orientation du Chef Centre) ou le renvoie a la Reception « Pour Vérification »,
-         statut « À vérifier ». -->
-    <!-- Ordre des boutons comme processAsi : le retour « Pour Vérification » a gauche (ordre 0),
-         l'action qui fait avancer le dossier a droite (ordre 1). -->
-    <sequenceFlow id="Flow_vers_gw_num" sourceRef="Task_numerotation" targetRef="Gw_retour_numerotation" />
-    <!-- DECHARGE (accuse de reception), comme processReseau sur son « Accepter » : l'evenement kernel
-         DechargeIspc (classe DemandeIspc) produit le PDF avec le modele Jasper DechargeIspc et
-         le range dans jrxml-events, d'ou le front le relit. Pas de garde « sendDecharge » : DemandeIspc
-         n'a pas ce champ, et une nouvelle acceptation apres un retour reedite une decharge a jour.
-         Un evenement non declare au kernel est seulement journalise (createEvent), le circuit continue. -->
-    <sequenceFlow id="Flow_accepter" name="Accepter" sourceRef="Gw_retour_numerotation" targetRef="Task_orientation">
-      <extensionElements>
-        <flowable:properties>
-          <flowable:property name="ordre" value="1" />
-          <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
-          <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Accepter et orienter le dossier" />
+          <flowable:property name="decisionMessageConfirmation" value="Transmettre le dossier à la Présidence" />
           <flowable:property name="decisionComponentAlert" value="PieceJointe" />
         </flowable:properties>
         <flowable:executionListener expression="${createEvent._execute(execution,'DechargeIspc')}" event="take" />
       </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_accepter'}</conditionExpression>
+      <conditionExpression xsi:type="tFormalExpression">${Decision != 'Flow_saisie_retour'}</conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="Flow_num_verif" name="Pour Vérification" sourceRef="Gw_retour_numerotation" targetRef="Task_saisie">
-      <documentation>Retourner au réception pour vérification</documentation>
+    <sequenceFlow id="Flow_annotation_presidence" name="Transmettre" sourceRef="Task_annotation_presidence" targetRef="Task_annotation_se">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="0" />
-          <flowable:property name="color" value="bg-orange-600 hover:bg-orange-700 text-white" />
-          <flowable:property name="icon" value="reject" />
-          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de retourner ce dossier à la réception ?" />
-          <flowable:property name="decisionComponentAlert" value="NONE" />
-        </flowable:properties>
-        <flowable:executionListener expression="${data.setState('À vérifier')}" event="take" />
-      </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_num_verif'}</conditionExpression>
-    </sequenceFlow>
-    <sequenceFlow id="Flow_vers_gw_orientation" sourceRef="Task_orientation" targetRef="Gw_retour_orientation" />
-    <sequenceFlow id="Flow_pour_etude" name="Pour Étude" sourceRef="Gw_retour_orientation" targetRef="Task_etude">
-      <extensionElements>
-        <flowable:properties>
-          <flowable:property name="ordre" value="1" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Transmettre au service technique" />
+          <flowable:property name="decisionMessageConfirmation" value="Transmettre le dossier annoté au Secrétaire Exécutif" />
+        </flowable:properties>
+      </extensionElements>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_annotation_se" name="Orienter" sourceRef="Task_annotation_se" targetRef="Task_annotation_se1">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="0" />
+          <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
+          <flowable:property name="icon" value="submit" />
+          <flowable:property name="decisionMessageConfirmation" value="Orienter le dossier vers le Secrétaire Exécutif Adjoint 1" />
+        </flowable:properties>
+      </extensionElements>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_annotation_se1" name="Transmettre à la DRRRS" sourceRef="Task_annotation_se1" targetRef="Task_analyse">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="0" />
+          <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
+          <flowable:property name="icon" value="submit" />
+          <flowable:property name="decisionMessageConfirmation" value="Transmettre le dossier annoté à la DRRRS" />
+        </flowable:properties>
+      </extensionElements>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_analyse" name="Affecter au Service" sourceRef="Task_analyse" targetRef="Task_etude">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="0" />
+          <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
+          <flowable:property name="icon" value="submit" />
+          <flowable:property name="decisionMessageConfirmation" value="Affecter le dossier au service (Service de la Numérotation)" />
           <flowable:property name="decisionComponentAlert" value="PieceJointe" />
         </flowable:properties>
       </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_pour_etude'}</conditionExpression>
-    </sequenceFlow>
-    <sequenceFlow id="Flow_orientation_verif" name="Pour Vérification" sourceRef="Gw_retour_orientation" targetRef="Task_numerotation">
-      <extensionElements>
-        <flowable:properties>
-          <flowable:property name="ordre" value="0" />
-          <flowable:property name="color" value="bg-orange-600 hover:bg-orange-700 text-white" />
-          <flowable:property name="icon" value="reject" />
-          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de renvoyer ce dossier au service numérotation ?" />
-          <flowable:property name="decisionComponentAlert" value="NONE" />
-        </flowable:properties>
-        <flowable:executionListener expression="${data.setState('À vérifier')}" event="take" />
-      </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_orientation_verif'}</conditionExpression>
     </sequenceFlow>
     <sequenceFlow id="Flow_vers_gw_etude" sourceRef="Task_etude" targetRef="Gw_retour_etude" />
-    <!-- RAPPORT TECHNIQUE, comme la decharge : l'evenement kernel RapportTechniqueIspc (classe
-         DemandeIspc) produit le PDF avec le modele du meme nom et le range dans jrxml-events.
-         `data` porte la conclusion saisie par le technicien et son nom (agentDecision). -->
-    <sequenceFlow id="Flow_pour_validation" name="Pour Validation" sourceRef="Gw_retour_etude" targetRef="Task_validation_rapport">
+    <!-- RAPPORT TECHNIQUE et FICHE DE FACTURATION : les evenements kernel RapportTechniqueIspc et
+         FicheFacturationIspc produisent les PDF ; `data` porte la conclusion du technicien et son nom. -->
+    <sequenceFlow id="Flow_pour_validation" name="Pour Validation" sourceRef="Gw_retour_etude" targetRef="Task_validation_traitement">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="1" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Soumettre le rapport technique à validation" />
+          <flowable:property name="decisionMessageConfirmation" value="Soumettre le rapport technique à la validation du Directeur DRRRS" />
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
         <flowable:executionListener expression="${createEvent._execute(execution,'RapportTechniqueIspc')}" event="take" />
@@ -491,109 +482,190 @@
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_pour_validation'}</conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="Flow_etude_retour" name="Retourner" sourceRef="Gw_retour_etude" targetRef="Task_orientation">
+    <sequenceFlow id="Flow_etude_retour" name="Retourner" sourceRef="Gw_retour_etude" targetRef="Task_analyse">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="0" />
           <flowable:property name="color" value="bg-orange-600 hover:bg-orange-700 text-white" />
           <flowable:property name="icon" value="reject" />
-          <flowable:property name="decisionMessageConfirmation" value="Retourner au chef de centre" />
+          <flowable:property name="decisionMessageConfirmation" value="Retourner le dossier au Directeur DRRRS" />
         </flowable:properties>
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_etude_retour'}</conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="Flow_vers_gw_statut" sourceRef="Task_validation_rapport" targetRef="Gw_retour_validation" />
-    <sequenceFlow id="Flow_rapport_valider" name="Soumettre" sourceRef="Gw_retour_validation" targetRef="Task_ordre_recette">
+    <sequenceFlow id="Flow_vers_gw_traitement" sourceRef="Task_validation_traitement" targetRef="Gw_validation_traitement" />
+    <sequenceFlow id="Flow_traitement_valider" name="Valider" sourceRef="Gw_validation_traitement" targetRef="Task_validation_dm">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="1" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Valider le rapport technique et soumettre le dossier a la suite du circuit" />
+          <flowable:property name="decisionMessageConfirmation" value="Valider le traitement et le transmettre à la Direction des Marchés" />
         </flowable:properties>
+        <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
       </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_rapport_valider'}</conditionExpression>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_traitement_valider'}</conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="Flow_rapport_verif" name="Pour Vérification" sourceRef="Gw_retour_validation" targetRef="Task_etude">
+    <sequenceFlow id="Flow_traitement_revision" name="Pour Révision" sourceRef="Gw_validation_traitement" targetRef="Task_etude">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="0" />
           <flowable:property name="color" value="bg-orange-600 hover:bg-orange-700 text-white" />
           <flowable:property name="icon" value="reject" />
-          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de renvoyer ce rapport au service technique ?" />
+          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de renvoyer ce dossier au service pour révision ?" />
           <flowable:property name="decisionComponentAlert" value="NONE" />
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('À vérifier')}" event="take" />
       </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_rapport_verif'}</conditionExpression>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_traitement_revision'}</conditionExpression>
     </sequenceFlow>
-    <!-- ORDRE DE RECETTE : événement kernel OrdreRecetteIspc (modèle commun OrdreRecetteDrrrs),
-         établi par la Comptabilité comme l'ordre de recette d'ASI ; l'agent (agentDecision), les
-         frais de dossier (éventuellement ajustés à l'Étude) et leur code comptable
-         (codeNatureFraisDossier) viennent de `data`. La fiche de facturation, elle, est
-         produite à « Pour Validation » de l'Étude technique (FicheFacturationIspc). -->
-    <sequenceFlow id="Flow_ordre_validation" name="Pour Validation" sourceRef="Task_ordre_recette" targetRef="Task_validation_ordre">
+    <sequenceFlow id="Flow_vers_gw_dm" sourceRef="Task_validation_dm" targetRef="Gw_validation_dm" />
+    <sequenceFlow id="Flow_dm_valider" name="Valider" sourceRef="Gw_validation_dm" targetRef="Task_validation_dj">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="1" />
+          <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
+          <flowable:property name="icon" value="submit" />
+          <flowable:property name="decisionMessageConfirmation" value="Valider et transmettre le dossier à la Direction Juridique" />
+        </flowable:properties>
+      </extensionElements>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_dm_valider'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_dm_revision" name="Pour Révision" sourceRef="Gw_validation_dm" targetRef="Task_validation_traitement">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="0" />
+          <flowable:property name="color" value="bg-orange-600 hover:bg-orange-700 text-white" />
+          <flowable:property name="icon" value="reject" />
+          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de renvoyer ce dossier au Directeur DRRRS pour révision ?" />
+          <flowable:property name="decisionComponentAlert" value="NONE" />
+        </flowable:properties>
+        <flowable:executionListener expression="${data.setState('À vérifier')}" event="take" />
+      </extensionElements>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_dm_revision'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_vers_gw_dj" sourceRef="Task_validation_dj" targetRef="Gw_validation_dj" />
+    <sequenceFlow id="Flow_dj_valider" name="Valider" sourceRef="Gw_validation_dj" targetRef="Task_ordre_recette">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="1" />
+          <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
+          <flowable:property name="icon" value="submit" />
+          <flowable:property name="decisionMessageConfirmation" value="Valider le contenu de la réponse et remettre le dossier à la DRRRS" />
+        </flowable:properties>
+        <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
+      </extensionElements>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_dj_valider'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_dj_revision" name="Pour Révision" sourceRef="Gw_validation_dj" targetRef="Task_validation_traitement">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="0" />
+          <flowable:property name="color" value="bg-orange-600 hover:bg-orange-700 text-white" />
+          <flowable:property name="icon" value="reject" />
+          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de renvoyer ce dossier au Directeur DRRRS pour révision ?" />
+          <flowable:property name="decisionComponentAlert" value="NONE" />
+        </flowable:properties>
+        <flowable:executionListener expression="${data.setState('À vérifier')}" event="take" />
+      </extensionElements>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_dj_revision'}</conditionExpression>
+    </sequenceFlow>
+    <!-- ORDRE DE RECETTE (devis) : evenement kernel OrdreRecetteIspc, modele commun OrdreRecetteDrrrs ; l'agent
+         (agentDecision), les frais et leur code comptable (codeNatureFraisDossier) viennent de `data`. -->
+    <sequenceFlow id="Flow_ordre_demander" name="Demander le Paiement" sourceRef="Task_ordre_recette" targetRef="Task_preuve_paiement">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="0" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Soumettre l'ordre de recette à validation" />
+          <flowable:property name="decisionMessageConfirmation" value="Établir le devis et demander la preuve de paiement des frais" />
         </flowable:properties>
-        <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
+        <flowable:executionListener expression="${data.setState('En attente de paiement')}" event="take" />
         <flowable:executionListener expression="${createEvent._execute(execution,'OrdreRecetteIspc')}" event="take" />
       </extensionElements>
     </sequenceFlow>
-    <sequenceFlow id="Flow_vers_gw_type" sourceRef="Task_validation_ordre" targetRef="Gw_retour_ordre" />
-    <!-- DELIVRANCE DU TITRE au passage de « Pour Signature », comme processReseau depuis la v22
-         de l'admin kernel (plus de passerelle « Quel signataire ? ») : l'attribution doit exister
-         AVANT d'etre signee. La garde protege des retours en arriere : AttestationService n'est
-         pas idempotent, et `data.attestations` (DemandeIspcOutputDTO, reserialise a chaque
-         transition) n'est plus vide au second passage. -->
-    <sequenceFlow id="Flow_ordre_valider" name="Pour Signature" sourceRef="Gw_retour_ordre" targetRef="Task_signature_presidence">
+    <!-- DELIVRANCE DU TITRE : l'autorisation est creee ici, avant les visas et la signature, qui portent sur elle.
+         Expression reprise de l'ancien circuit ; sa garde protege des retours en arriere. -->
+    <sequenceFlow id="Flow_preuve_transmettre" name="Transmettre pour Visa" sourceRef="Task_preuve_paiement" targetRef="Task_visa_se1">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="0" />
+          <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
+          <flowable:property name="icon" value="submit" />
+          <flowable:property name="decisionMessageConfirmation" value="Viser le dossier et le transmettre au Secrétaire Exécutif Adjoint 1" />
+        </flowable:properties>
+        <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
+        <flowable:executionListener expression="${empty data.attestations ? attestationService.createAttestationForIspc(data) : execution.setVariable('isCreatedAtt', true)}" event="take" />
+      </extensionElements>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_vers_gw_se1" sourceRef="Task_visa_se1" targetRef="Gw_visa_se1" />
+    <sequenceFlow id="Flow_se1_viser" name="Viser" sourceRef="Gw_visa_se1" targetRef="Task_visa_se">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="1" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Valider l'ordre de recette et transmettre a la signature" />
+          <flowable:property name="decisionMessageConfirmation" value="Viser le dossier et le remettre au Secrétaire Exécutif" />
         </flowable:properties>
-        <flowable:executionListener expression="${empty data.attestations ? attestationService.createAttestationForIspc(data) : execution.setVariable('isCreatedAtt', true)}" event="take" />
+        <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
       </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_ordre_valider'}</conditionExpression>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_se1_viser'}</conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="Flow_ordre_verif" name="Pour Vérification" sourceRef="Gw_retour_ordre" targetRef="Task_ordre_recette">
+    <sequenceFlow id="Flow_se1_revision" name="Pour Révision" sourceRef="Gw_visa_se1" targetRef="Task_preuve_paiement">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="0" />
           <flowable:property name="color" value="bg-orange-600 hover:bg-orange-700 text-white" />
           <flowable:property name="icon" value="reject" />
-          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de renvoyer cet ordre de recette à la comptabilité ?" />
+          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de renvoyer ce dossier à la DRRRS ?" />
           <flowable:property name="decisionComponentAlert" value="NONE" />
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('À vérifier')}" event="take" />
       </extensionElements>
-      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_ordre_verif'}</conditionExpression>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_se1_revision'}</conditionExpression>
     </sequenceFlow>
-    <!-- Comme processAsi : apres la signature de la Direction Commerce, le dossier revient au
-         Chef Centre (« Signature du Dossier ») qui le confirme et le cloture. -->
-    <sequenceFlow id="Flow_presidence_fin" name="Soumettre" sourceRef="Task_signature_presidence" targetRef="Task_signature_chef">
+    <sequenceFlow id="Flow_vers_gw_se" sourceRef="Task_visa_se" targetRef="Gw_visa_se" />
+    <sequenceFlow id="Flow_se_viser" name="Viser" sourceRef="Gw_visa_se" targetRef="Task_signature_presidence">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="1" />
+          <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
+          <flowable:property name="icon" value="submit" />
+          <flowable:property name="decisionMessageConfirmation" value="Viser le dossier et le remettre au Président pour signature" />
+        </flowable:properties>
+      </extensionElements>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_se_viser'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_se_revision" name="Pour Révision" sourceRef="Gw_visa_se" targetRef="Task_visa_se1">
+      <extensionElements>
+        <flowable:properties>
+          <flowable:property name="ordre" value="0" />
+          <flowable:property name="color" value="bg-orange-600 hover:bg-orange-700 text-white" />
+          <flowable:property name="icon" value="reject" />
+          <flowable:property name="decisionMessageConfirmation" value="Êtes-vous sûr de renvoyer ce dossier au Secrétaire Exécutif Adjoint 1 ?" />
+          <flowable:property name="decisionComponentAlert" value="NONE" />
+        </flowable:properties>
+        <flowable:executionListener expression="${data.setState('À vérifier')}" event="take" />
+      </extensionElements>
+      <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_se_revision'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="Flow_presidence_signer" name="Signer" sourceRef="Task_signature_presidence" targetRef="Task_classement">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="0" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Transmettre le dossier signé au chef de centre" />
+          <flowable:property name="decisionMessageConfirmation" value="Signer la réponse et transmettre le dossier au secrétariat pour classement" />
         </flowable:properties>
       </extensionElements>
     </sequenceFlow>
-    <sequenceFlow id="Flow_chef_fin" name="Confirmer" sourceRef="Task_signature_chef" targetRef="End_ispc">
+    <sequenceFlow id="Flow_classer" name="Classer" sourceRef="Task_classement" targetRef="End_ispc">
       <extensionElements>
         <flowable:properties>
           <flowable:property name="ordre" value="0" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="check" />
-          <flowable:property name="decisionMessageConfirmation" value="Signer et clôturer le dossier" />
+          <flowable:property name="decisionMessageConfirmation" value="Classer et clôturer le dossier" />
         </flowable:properties>
       </extensionElements>
     </sequenceFlow>
@@ -601,253 +673,269 @@
   <bpmndi:BPMNDiagram id="BPMNDiagram_processIspc">
     <bpmndi:BPMNPlane id="BPMNPlane_processIspc" bpmnElement="Collaboration_processIspc">
       <bpmndi:BPMNShape id="BPMNShape_pool_processIspc" bpmnElement="pool_processIspc" isHorizontal="true">
-        <omgdc:Bounds x="40" y="20" width="2550" height="1150" />
+        <omgdc:Bounds x="40" y="20" width="3800" height="1210" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_reception" bpmnElement="lane_reception" isHorizontal="true">
-        <omgdc:Bounds x="70" y="20" width="2520" height="260" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_secretariat" bpmnElement="lane_secretariat" isHorizontal="true">
+        <omgdc:Bounds x="70" y="20" width="3770" height="200" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_numerotation" bpmnElement="lane_numerotation" isHorizontal="true">
-        <omgdc:Bounds x="70" y="280" width="2520" height="160" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_presidence" bpmnElement="lane_presidence" isHorizontal="true">
+        <omgdc:Bounds x="70" y="220" width="3770" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_chefcentre" bpmnElement="lane_chefcentre" isHorizontal="true">
-        <omgdc:Bounds x="70" y="440" width="2520" height="200" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_se" bpmnElement="lane_se" isHorizontal="true">
+        <omgdc:Bounds x="70" y="360" width="3770" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_technique" bpmnElement="lane_technique" isHorizontal="true">
-        <omgdc:Bounds x="70" y="640" width="2520" height="200" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_se1" bpmnElement="lane_se1" isHorizontal="true">
+        <omgdc:Bounds x="70" y="500" width="3770" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_comptabilite" bpmnElement="lane_comptabilite" isHorizontal="true">
-        <omgdc:Bounds x="70" y="840" width="2520" height="180" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_drrrs" bpmnElement="lane_drrrs" isHorizontal="true">
+        <omgdc:Bounds x="70" y="640" width="3770" height="160" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_commerce" bpmnElement="lane_commerce" isHorizontal="true">
-        <omgdc:Bounds x="70" y="1020" width="2520" height="150" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_service" bpmnElement="lane_service" isHorizontal="true">
+        <omgdc:Bounds x="70" y="800" width="3770" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_lane_dm" bpmnElement="lane_dm" isHorizontal="true">
+        <omgdc:Bounds x="70" y="950" width="3770" height="140" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_lane_dj" bpmnElement="lane_dj" isHorizontal="true">
+        <omgdc:Bounds x="70" y="1090" width="3770" height="140" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Start_ispc" bpmnElement="Start_ispc">
         <omgdc:Bounds x="110" y="65" width="30" height="30" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="104" y="100" width="42" height="14" />
-        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_debut" bpmnElement="Gw_debut" isMarkerVisible="true">
         <omgdc:Bounds x="180" y="60" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_depot_web" bpmnElement="Task_depot_web">
-        <omgdc:Bounds x="270" y="42" width="140" height="76" />
+        <omgdc:Bounds x="260" y="42" width="150" height="76" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_saisie" bpmnElement="Task_saisie">
-        <omgdc:Bounds x="270" y="167" width="140" height="76" />
+        <omgdc:Bounds x="260" y="107" width="150" height="76" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_retour_saisie" bpmnElement="Gw_retour_saisie" isMarkerVisible="true">
-        <omgdc:Bounds x="480" y="185" width="40" height="40" />
+        <omgdc:Bounds x="450" y="125" width="40" height="40" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Task_numerotation" bpmnElement="Task_numerotation">
-        <omgdc:Bounds x="570" y="322" width="140" height="76" />
+      <bpmndi:BPMNShape id="BPMNShape_Task_annotation_presidence" bpmnElement="Task_annotation_presidence">
+        <omgdc:Bounds x="540" y="252" width="150" height="76" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Gw_retour_numerotation" bpmnElement="Gw_retour_numerotation" isMarkerVisible="true">
-        <omgdc:Bounds x="780" y="340" width="40" height="40" />
+      <bpmndi:BPMNShape id="BPMNShape_Task_annotation_se" bpmnElement="Task_annotation_se">
+        <omgdc:Bounds x="720" y="392" width="150" height="76" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Task_orientation" bpmnElement="Task_orientation">
-        <omgdc:Bounds x="870" y="502" width="140" height="76" />
+      <bpmndi:BPMNShape id="BPMNShape_Task_annotation_se1" bpmnElement="Task_annotation_se1">
+        <omgdc:Bounds x="900" y="532" width="150" height="76" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Gw_retour_orientation" bpmnElement="Gw_retour_orientation" isMarkerVisible="true">
-        <omgdc:Bounds x="1080" y="520" width="40" height="40" />
+      <bpmndi:BPMNShape id="BPMNShape_Task_analyse" bpmnElement="Task_analyse">
+        <omgdc:Bounds x="1080" y="682" width="150" height="76" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_etude" bpmnElement="Task_etude">
-        <omgdc:Bounds x="1030" y="692" width="140" height="76" />
+        <omgdc:Bounds x="1260" y="837" width="150" height="76" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_retour_etude" bpmnElement="Gw_retour_etude" isMarkerVisible="true">
-        <omgdc:Bounds x="1240" y="710" width="40" height="40" />
+        <omgdc:Bounds x="1450" y="855" width="40" height="40" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Task_validation_rapport" bpmnElement="Task_validation_rapport">
-        <omgdc:Bounds x="1190" y="502" width="140" height="76" />
+      <bpmndi:BPMNShape id="BPMNShape_Task_validation_traitement" bpmnElement="Task_validation_traitement">
+        <omgdc:Bounds x="1540" y="682" width="150" height="76" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Gw_retour_validation" bpmnElement="Gw_retour_validation" isMarkerVisible="true">
-        <omgdc:Bounds x="1400" y="520" width="40" height="40" />
+      <bpmndi:BPMNShape id="BPMNShape_Gw_validation_traitement" bpmnElement="Gw_validation_traitement" isMarkerVisible="true">
+        <omgdc:Bounds x="1730" y="700" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_Task_validation_dm" bpmnElement="Task_validation_dm">
+        <omgdc:Bounds x="1820" y="982" width="150" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_Gw_validation_dm" bpmnElement="Gw_validation_dm" isMarkerVisible="true">
+        <omgdc:Bounds x="2010" y="1000" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_Task_validation_dj" bpmnElement="Task_validation_dj">
+        <omgdc:Bounds x="2100" y="1122" width="150" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_Gw_validation_dj" bpmnElement="Gw_validation_dj" isMarkerVisible="true">
+        <omgdc:Bounds x="2290" y="1140" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_ordre_recette" bpmnElement="Task_ordre_recette">
-        <omgdc:Bounds x="1640" y="872" width="140" height="76" />
+        <omgdc:Bounds x="2380" y="682" width="150" height="76" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Task_validation_ordre" bpmnElement="Task_validation_ordre">
-        <omgdc:Bounds x="1800" y="502" width="140" height="76" />
+      <bpmndi:BPMNShape id="BPMNShape_Task_preuve_paiement" bpmnElement="Task_preuve_paiement">
+        <omgdc:Bounds x="2560" y="682" width="150" height="76" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Gw_retour_ordre" bpmnElement="Gw_retour_ordre" isMarkerVisible="true">
-        <omgdc:Bounds x="2000" y="520" width="40" height="40" />
+      <bpmndi:BPMNShape id="BPMNShape_Task_visa_se1" bpmnElement="Task_visa_se1">
+        <omgdc:Bounds x="2740" y="532" width="150" height="76" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_Task_signature_chef" bpmnElement="Task_signature_chef">
-        <omgdc:Bounds x="2220" y="502" width="140" height="76" />
+      <bpmndi:BPMNShape id="BPMNShape_Gw_visa_se1" bpmnElement="Gw_visa_se1" isMarkerVisible="true">
+        <omgdc:Bounds x="2930" y="550" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_Task_visa_se" bpmnElement="Task_visa_se">
+        <omgdc:Bounds x="3020" y="392" width="150" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_Gw_visa_se" bpmnElement="Gw_visa_se" isMarkerVisible="true">
+        <omgdc:Bounds x="3210" y="410" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_signature_presidence" bpmnElement="Task_signature_presidence">
-        <omgdc:Bounds x="2220" y="1057" width="160" height="76" />
+        <omgdc:Bounds x="3300" y="252" width="150" height="76" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_Task_classement" bpmnElement="Task_classement">
+        <omgdc:Bounds x="3480" y="107" width="150" height="76" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_End_ispc" bpmnElement="End_ispc">
-        <omgdc:Bounds x="2520" y="526" width="28" height="28" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="2512" y="560" width="45" height="14" />
-        </bpmndi:BPMNLabel>
+        <omgdc:Bounds x="3680" y="130" width="30" height="30" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_debut" bpmnElement="Flow_debut">
         <omgdi:waypoint x="140" y="80" />
         <omgdi:waypoint x="180" y="80" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_debut_guichet" bpmnElement="Flow_debut_guichet">
+        <omgdi:waypoint x="220" y="80" />
+        <omgdi:waypoint x="335" y="80" />
+        <omgdi:waypoint x="335" y="107" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_debut_web" bpmnElement="Flow_debut_web">
         <omgdi:waypoint x="220" y="80" />
-        <omgdi:waypoint x="270" y="80" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_debut_guichet" bpmnElement="Flow_debut_guichet">
-        <omgdi:waypoint x="200" y="100" />
-        <omgdi:waypoint x="200" y="205" />
-        <omgdi:waypoint x="270" y="205" />
+        <omgdi:waypoint x="260" y="80" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_web_soumettre" bpmnElement="Flow_web_soumettre">
-        <omgdi:waypoint x="340" y="118" />
-        <omgdi:waypoint x="340" y="167" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="346" y="135" width="55" height="14" />
-        </bpmndi:BPMNLabel>
+        <omgdi:waypoint x="335" y="118" />
+        <omgdi:waypoint x="335" y="107" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_saisie" bpmnElement="Flow_vers_gw_saisie">
-        <omgdi:waypoint x="410" y="205" />
-        <omgdi:waypoint x="480" y="205" />
+        <omgdi:waypoint x="410" y="145" />
+        <omgdi:waypoint x="450" y="145" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_saisie_retour" bpmnElement="Flow_saisie_retour">
-        <omgdi:waypoint x="500" y="185" />
-        <omgdi:waypoint x="500" y="80" />
-        <omgdi:waypoint x="410" y="80" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="506" y="125" width="55" height="14" />
-        </bpmndi:BPMNLabel>
+        <omgdi:waypoint x="470" y="125" />
+        <omgdi:waypoint x="470" y="32" />
+        <omgdi:waypoint x="355" y="32" />
+        <omgdi:waypoint x="355" y="118" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_soumettre" bpmnElement="Flow_soumettre">
-        <omgdi:waypoint x="520" y="205" />
-        <omgdi:waypoint x="640" y="205" />
-        <omgdi:waypoint x="640" y="322" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="552" y="187" width="55" height="14" />
-        </bpmndi:BPMNLabel>
+        <omgdi:waypoint x="490" y="145" />
+        <omgdi:waypoint x="615" y="145" />
+        <omgdi:waypoint x="615" y="252" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_num" bpmnElement="Flow_vers_gw_num">
-        <omgdi:waypoint x="710" y="360" />
-        <omgdi:waypoint x="780" y="360" />
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_annotation_presidence" bpmnElement="Flow_annotation_presidence">
+        <omgdi:waypoint x="690" y="290" />
+        <omgdi:waypoint x="795" y="290" />
+        <omgdi:waypoint x="795" y="392" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_accepter" bpmnElement="Flow_accepter">
-        <omgdi:waypoint x="820" y="360" />
-        <omgdi:waypoint x="940" y="360" />
-        <omgdi:waypoint x="940" y="502" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="853" y="342" width="48" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_annotation_se" bpmnElement="Flow_annotation_se">
+        <omgdi:waypoint x="870" y="430" />
+        <omgdi:waypoint x="975" y="430" />
+        <omgdi:waypoint x="975" y="532" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_num_verif" bpmnElement="Flow_num_verif">
-        <omgdi:waypoint x="800" y="380" />
-        <omgdi:waypoint x="800" y="420" />
-        <omgdi:waypoint x="340" y="420" />
-        <omgdi:waypoint x="340" y="243" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="710" y="402" width="85" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_annotation_se1" bpmnElement="Flow_annotation_se1">
+        <omgdi:waypoint x="1050" y="570" />
+        <omgdi:waypoint x="1155" y="570" />
+        <omgdi:waypoint x="1155" y="682" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_orientation" bpmnElement="Flow_vers_gw_orientation">
-        <omgdi:waypoint x="1010" y="540" />
-        <omgdi:waypoint x="1080" y="540" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_pour_etude" bpmnElement="Flow_pour_etude">
-        <omgdi:waypoint x="1100" y="560" />
-        <omgdi:waypoint x="1100" y="692" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="1039" y="600" width="55" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_orientation_verif" bpmnElement="Flow_orientation_verif">
-        <omgdi:waypoint x="1100" y="520" />
-        <omgdi:waypoint x="1100" y="300" />
-        <omgdi:waypoint x="680" y="300" />
-        <omgdi:waypoint x="680" y="322" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="850" y="304" width="85" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_analyse" bpmnElement="Flow_analyse">
+        <omgdi:waypoint x="1230" y="720" />
+        <omgdi:waypoint x="1335" y="720" />
+        <omgdi:waypoint x="1335" y="837" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_etude" bpmnElement="Flow_vers_gw_etude">
-        <omgdi:waypoint x="1170" y="730" />
-        <omgdi:waypoint x="1240" y="730" />
+        <omgdi:waypoint x="1410" y="875" />
+        <omgdi:waypoint x="1450" y="875" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_pour_validation" bpmnElement="Flow_pour_validation">
-        <omgdi:waypoint x="1260" y="710" />
-        <omgdi:waypoint x="1260" y="578" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="1266" y="655" width="80" height="14" />
-        </bpmndi:BPMNLabel>
+        <omgdi:waypoint x="1490" y="875" />
+        <omgdi:waypoint x="1615" y="875" />
+        <omgdi:waypoint x="1615" y="758" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_etude_retour" bpmnElement="Flow_etude_retour">
-        <omgdi:waypoint x="1260" y="750" />
-        <omgdi:waypoint x="1260" y="805" />
-        <omgdi:waypoint x="940" y="805" />
-        <omgdi:waypoint x="940" y="578" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="1070" y="809" width="55" height="14" />
-        </bpmndi:BPMNLabel>
+        <omgdi:waypoint x="1470" y="855" />
+        <omgdi:waypoint x="1470" y="812" />
+        <omgdi:waypoint x="1175" y="812" />
+        <omgdi:waypoint x="1175" y="758" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_statut" bpmnElement="Flow_vers_gw_statut">
-        <omgdi:waypoint x="1330" y="540" />
-        <omgdi:waypoint x="1400" y="540" />
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_traitement" bpmnElement="Flow_vers_gw_traitement">
+        <omgdi:waypoint x="1690" y="720" />
+        <omgdi:waypoint x="1730" y="720" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_rapport_valider" bpmnElement="Flow_rapport_valider">
-        <omgdi:waypoint x="1440" y="540" />
-        <omgdi:waypoint x="1710" y="540" />
-        <omgdi:waypoint x="1710" y="872" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="1718" y="669" width="51" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_traitement_valider" bpmnElement="Flow_traitement_valider">
+        <omgdi:waypoint x="1770" y="720" />
+        <omgdi:waypoint x="1895" y="720" />
+        <omgdi:waypoint x="1895" y="982" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_rapport_verif" bpmnElement="Flow_rapport_verif">
-        <omgdi:waypoint x="1420" y="520" />
-        <omgdi:waypoint x="1420" y="470" />
-        <omgdi:waypoint x="1140" y="470" />
-        <omgdi:waypoint x="1140" y="692" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="1235" y="452" width="85" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_traitement_revision" bpmnElement="Flow_traitement_revision">
+        <omgdi:waypoint x="1750" y="740" />
+        <omgdi:waypoint x="1750" y="788" />
+        <omgdi:waypoint x="1355" y="788" />
+        <omgdi:waypoint x="1355" y="837" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_ordre_validation" bpmnElement="Flow_ordre_validation">
-        <omgdi:waypoint x="1780" y="910" />
-        <omgdi:waypoint x="1870" y="910" />
-        <omgdi:waypoint x="1870" y="578" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="1788" y="892" width="80" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_dm" bpmnElement="Flow_vers_gw_dm">
+        <omgdi:waypoint x="1970" y="1020" />
+        <omgdi:waypoint x="2010" y="1020" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_type" bpmnElement="Flow_vers_gw_type">
-        <omgdi:waypoint x="1940" y="540" />
-        <omgdi:waypoint x="2000" y="540" />
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_dm_valider" bpmnElement="Flow_dm_valider">
+        <omgdi:waypoint x="2050" y="1020" />
+        <omgdi:waypoint x="2175" y="1020" />
+        <omgdi:waypoint x="2175" y="1122" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_ordre_valider" bpmnElement="Flow_ordre_valider">
-        <omgdi:waypoint x="2020" y="560" />
-        <omgdi:waypoint x="2020" y="1095" />
-        <omgdi:waypoint x="2220" y="1095" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="1936" y="798" width="74" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_dm_revision" bpmnElement="Flow_dm_revision">
+        <omgdi:waypoint x="2030" y="1000" />
+        <omgdi:waypoint x="2030" y="962" />
+        <omgdi:waypoint x="1635" y="962" />
+        <omgdi:waypoint x="1635" y="758" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_ordre_verif" bpmnElement="Flow_ordre_verif">
-        <omgdi:waypoint x="2020" y="520" />
-        <omgdi:waypoint x="2020" y="475" />
-        <omgdi:waypoint x="1750" y="475" />
-        <omgdi:waypoint x="1750" y="872" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="1840" y="457" width="85" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_dj" bpmnElement="Flow_vers_gw_dj">
+        <omgdi:waypoint x="2250" y="1160" />
+        <omgdi:waypoint x="2290" y="1160" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_presidence_fin" bpmnElement="Flow_presidence_fin">
-        <omgdi:waypoint x="2290" y="1057" />
-        <omgdi:waypoint x="2290" y="578" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="2298" y="801" width="51" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_dj_valider" bpmnElement="Flow_dj_valider">
+        <omgdi:waypoint x="2330" y="1160" />
+        <omgdi:waypoint x="2455" y="1160" />
+        <omgdi:waypoint x="2455" y="758" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="BPMNEdge_Flow_chef_fin" bpmnElement="Flow_chef_fin">
-        <omgdi:waypoint x="2360" y="540" />
-        <omgdi:waypoint x="2520" y="540" />
-        <bpmndi:BPMNLabel>
-          <omgdc:Bounds x="2412" y="522" width="50" height="14" />
-        </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_dj_revision" bpmnElement="Flow_dj_revision">
+        <omgdi:waypoint x="2310" y="1140" />
+        <omgdi:waypoint x="2310" y="1102" />
+        <omgdi:waypoint x="1635" y="1102" />
+        <omgdi:waypoint x="1635" y="758" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_ordre_demander" bpmnElement="Flow_ordre_demander">
+        <omgdi:waypoint x="2530" y="720" />
+        <omgdi:waypoint x="2560" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_preuve_transmettre" bpmnElement="Flow_preuve_transmettre">
+        <omgdi:waypoint x="2710" y="720" />
+        <omgdi:waypoint x="2815" y="720" />
+        <omgdi:waypoint x="2815" y="608" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_se1" bpmnElement="Flow_vers_gw_se1">
+        <omgdi:waypoint x="2890" y="570" />
+        <omgdi:waypoint x="2930" y="570" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_se1_viser" bpmnElement="Flow_se1_viser">
+        <omgdi:waypoint x="2970" y="570" />
+        <omgdi:waypoint x="3095" y="570" />
+        <omgdi:waypoint x="3095" y="468" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_se1_revision" bpmnElement="Flow_se1_revision">
+        <omgdi:waypoint x="2950" y="590" />
+        <omgdi:waypoint x="2950" y="628" />
+        <omgdi:waypoint x="2655" y="628" />
+        <omgdi:waypoint x="2655" y="682" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_se" bpmnElement="Flow_vers_gw_se">
+        <omgdi:waypoint x="3170" y="430" />
+        <omgdi:waypoint x="3210" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_se_viser" bpmnElement="Flow_se_viser">
+        <omgdi:waypoint x="3250" y="430" />
+        <omgdi:waypoint x="3375" y="430" />
+        <omgdi:waypoint x="3375" y="328" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_se_revision" bpmnElement="Flow_se_revision">
+        <omgdi:waypoint x="3230" y="450" />
+        <omgdi:waypoint x="3230" y="488" />
+        <omgdi:waypoint x="2835" y="488" />
+        <omgdi:waypoint x="2835" y="532" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_presidence_signer" bpmnElement="Flow_presidence_signer">
+        <omgdi:waypoint x="3450" y="290" />
+        <omgdi:waypoint x="3555" y="290" />
+        <omgdi:waypoint x="3555" y="183" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_classer" bpmnElement="Flow_classer">
+        <omgdi:waypoint x="3630" y="145" />
+        <omgdi:waypoint x="3680" y="145" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

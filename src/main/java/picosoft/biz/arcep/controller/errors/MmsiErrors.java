@@ -21,6 +21,9 @@ public class MmsiErrors {
     /** Une piece declaree obligatoire par le referentiel du kernel est absente. */
     public static final String PIECES_MANQUANTES = "MMSI.ERROR.PIECES_MANQUANTES";
 
+    /** « Insertion de la Preuve de Paiement » : reference, date ou piece absente. */
+    public static final String PREUVE_PAIEMENT_MANQUANTE = "MMSI.ERROR.PREUVE_PAIEMENT_MANQUANTE";
+
     public static final String OBJECT_NOT_VALID = "MMSI.ERROR.OBJECT_NOT_VALID";
 
     /** Le dossier a un circuit demarre ou une autorisation delivree : suppression refusee. */

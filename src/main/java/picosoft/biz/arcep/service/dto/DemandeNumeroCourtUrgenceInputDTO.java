@@ -8,6 +8,7 @@ import picosoft.biz.arcep.domain.numerocourturgence.enumeration.*;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -82,6 +83,12 @@ public class DemandeNumeroCourtUrgenceInputDTO implements Serializable {
 
     /** Conclusion de l'Etude Technique, imprimee sur le rapport technique. */
     private String conclusion;
+
+    /** Preuve de paiement, saisie a « Insertion de la Preuve de Paiement ». */
+    private String referencePaiement;
+    private LocalDate datePaiement;
+    private String modePaiement;
+    private String preuvePaiementUuid;
 
     private BigDecimal fraisDossier;
 

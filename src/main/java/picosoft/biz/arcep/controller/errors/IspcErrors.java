@@ -21,6 +21,9 @@ public class IspcErrors {
     /** Une piece declaree obligatoire par le referentiel du kernel est absente. */
     public static final String PIECES_MANQUANTES = "ISPC.ERROR.PIECES_MANQUANTES";
 
+    /** « Insertion de la Preuve de Paiement » : reference, date ou piece absente. */
+    public static final String PREUVE_PAIEMENT_MANQUANTE = "ISPC.ERROR.PREUVE_PAIEMENT_MANQUANTE";
+
     public static final String OBJECT_NOT_VALID = "ISPC.ERROR.OBJECT_NOT_VALID";
 
     /** Le dossier a un circuit demarre ou une autorisation delivree : suppression refusee. */
