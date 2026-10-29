@@ -4,16 +4,17 @@
   processNavire - Processus d'autorisation de station a bord d'un navire
   ============================================================================================
   CIRCUIT DU RAPPORT D'ETUDE ARCEP (RAPPORT-1905, page 14, « Processus Infrastructure et
-  Reseau »), applique a ce type le 29/10/2026 comme a processReseau le 28/10 :
+  Reseau ») : processReseau depuis le 28/10/2026, les 11 autres circuits DRRRS depuis le
+  29/10/2026, meme suite de taches et meme dessin.
       Secretariat (saisie, numerisation, decharge) -> Presidence (annoter) -> Secretaire
       Executif (annoter, orienter) -> Secretaire Executif Adjoint 1 (annoter pour la DRRRS)
       -> Directeur DRRRS (analyser, affecter) -> Service des Fréquences (traiter)
       -> Directeur DRRRS (valider) -> Direction des Marches -> Direction Juridique
       -> Directeur DRRRS (devis, demande puis insertion de la preuve de paiement)
       -> visa du SE1 -> visa du SE -> signature du President -> Secretariat (classer).
-  Genere par gen_circuit.py depuis l'ancien circuit : nom du process, sections de chaque
-  etape, creation de l'autorisation et suffixe des evenements (Navire) en sont repris.
-  Les dossiers engages avant continuent sur leur version.
+  Genere par gen_circuit.py (scratchpad de la session) : nom du process, sections de chaque
+  etape, creation de l'autorisation et suffixe des evenements (Navire) sont repris du circuit
+  existant. Les dossiers engages avant continuent sur leur version.
 
   Groupes (tous au PREMIER NIVEAU de Keycloak, sinon le kernel ne les traduit pas en
   identifiant et personne n'a la main) : Reception (Secretariat), Presidence, « Secretaire
@@ -27,7 +28,7 @@
   relire la derniere version deployee.
   ============================================================================================
 -->
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:flowable="http://flowable.org/bpmn" targetNamespace="http://flowable.org/test">
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:flowable="http://flowable.org/bpmn" targetNamespace="http://flowable.org/test">
   <collaboration id="Collaboration_processNavire">
     <participant id="pool_processNavire" name="Processus d'autorisation de station a bord d'un navire" processRef="processNavire" />
   </collaboration>
@@ -476,7 +477,7 @@
           <flowable:property name="ordre" value="0" />
           <flowable:property name="color" value="bg-green-600 hover:bg-green-700 text-white" />
           <flowable:property name="icon" value="submit" />
-          <flowable:property name="decisionMessageConfirmation" value="Affecter le dossier au service (Service des Fréquences)" />
+          <flowable:property name="decisionMessageConfirmation" value="Affecter le dossier au Service des Fréquences" />
           <flowable:property name="decisionComponentAlert" value="PieceJointe" />
         </flowable:properties>
       </extensionElements>
@@ -601,7 +602,7 @@
       </extensionElements>
     </sequenceFlow>
     <!-- DELIVRANCE DU TITRE : l'autorisation est creee ici, avant les visas et la signature, qui portent sur elle.
-         Expression reprise de l'ancien circuit ; sa garde protege des retours en arriere. -->
+         Expression reprise du circuit existant ; sa garde protege des retours en arriere. -->
     <sequenceFlow id="Flow_preuve_transmettre" name="Transmettre pour Visa" sourceRef="Task_preuve_paiement" targetRef="Task_visa_se1">
       <extensionElements>
         <flowable:properties>
@@ -689,269 +690,343 @@
   <bpmndi:BPMNDiagram id="BPMNDiagram_processNavire">
     <bpmndi:BPMNPlane id="BPMNPlane_processNavire" bpmnElement="Collaboration_processNavire">
       <bpmndi:BPMNShape id="BPMNShape_pool_processNavire" bpmnElement="pool_processNavire" isHorizontal="true">
-        <omgdc:Bounds x="40" y="20" width="3800" height="1210" />
+        <omgdc:Bounds x="40" y="20" width="3089" height="1220" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_secretariat" bpmnElement="lane_secretariat" isHorizontal="true">
-        <omgdc:Bounds x="70" y="20" width="3770" height="200" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_secretariat" bpmnElement="lane_secretariat" isHorizontal="true" color:background-color="#f8fafc" color:border-color="#475569">
+        <omgdc:Bounds x="70" y="20" width="3059" height="240" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_presidence" bpmnElement="lane_presidence" isHorizontal="true">
-        <omgdc:Bounds x="70" y="220" width="3770" height="140" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_presidence" bpmnElement="lane_presidence" isHorizontal="true" color:background-color="#fffbeb" color:border-color="#b45309">
+        <omgdc:Bounds x="70" y="260" width="3059" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_se" bpmnElement="lane_se" isHorizontal="true">
-        <omgdc:Bounds x="70" y="360" width="3770" height="140" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_se" bpmnElement="lane_se" isHorizontal="true" color:background-color="#f5f3ff" color:border-color="#6d28d9">
+        <omgdc:Bounds x="70" y="400" width="3059" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_se1" bpmnElement="lane_se1" isHorizontal="true">
-        <omgdc:Bounds x="70" y="500" width="3770" height="140" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_se1" bpmnElement="lane_se1" isHorizontal="true" color:background-color="#eef2ff" color:border-color="#4338ca">
+        <omgdc:Bounds x="70" y="540" width="3059" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_drrrs" bpmnElement="lane_drrrs" isHorizontal="true">
-        <omgdc:Bounds x="70" y="640" width="3770" height="160" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_drrrs" bpmnElement="lane_drrrs" isHorizontal="true" color:background-color="#eff6ff" color:border-color="#1d4ed8">
+        <omgdc:Bounds x="70" y="680" width="3059" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_service" bpmnElement="lane_service" isHorizontal="true">
-        <omgdc:Bounds x="70" y="800" width="3770" height="150" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_service" bpmnElement="lane_service" isHorizontal="true" color:background-color="#ecfdf5" color:border-color="#047857">
+        <omgdc:Bounds x="70" y="820" width="3059" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_dm" bpmnElement="lane_dm" isHorizontal="true">
-        <omgdc:Bounds x="70" y="950" width="3770" height="140" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_dm" bpmnElement="lane_dm" isHorizontal="true" color:background-color="#fff7ed" color:border-color="#c2410c">
+        <omgdc:Bounds x="70" y="960" width="3059" height="140" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="BPMNShape_lane_dj" bpmnElement="lane_dj" isHorizontal="true">
-        <omgdc:Bounds x="70" y="1090" width="3770" height="140" />
+      <bpmndi:BPMNShape id="BPMNShape_lane_dj" bpmnElement="lane_dj" isHorizontal="true" color:background-color="#fff1f2" color:border-color="#be123c">
+        <omgdc:Bounds x="70" y="1100" width="3059" height="140" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Start_navire" bpmnElement="Start_navire">
-        <omgdc:Bounds x="110" y="65" width="30" height="30" />
+        <omgdc:Bounds x="102" y="177" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="95" y="217" width="50" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_debut" bpmnElement="Gw_debut" isMarkerVisible="true">
-        <omgdc:Bounds x="180" y="60" width="40" height="40" />
+        <omgdc:Bounds x="178" y="170" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_depot_web" bpmnElement="Task_depot_web">
-        <omgdc:Bounds x="260" y="42" width="150" height="76" />
+        <omgdc:Bounds x="283" y="35" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_saisie" bpmnElement="Task_saisie">
-        <omgdc:Bounds x="260" y="107" width="150" height="76" />
+        <omgdc:Bounds x="283" y="155" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_retour_saisie" bpmnElement="Gw_retour_saisie" isMarkerVisible="true">
-        <omgdc:Bounds x="450" y="125" width="40" height="40" />
+        <omgdc:Bounds x="473" y="170" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_annotation_presidence" bpmnElement="Task_annotation_presidence">
-        <omgdc:Bounds x="540" y="252" width="150" height="76" />
+        <omgdc:Bounds x="493" y="290" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_annotation_se" bpmnElement="Task_annotation_se">
-        <omgdc:Bounds x="720" y="392" width="150" height="76" />
+        <omgdc:Bounds x="613" y="430" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_annotation_se1" bpmnElement="Task_annotation_se1">
-        <omgdc:Bounds x="900" y="532" width="150" height="76" />
+        <omgdc:Bounds x="733" y="570" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_analyse" bpmnElement="Task_analyse">
-        <omgdc:Bounds x="1080" y="682" width="150" height="76" />
+        <omgdc:Bounds x="853" y="710" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_etude" bpmnElement="Task_etude">
-        <omgdc:Bounds x="1260" y="837" width="150" height="76" />
+        <omgdc:Bounds x="973" y="850" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_retour_etude" bpmnElement="Gw_retour_etude" isMarkerVisible="true">
-        <omgdc:Bounds x="1450" y="855" width="40" height="40" />
+        <omgdc:Bounds x="1163" y="865" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_validation_traitement" bpmnElement="Task_validation_traitement">
-        <omgdc:Bounds x="1540" y="682" width="150" height="76" />
+        <omgdc:Bounds x="1183" y="710" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_validation_traitement" bpmnElement="Gw_validation_traitement" isMarkerVisible="true">
-        <omgdc:Bounds x="1730" y="700" width="40" height="40" />
+        <omgdc:Bounds x="1373" y="725" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_validation_dm" bpmnElement="Task_validation_dm">
-        <omgdc:Bounds x="1820" y="982" width="150" height="76" />
+        <omgdc:Bounds x="1393" y="990" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_validation_dm" bpmnElement="Gw_validation_dm" isMarkerVisible="true">
-        <omgdc:Bounds x="2010" y="1000" width="40" height="40" />
+        <omgdc:Bounds x="1583" y="1005" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_validation_dj" bpmnElement="Task_validation_dj">
-        <omgdc:Bounds x="2100" y="1122" width="150" height="76" />
+        <omgdc:Bounds x="1603" y="1130" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_validation_dj" bpmnElement="Gw_validation_dj" isMarkerVisible="true">
-        <omgdc:Bounds x="2290" y="1140" width="40" height="40" />
+        <omgdc:Bounds x="1793" y="1145" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_ordre_recette" bpmnElement="Task_ordre_recette">
-        <omgdc:Bounds x="2380" y="682" width="150" height="76" />
+        <omgdc:Bounds x="1873" y="710" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_preuve_paiement" bpmnElement="Task_preuve_paiement">
-        <omgdc:Bounds x="2560" y="682" width="150" height="76" />
+        <omgdc:Bounds x="2153" y="710" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_visa_se1" bpmnElement="Task_visa_se1">
-        <omgdc:Bounds x="2740" y="532" width="150" height="76" />
+        <omgdc:Bounds x="2273" y="570" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_visa_se1" bpmnElement="Gw_visa_se1" isMarkerVisible="true">
-        <omgdc:Bounds x="2930" y="550" width="40" height="40" />
+        <omgdc:Bounds x="2463" y="585" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_visa_se" bpmnElement="Task_visa_se">
-        <omgdc:Bounds x="3020" y="392" width="150" height="76" />
+        <omgdc:Bounds x="2483" y="430" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Gw_visa_se" bpmnElement="Gw_visa_se" isMarkerVisible="true">
-        <omgdc:Bounds x="3210" y="410" width="40" height="40" />
+        <omgdc:Bounds x="2673" y="445" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_signature_presidence" bpmnElement="Task_signature_presidence">
-        <omgdc:Bounds x="3300" y="252" width="150" height="76" />
+        <omgdc:Bounds x="2693" y="290" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Task_classement" bpmnElement="Task_classement">
-        <omgdc:Bounds x="3480" y="107" width="150" height="76" />
+        <omgdc:Bounds x="2813" y="155" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_End_navire" bpmnElement="End_navire">
-        <omgdc:Bounds x="3680" y="130" width="30" height="30" />
+        <omgdc:Bounds x="3033" y="177" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="3026" y="217" width="50" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_debut" bpmnElement="Flow_debut">
-        <omgdi:waypoint x="140" y="80" />
-        <omgdi:waypoint x="180" y="80" />
+        <omgdi:waypoint x="138" y="195" />
+        <omgdi:waypoint x="178" y="195" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_debut_guichet" bpmnElement="Flow_debut_guichet">
-        <omgdi:waypoint x="220" y="80" />
-        <omgdi:waypoint x="335" y="80" />
-        <omgdi:waypoint x="335" y="107" />
+        <omgdi:waypoint x="228" y="195" />
+        <omgdi:waypoint x="283" y="195" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_debut_web" bpmnElement="Flow_debut_web">
-        <omgdi:waypoint x="220" y="80" />
-        <omgdi:waypoint x="260" y="80" />
+        <omgdi:waypoint x="203" y="170" />
+        <omgdi:waypoint x="203" y="75" />
+        <omgdi:waypoint x="283" y="75" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_web_soumettre" bpmnElement="Flow_web_soumettre">
-        <omgdi:waypoint x="335" y="118" />
-        <omgdi:waypoint x="335" y="107" />
+        <omgdi:waypoint x="358" y="115" />
+        <omgdi:waypoint x="358" y="155" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="364" y="128" width="61" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_saisie" bpmnElement="Flow_vers_gw_saisie">
-        <omgdi:waypoint x="410" y="145" />
-        <omgdi:waypoint x="450" y="145" />
+        <omgdi:waypoint x="433" y="195" />
+        <omgdi:waypoint x="473" y="195" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_saisie_retour" bpmnElement="Flow_saisie_retour">
-        <omgdi:waypoint x="470" y="125" />
-        <omgdi:waypoint x="470" y="32" />
-        <omgdi:waypoint x="355" y="32" />
-        <omgdi:waypoint x="355" y="118" />
+        <omgdi:waypoint x="498" y="170" />
+        <omgdi:waypoint x="498" y="75" />
+        <omgdi:waypoint x="433" y="75" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="504" y="115" width="61" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_soumettre" bpmnElement="Flow_soumettre">
-        <omgdi:waypoint x="490" y="145" />
-        <omgdi:waypoint x="615" y="145" />
-        <omgdi:waypoint x="615" y="252" />
+        <omgdi:waypoint x="523" y="195" />
+        <omgdi:waypoint x="568" y="195" />
+        <omgdi:waypoint x="568" y="290" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="574" y="235" width="61" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_annotation_presidence" bpmnElement="Flow_annotation_presidence">
-        <omgdi:waypoint x="690" y="290" />
-        <omgdi:waypoint x="795" y="290" />
-        <omgdi:waypoint x="795" y="392" />
+        <omgdi:waypoint x="643" y="330" />
+        <omgdi:waypoint x="688" y="330" />
+        <omgdi:waypoint x="688" y="430" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="694" y="373" width="74" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_annotation_se" bpmnElement="Flow_annotation_se">
-        <omgdi:waypoint x="870" y="430" />
-        <omgdi:waypoint x="975" y="430" />
-        <omgdi:waypoint x="975" y="532" />
+        <omgdi:waypoint x="763" y="470" />
+        <omgdi:waypoint x="808" y="470" />
+        <omgdi:waypoint x="808" y="570" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="814" y="513" width="55" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_annotation_se1" bpmnElement="Flow_annotation_se1">
-        <omgdi:waypoint x="1050" y="570" />
-        <omgdi:waypoint x="1155" y="570" />
-        <omgdi:waypoint x="1155" y="682" />
+        <omgdi:waypoint x="883" y="610" />
+        <omgdi:waypoint x="928" y="610" />
+        <omgdi:waypoint x="928" y="710" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="934" y="646" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_analyse" bpmnElement="Flow_analyse">
-        <omgdi:waypoint x="1230" y="720" />
-        <omgdi:waypoint x="1335" y="720" />
-        <omgdi:waypoint x="1335" y="837" />
+        <omgdi:waypoint x="928" y="790" />
+        <omgdi:waypoint x="928" y="890" />
+        <omgdi:waypoint x="973" y="890" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="832" y="826" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_etude" bpmnElement="Flow_vers_gw_etude">
-        <omgdi:waypoint x="1410" y="875" />
-        <omgdi:waypoint x="1450" y="875" />
+        <omgdi:waypoint x="1123" y="890" />
+        <omgdi:waypoint x="1163" y="890" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_pour_validation" bpmnElement="Flow_pour_validation">
-        <omgdi:waypoint x="1490" y="875" />
-        <omgdi:waypoint x="1615" y="875" />
-        <omgdi:waypoint x="1615" y="758" />
+        <omgdi:waypoint x="1213" y="890" />
+        <omgdi:waypoint x="1258" y="890" />
+        <omgdi:waypoint x="1258" y="790" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="1264" y="826" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_etude_retour" bpmnElement="Flow_etude_retour">
-        <omgdi:waypoint x="1470" y="855" />
-        <omgdi:waypoint x="1470" y="812" />
-        <omgdi:waypoint x="1175" y="812" />
-        <omgdi:waypoint x="1175" y="758" />
+        <omgdi:waypoint x="1188" y="865" />
+        <omgdi:waypoint x="1188" y="806" />
+        <omgdi:waypoint x="963" y="806" />
+        <omgdi:waypoint x="963" y="790" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="1194" y="828" width="61" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_traitement" bpmnElement="Flow_vers_gw_traitement">
-        <omgdi:waypoint x="1690" y="720" />
-        <omgdi:waypoint x="1730" y="720" />
+        <omgdi:waypoint x="1333" y="750" />
+        <omgdi:waypoint x="1373" y="750" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_traitement_valider" bpmnElement="Flow_traitement_valider">
-        <omgdi:waypoint x="1770" y="720" />
-        <omgdi:waypoint x="1895" y="720" />
-        <omgdi:waypoint x="1895" y="982" />
+        <omgdi:waypoint x="1423" y="750" />
+        <omgdi:waypoint x="1468" y="750" />
+        <omgdi:waypoint x="1468" y="990" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="1474" y="863" width="49" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_traitement_revision" bpmnElement="Flow_traitement_revision">
-        <omgdi:waypoint x="1750" y="740" />
-        <omgdi:waypoint x="1750" y="788" />
-        <omgdi:waypoint x="1355" y="788" />
-        <omgdi:waypoint x="1355" y="837" />
+        <omgdi:waypoint x="1398" y="775" />
+        <omgdi:waypoint x="1398" y="946" />
+        <omgdi:waypoint x="1048" y="946" />
+        <omgdi:waypoint x="1048" y="930" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="1180" y="928" width="86" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_dm" bpmnElement="Flow_vers_gw_dm">
-        <omgdi:waypoint x="1970" y="1020" />
-        <omgdi:waypoint x="2010" y="1020" />
+        <omgdi:waypoint x="1543" y="1030" />
+        <omgdi:waypoint x="1583" y="1030" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_dm_valider" bpmnElement="Flow_dm_valider">
-        <omgdi:waypoint x="2050" y="1020" />
-        <omgdi:waypoint x="2175" y="1020" />
-        <omgdi:waypoint x="2175" y="1122" />
+        <omgdi:waypoint x="1633" y="1030" />
+        <omgdi:waypoint x="1678" y="1030" />
+        <omgdi:waypoint x="1678" y="1130" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="1684" y="1073" width="49" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_dm_revision" bpmnElement="Flow_dm_revision">
-        <omgdi:waypoint x="2030" y="1000" />
-        <omgdi:waypoint x="2030" y="962" />
-        <omgdi:waypoint x="1635" y="962" />
-        <omgdi:waypoint x="1635" y="758" />
+        <omgdi:waypoint x="1608" y="1005" />
+        <omgdi:waypoint x="1608" y="700" />
+        <omgdi:waypoint x="1278" y="700" />
+        <omgdi:waypoint x="1278" y="710" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="1614" y="845" width="86" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_dj" bpmnElement="Flow_vers_gw_dj">
-        <omgdi:waypoint x="2250" y="1160" />
-        <omgdi:waypoint x="2290" y="1160" />
+        <omgdi:waypoint x="1753" y="1170" />
+        <omgdi:waypoint x="1793" y="1170" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_dj_valider" bpmnElement="Flow_dj_valider">
-        <omgdi:waypoint x="2330" y="1160" />
-        <omgdi:waypoint x="2455" y="1160" />
-        <omgdi:waypoint x="2455" y="758" />
+        <omgdi:waypoint x="1843" y="1170" />
+        <omgdi:waypoint x="1948" y="1170" />
+        <omgdi:waypoint x="1948" y="790" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="1954" y="973" width="49" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_dj_revision" bpmnElement="Flow_dj_revision">
-        <omgdi:waypoint x="2310" y="1140" />
-        <omgdi:waypoint x="2310" y="1102" />
-        <omgdi:waypoint x="1635" y="1102" />
-        <omgdi:waypoint x="1635" y="758" />
+        <omgdi:waypoint x="1818" y="1145" />
+        <omgdi:waypoint x="1818" y="690" />
+        <omgdi:waypoint x="1238" y="690" />
+        <omgdi:waypoint x="1238" y="710" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="1824" y="910" width="86" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_ordre_demander" bpmnElement="Flow_ordre_demander">
-        <omgdi:waypoint x="2530" y="720" />
-        <omgdi:waypoint x="2560" y="720" />
+        <omgdi:waypoint x="2023" y="750" />
+        <omgdi:waypoint x="2153" y="750" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="2043" y="716" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_preuve_transmettre" bpmnElement="Flow_preuve_transmettre">
-        <omgdi:waypoint x="2710" y="720" />
-        <omgdi:waypoint x="2815" y="720" />
-        <omgdi:waypoint x="2815" y="608" />
+        <omgdi:waypoint x="2228" y="710" />
+        <omgdi:waypoint x="2228" y="610" />
+        <omgdi:waypoint x="2273" y="610" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="2132" y="646" width="90" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_se1" bpmnElement="Flow_vers_gw_se1">
-        <omgdi:waypoint x="2890" y="570" />
-        <omgdi:waypoint x="2930" y="570" />
+        <omgdi:waypoint x="2423" y="610" />
+        <omgdi:waypoint x="2463" y="610" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_se1_viser" bpmnElement="Flow_se1_viser">
-        <omgdi:waypoint x="2970" y="570" />
-        <omgdi:waypoint x="3095" y="570" />
-        <omgdi:waypoint x="3095" y="468" />
+        <omgdi:waypoint x="2513" y="610" />
+        <omgdi:waypoint x="2558" y="610" />
+        <omgdi:waypoint x="2558" y="510" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="2564" y="553" width="37" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_se1_revision" bpmnElement="Flow_se1_revision">
-        <omgdi:waypoint x="2950" y="590" />
-        <omgdi:waypoint x="2950" y="628" />
-        <omgdi:waypoint x="2655" y="628" />
-        <omgdi:waypoint x="2655" y="682" />
+        <omgdi:waypoint x="2488" y="635" />
+        <omgdi:waypoint x="2488" y="806" />
+        <omgdi:waypoint x="2228" y="806" />
+        <omgdi:waypoint x="2228" y="790" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="2494" y="713" width="86" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_vers_gw_se" bpmnElement="Flow_vers_gw_se">
-        <omgdi:waypoint x="3170" y="430" />
-        <omgdi:waypoint x="3210" y="430" />
+        <omgdi:waypoint x="2633" y="470" />
+        <omgdi:waypoint x="2673" y="470" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_se_viser" bpmnElement="Flow_se_viser">
-        <omgdi:waypoint x="3250" y="430" />
-        <omgdi:waypoint x="3375" y="430" />
-        <omgdi:waypoint x="3375" y="328" />
+        <omgdi:waypoint x="2723" y="470" />
+        <omgdi:waypoint x="2768" y="470" />
+        <omgdi:waypoint x="2768" y="370" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="2774" y="413" width="37" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_se_revision" bpmnElement="Flow_se_revision">
-        <omgdi:waypoint x="3230" y="450" />
-        <omgdi:waypoint x="3230" y="488" />
-        <omgdi:waypoint x="2835" y="488" />
-        <omgdi:waypoint x="2835" y="532" />
+        <omgdi:waypoint x="2698" y="495" />
+        <omgdi:waypoint x="2698" y="666" />
+        <omgdi:waypoint x="2348" y="666" />
+        <omgdi:waypoint x="2348" y="650" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="2704" y="573" width="86" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_presidence_signer" bpmnElement="Flow_presidence_signer">
-        <omgdi:waypoint x="3450" y="290" />
-        <omgdi:waypoint x="3555" y="290" />
-        <omgdi:waypoint x="3555" y="183" />
+        <omgdi:waypoint x="2843" y="330" />
+        <omgdi:waypoint x="2888" y="330" />
+        <omgdi:waypoint x="2888" y="235" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="2894" y="275" width="43" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="BPMNEdge_Flow_classer" bpmnElement="Flow_classer">
-        <omgdi:waypoint x="3630" y="145" />
-        <omgdi:waypoint x="3680" y="145" />
+        <omgdi:waypoint x="2963" y="195" />
+        <omgdi:waypoint x="3033" y="195" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="2973" y="175" width="49" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
