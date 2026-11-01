@@ -15,6 +15,14 @@ import java.io.Serializable;
 @AllArgsConstructor
 public class LiaisonReseauDTO implements Serializable {
 
+    /**
+     * Fige a la valeur calculee AVANT l'ajout de `geometrie` : Flowable garde le
+     * dossier serialise (DemandeReseauOutputDTO, liaisons comprises) ; sans elle,
+     * le nouveau champ changerait l'identifiant et les circuits en cours ne se
+     * reliraient plus.
+     */
+    private static final long serialVersionUID = 5370645802839841300L;
+
     private Long id;
 
     private NatureLiaison nature;
@@ -26,6 +34,8 @@ public class LiaisonReseauDTO implements Serializable {
     private Double debitEmission;
     private Double debitReception;
     private Integer nombreBonds;
+    /** Points de passage en JSON [[lat, lon], ...] ; vide : ligne directe (voir LiaisonReseau). */
+    private String geometrie;
 
     private Long siteOrigineId;
     private Long siteExtremiteId;

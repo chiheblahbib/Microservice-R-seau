@@ -54,6 +54,15 @@ public class LiaisonReseau extends Auditable implements Serializable {
     @Column(name = "nombre_bonds")
     private Integer nombreBonds;
 
+    /**
+     * Le trace de la liaison sur la carte de l'editeur : les points de passage
+     * entre l'origine et l'extremite, en JSON [[lat, lon], ...] (WGS84). Vide
+     * ou absent : ligne directe entre les deux sites. Un trace, pas la longueur
+     * reelle d'un cable.
+     */
+    @Column(name = "geometrie", columnDefinition = "text")
+    private String geometrie;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "site_origine_id")
     private SiteReseau siteOrigine;
