@@ -675,6 +675,8 @@ public class DemandeNumeroCourtUrgenceService {
         // A l'Etude technique, le numero attribue part avec la decision, qui l'imprime.
         if (aLEtudeTechnique(entity)) {
             exigerNumeroAttribue(input.getNumeroAttribue());
+            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.NUMERO_COURT_URGENCE, entity.getId(),
+                    java.util.Collections.singletonList(input.getNumeroAttribue() != null ? input.getNumeroAttribue() : entity.getNumeroAttribue()));
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui

@@ -642,6 +642,13 @@ public class DemandePqService {
         // A l'Etude technique, les blocs a attribuer partent avec la decision, qui les imprime.
         if (aLEtudeTechnique(entity)) {
             exigerAttributions(input.getAttributions());
+            List<String> attribues = new ArrayList<>();
+            if (input.getAttributions() != null) {
+                input.getAttributions().forEach(a -> attribues.add(a.getBloc()));
+            } else if (entity.getAttributions() != null) {
+                entity.getAttributions().forEach(a -> attribues.add(a.getBloc()));
+            }
+            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.BLOC_PQ, entity.getId(), attribues);
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui

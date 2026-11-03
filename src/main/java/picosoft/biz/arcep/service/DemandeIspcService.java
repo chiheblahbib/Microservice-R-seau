@@ -634,6 +634,8 @@ public class DemandeIspcService {
         // A l'Etude technique, le code ISPC attribue part avec la decision, qui l'imprime.
         if (aLEtudeTechnique(entity)) {
             exigerCodeIspcAttribue(input.getCodeIspcAttribue());
+            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.CODE_ISPC, entity.getId(),
+                    java.util.Collections.singletonList(input.getCodeIspcAttribue() != null ? input.getCodeIspcAttribue() : entity.getCodeIspcAttribue()));
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui

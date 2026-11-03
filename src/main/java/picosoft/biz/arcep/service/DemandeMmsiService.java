@@ -637,6 +637,8 @@ public class DemandeMmsiService {
         // A l'Etude technique, le MMSI attribue part avec la decision, qui l'imprime.
         if (aLEtudeTechnique(entity)) {
             exigerMmsiAttribue(input.getMmsiAttribue());
+            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.MMSI, entity.getId(),
+                    java.util.Collections.singletonList(input.getMmsiAttribue() != null ? input.getMmsiAttribue() : entity.getMmsiAttribue()));
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui

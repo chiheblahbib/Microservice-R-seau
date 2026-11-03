@@ -5,7 +5,9 @@ import picosoft.biz.arcep.domain.shared.enumeration.StatutRessourceNumerotation;
 import picosoft.biz.arcep.domain.shared.enumeration.TypeRessourceNumerotation;
 import picosoft.biz.arcep.service.RegistreNumerotationService;
 import picosoft.biz.arcep.service.dto.ChangementStatutRessourceDTO;
+import picosoft.biz.arcep.service.dto.ImportRegistreDTO;
 import picosoft.biz.arcep.service.dto.RegistreNumerotationDTO;
+import picosoft.biz.arcep.service.dto.RessourceRegistreDTO;
 
 import java.util.List;
 
@@ -37,6 +39,19 @@ public class RegistreNumerotationController {
             @RequestParam(value = "statut", required = false) StatutRessourceNumerotation statut,
             @RequestParam(value = "code", required = false) String code) {
         return registreNumerotationService.lister(type, operateur, statut, code);
+    }
+
+    /** Une ressource attribuee avant la plateforme (Chef Centre, garde par le service). */
+    @PostMapping("/registre-numerotation")
+    public RegistreNumerotationDTO ajouter(@RequestBody RessourceRegistreDTO ressource) {
+        return registreNumerotationService.ajouter(ressource);
+    }
+
+    /** Import de ces ressources : compte rendu par ligne, puis tout ou rien (Chef Centre). */
+    @PostMapping("/registre-numerotation/import")
+    public ImportRegistreDTO importer(@RequestBody List<RessourceRegistreDTO> lignes,
+                                      @RequestParam(value = "simulation", defaultValue = "true") boolean simulation) {
+        return registreNumerotationService.importer(lignes, simulation);
     }
 
     @PutMapping("/registre-numerotation/{id}/statut")

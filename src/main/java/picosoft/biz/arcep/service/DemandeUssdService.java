@@ -993,6 +993,16 @@ public class DemandeUssdService {
         if (aLEtudeTechnique(entity)) {
             exigerCodesAttribues(input.getCodes());
             exigerAttributions(input.getAttributions());
+            List<String> attribues = new ArrayList<>();
+            if (input.getAttributions() != null) {
+                input.getAttributions().forEach(a -> attribues.add(a.getCode()));
+            } else if (entity.getAttributions() != null) {
+                entity.getAttributions().forEach(a -> attribues.add(a.getCode()));
+            }
+            if (input.getCodes() != null) {
+                input.getCodes().forEach(c -> attribues.add(c == null ? null : c.getCodeAttribue()));
+            }
+            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.CODE_USSD, entity.getId(), attribues);
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
