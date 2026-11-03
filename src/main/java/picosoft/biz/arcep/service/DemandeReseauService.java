@@ -26,6 +26,8 @@ import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.ReseauErrors;
 import picosoft.biz.arcep.domain.reseau.DemandeReseau;
+import picosoft.biz.arcep.domain.reseau.SiteReseau;
+import picosoft.biz.arcep.domain.reseau.TypeReseauDeclare;
 import picosoft.biz.arcep.domain.shared.Commentaire;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeReseauRepository;
@@ -35,8 +37,6 @@ import picosoft.biz.arcep.service.dto.ApplicantDTO;
 import picosoft.biz.arcep.service.dto.ClientDTO;
 import picosoft.biz.arcep.service.dto.DemandeReseauDTO;
 
-import picosoft.biz.arcep.service.dto.SiteReseauDTO;
-import picosoft.biz.arcep.service.dto.TypeReseauDeclareDTO;
 import picosoft.biz.arcep.service.dto.DemandeReseauInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeReseauOutputDTO;
 import picosoft.biz.arcep.service.mapper.DemandeReseauInputMapper;
@@ -357,35 +357,43 @@ public class DemandeReseauService {
         // MEME personne, sous deux titres. Un seul controle les couvre.
         exigerDemandeur(input, manques);
 
-        if (input.getTypesReseau() == null || input.getTypesReseau().isEmpty()) {
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    ReseauErrors.CLASS, ReseauErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeReseau entity) {
+        List<String> manques = new ArrayList<>();
+
+        if (entity.getTypesReseau() == null || entity.getTypesReseau().isEmpty()) {
             manques.add("au moins un type de reseau a exploiter");
-        } else {
+        } else if (entity.getTypesReseau().stream()
+                .anyMatch(t -> t.getType() == TypeReseau.AUTRE && estVide(t.getPrecisionAutre()))) {
             // Une case « Autres » cochee sans texte ne dit rien a l'instructeur.
-            boolean autreSansPrecision = input.getTypesReseau().stream()
-                    .anyMatch(t -> t.getType() == TypeReseau.AUTRE && estVide(t.getPrecisionAutre()));
-            if (autreSansPrecision) {
-                manques.add("la precision du type de reseau « Autres »");
-            }
+            manques.add("la precision du type de reseau « Autres »");
         }
 
-        if (input.getServices() == null || input.getServices().isEmpty()) {
+        if (entity.getServices() == null || entity.getServices().isEmpty()) {
             manques.add("au moins un type de service a exploiter");
-        } else {
+        } else if (entity.getServices().stream()
+                .anyMatch(x -> (x.getType() == TypeService.TELEPHONIE || x.getType() == TypeService.TELEPHONIE_IP)
+                            && x.getPortee() == null)) {
             // La telephonie se decline en portee ; les deux autres services non.
-            boolean porteeManquante = input.getServices().stream()
-                    .anyMatch(x -> (x.getType() == TypeService.TELEPHONIE
-                                 || x.getType() == TypeService.TELEPHONIE_IP)
-                                && x.getPortee() == null);
-            if (porteeManquante) {
-                manques.add("la portee des services de telephonie (locale, nationale ou internationale)");
-            }
+            manques.add("la portee des services de telephonie (locale, nationale ou internationale)");
         }
 
-        if (input.getSites() == null || input.getSites().isEmpty()) {
+        if (entity.getSites() == null || entity.getSites().isEmpty()) {
             manques.add("au moins un site d'implantation");
         } else {
-            for (int i = 0; i < input.getSites().size(); i++) {
-                SiteReseauDTO site = input.getSites().get(i);
+            for (int i = 0; i < entity.getSites().size(); i++) {
+                SiteReseau site = entity.getSites().get(i);
                 String ou = "site " + (i + 1);
                 if (estVide(site.getNomSite()))  { manques.add(ou + " : le nom"); }
                 if (estVide(site.getProvince())) { manques.add(ou + " : la province"); }
@@ -394,7 +402,7 @@ public class DemandeReseauService {
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
-                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     ReseauErrors.CLASS, ReseauErrors.OBJECT_NOT_VALID);
         }
     }
@@ -489,26 +497,23 @@ public class DemandeReseauService {
     private static final String DEVISE_PAR_DEFAUT = "XAF";
 
     /**
-     * Arrete le montant des frais de dossier, au DEPOT et une seule fois.
+     * Arrete le montant des frais de dossier, quand le service transmet son Etude technique,
+     * et une seule fois : c'est la que les types de reseau sont connus (decision du 02/11/2026).
      *
-     * Le bareme est applique ICI, et nulle part ailleurs : le laisser au
-     * navigateur reviendrait a laisser le demandeur fixer le prix de sa propre
-     * demande. Le formulaire l'affiche pendant la saisie, mais a titre
-     * indicatif -- c'est cette valeur-ci qui est conservee sur le dossier.
+     * Le bareme est applique ICI, et nulle part ailleurs : le laisser au navigateur
+     * reviendrait a laisser fixer le prix de la demande. L'ecran l'affiche a titre indicatif.
      *
-     * Le montant n'est pose que s'il est absent : un dossier deja depose garde
-     * le sien, faute de quoi une revision du bareme reecrirait le prix de
-     * dossiers deja instruits, voire deja payes.
-     *
-     * `exigerPourSoumission` a deja garanti qu'au moins un type est declare.
+     * Le montant n'est pose que s'il est absent : un dossier qui en a un (ajuste a l'Etude,
+     * ou depose avant cette decision) le garde, faute de quoi une revision du bareme
+     * reecrirait le prix de dossiers deja instruits, voire deja payes.
      */
-    void arreterFraisDossier(DemandeReseauInputDTO input) {
-        if (input.getFraisDossier() != null) {
+    private void arreterFraisDossier(DemandeReseau entity) {
+        if (entity.getFraisDossier() != null) {
             return;
         }
-        List<TypeReseau> types = (input.getTypesReseau() == null ? List.<TypeReseauDeclareDTO>of() : input.getTypesReseau())
+        List<TypeReseau> types = (entity.getTypesReseau() == null ? List.<TypeReseauDeclare>of() : entity.getTypesReseau())
                 .stream()
-                .map(TypeReseauDeclareDTO::getType)
+                .map(TypeReseauDeclare::getType)
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .toList();
@@ -517,10 +522,10 @@ public class DemandeReseauService {
             return;
         }
         boolean pmrSeul = types.size() == 1 && types.get(0) == TypeReseau.PMR;
-        input.setFraisDossier(pmrSeul ? FRAIS_PMR_SEUL : FRAIS_AUTRES);
+        entity.setFraisDossier(pmrSeul ? FRAIS_PMR_SEUL : FRAIS_AUTRES);
 
-        if (estVide(input.getDeviseFrais())) {
-            input.setDeviseFrais(DEVISE_PAR_DEFAUT);
+        if (estVide(entity.getDeviseFrais())) {
+            entity.setDeviseFrais(DEVISE_PAR_DEFAUT);
         }
     }
 
@@ -534,7 +539,6 @@ public class DemandeReseauService {
 
         input.setCreatedDate(ZonedDateTime.now());
         input.setSendedDate(ZonedDateTime.now());
-        arreterFraisDossier(input);
 
         DemandeReseau entity = toEntityOrLoad(input);
         entity = demandeReseauRepository.save(entity);
@@ -600,15 +604,13 @@ public class DemandeReseauService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(ReseauErrors.OBJECT_NOT_AUTHORIZED,
-                    ReseauErrors.CLASS, ReseauErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         demandeReseauInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+            arreterFraisDossier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -648,6 +650,14 @@ public class DemandeReseauService {
                     ReseauErrors.CLASS, ReseauErrors.ACL_CLASS_NOT_FOUND);
         }
 
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeReseauRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
+        }
+
         DemandeReseau entity = toEntityOrLoad(input);
         entity = demandeReseauRepository.save(entity);
 
@@ -671,6 +681,17 @@ public class DemandeReseauService {
     }
 
     // ------------------------------------------------------------- internes
+
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeReseau entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(ReseauErrors.OBJECT_NOT_AUTHORIZED,
+                    ReseauErrors.CLASS, ReseauErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
 
     /** Cle de la tache de saisie dans processReseau.bpmn20.xml. */
     private static final String TACHE_SAISIE = "Task_saisie";
@@ -729,6 +750,8 @@ public class DemandeReseauService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /**
      * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a la Demande de
