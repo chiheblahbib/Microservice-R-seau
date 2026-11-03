@@ -28,6 +28,7 @@ import picosoft.biz.arcep.controller.errors.ReseauErrors;
 import picosoft.biz.arcep.domain.reseau.DemandeReseau;
 import picosoft.biz.arcep.domain.reseau.SiteReseau;
 import picosoft.biz.arcep.domain.reseau.TypeReseauDeclare;
+import picosoft.biz.arcep.service.dto.LiaisonReseauDTO;
 import picosoft.biz.arcep.domain.shared.Commentaire;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeReseauRepository;
@@ -531,6 +532,7 @@ public class DemandeReseauService {
 
     public DemandeReseauOutputDTO initAndSubmit(DemandeReseauInputDTO input, AclClass aclClass) throws Exception {
         exigerPourSoumission(input);
+        exigerGeometries(input.getLiaisons());
         if (aclClass == null) {
             throw new BadRequestAlertException(ReseauErrors.ACL_CLASS_NOT_FOUND,
                     ReseauErrors.CLASS, ReseauErrors.ACL_CLASS_NOT_FOUND);
@@ -605,6 +607,7 @@ public class DemandeReseauService {
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
         exigerLaMain(entity, aclClass);
+        exigerGeometries(input.getLiaisons());
 
         demandeReseauInputMapper.partialUpdate(entity, input);
         if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
@@ -657,6 +660,7 @@ public class DemandeReseauService {
                     .filter(d -> d.getWfProcessID() != null)
                     .ifPresent(d -> exigerLaMain(d, aclClass));
         }
+        exigerGeometries(input.getLiaisons());
 
         DemandeReseau entity = toEntityOrLoad(input);
         entity = demandeReseauRepository.save(entity);
@@ -681,6 +685,37 @@ public class DemandeReseauService {
     }
 
     // ------------------------------------------------------------- internes
+
+    /**
+     * Les points d'entree REST (POST et PUT demande-reseaux) : memes regles que l'enregistrement
+     * du formulaire. Un dossier engage ne s'ecrit que par qui a la main sur la tache.
+     */
+    public void controlerEcriture(Long id, List<LiaisonReseauDTO> liaisons, AclClass aclClass) {
+        if (id != null) {
+            demandeReseauRepository.findById(id)
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
+        }
+        exigerGeometries(liaisons);
+    }
+
+    /** Refuse un trace que l'editeur cartographique n'aurait pas pu ecrire. */
+    private void exigerGeometries(List<LiaisonReseauDTO> liaisons) {
+        if (liaisons == null) {
+            return;
+        }
+        List<String> erreurs = new ArrayList<>();
+        for (int i = 0; i < liaisons.size(); i++) {
+            String motif = liaisons.get(i) == null ? null : GeometrieLiaison.motifInvalide(liaisons.get(i).getGeometrie());
+            if (motif != null) {
+                erreurs.add("liaison " + (i + 1) + " : " + motif);
+            }
+        }
+        if (!erreurs.isEmpty()) {
+            throw new BadRequestAlertException("Le trace ne peut pas etre enregistre : " + String.join(", ", erreurs),
+                    ReseauErrors.CLASS, ReseauErrors.OBJECT_NOT_VALID);
+        }
+    }
 
     /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
     private void exigerLaMain(DemandeReseau entity, AclClass aclClass) {

@@ -59,12 +59,14 @@ public class DemandeReseauController {
 
     @PostMapping("/demande-reseaux")
     public ResponseEntity<DemandeReseauDTO> create(@RequestBody @Valid DemandeReseauDTO dto) {
+        demandeReseauService.controlerEcriture(dto.getId(), dto.getLiaisons(), aclClass());
         return ResponseEntity.ok(demandeReseauService.save(dto));
     }
 
     @PutMapping("/demande-reseaux/{id}")
     public ResponseEntity<DemandeReseauDTO> update(@PathVariable Long id,
                                                          @RequestBody @Valid DemandeReseauDTO dto) {
+        demandeReseauService.controlerEcriture(id, dto.getLiaisons(), aclClass());
         return ResponseEntity.ok(demandeReseauService.update(id, dto));
     }
 
