@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import picosoft.biz.arcep.Workflow.service.WorkflowService;
 import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.domain.shared.Client;
@@ -44,9 +45,14 @@ import java.util.stream.Collectors;
  *   - un registre commun a tous les types, filtre par type a l'ecran.
  *
  * Decisions du 02/11/2026 : une ressource inscrite au registre (hors RETIRE) ne peut plus
- * etre attribuee a l'Etude (exigerHorsRegistre) ; une ressource seulement portee par un
+ * etre attribuee a l'Etude (exigerRessourcesLibres) ; une ressource seulement portee par un
  * autre dossier en cours reste un avertissement. Les ressources attribuees avant la
  * plateforme entrent par ajouter et importer, reserves au Chef Centre.
+ *
+ * Decisions du 04/11/2026 (exigerRessourcesLibres) :
+ *   - un renouvellement ou une modification reconduit la ressource de son titulaire ;
+ *   - le premier dossier qui passe la derniere validation garde la ressource : apres elle, le
+ *     circuit ne revient plus a l'Etude. Les autres y retournent en choisir une autre.
  *
  * Le service ne connait aucun type de dossier : chaque service de dossier lui donne ce
  * qu'il attribue (inscrire) et ce que ses autres dossiers portent (attribueesAilleurs).
@@ -72,24 +78,51 @@ public class RegistreNumerotationService {
     private static final int LONGUEUR_COLONNE = 255;
     private static final DateTimeFormatter DATE_FRANCAISE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    /** Les natures qui portent sur une autorisation existante. */
+    private static final Set<String> NATURES_SUR_EXISTANT = Set.of("RENOUVELLEMENT", "MODIFICATION");
+
+    /** Les decisions qui rapprochent un dossier de l'ordre de recette. Retourner et Pour Revision restent libres. */
+    private static final Set<String> DECISIONS_QUI_ENGAGENT = Set.of(
+            "Flow_pour_validation", "Flow_traitement_valider", "Flow_dm_valider", "Flow_dj_valider");
+
+    /**
+     * Les taches d'ou aucun flux ne revient a l'Etude, les memes dans les six circuits : le
+     * dossier ira jusqu'a la cloture avec sa ressource, qui lui est donc reservee.
+     */
+    private static final Set<String> TACHES_SANS_RETOUR = Set.of("Task_ordre_recette", "Task_preuve_paiement",
+            "Task_visa_se1", "Task_visa_se", "Task_signature_presidence", "Task_classement");
+
     /** Une ressource qu'un dossier clos attribue, et son format s'il en a un. */
     public record RessourceAInscrire(String code, String format) { }
 
     /** Une ressource portee par un dossier, pour le controle des conflits. */
     public record RessourceSurDossier(TypeRessourceNumerotation type, String code, Long demandeId,
                                       String reference, String activityName, Boolean endProcess,
-                                      String operateur) { }
+                                      String operateur, String wfProcessId) { }
+
+    /**
+     * Le dossier pour lequel on regarde une ressource : sa nature (l'enum de son type) et son
+     * titulaire disent s'il peut reconduire une ressource inscrite.
+     */
+    public record DossierConsulte(Long id, Enum<?> nature, Client titulaire) {
+        boolean surAutorisationExistante() {
+            return nature != null && NATURES_SUR_EXISTANT.contains(nature.name());
+        }
+    }
 
     private final RegistreNumerotationRepository registreNumerotationRepository;
     private final RegistreNumerotationMapper registreNumerotationMapper;
     private final CurrentUser currentUser;
+    private final WorkflowService workflowService;
 
     public RegistreNumerotationService(RegistreNumerotationRepository registreNumerotationRepository,
                                        RegistreNumerotationMapper registreNumerotationMapper,
-                                       CurrentUser currentUser) {
+                                       CurrentUser currentUser,
+                                       WorkflowService workflowService) {
         this.registreNumerotationRepository = registreNumerotationRepository;
         this.registreNumerotationMapper = registreNumerotationMapper;
         this.currentUser = currentUser;
+        this.workflowService = workflowService;
     }
 
     /**
@@ -97,7 +130,8 @@ public class RegistreNumerotationService {
      *
      * Une seule fois par dossier (type et identifiant) : un second passage ne double pas
      * les lignes, et ne defait pas un statut que le Chef Centre aurait deja change. Une
-     * ressource vide ou repetee est ignoree.
+     * ressource vide ou repetee est ignoree. Une reconduction reprend la ligne de la ressource :
+     * son statut, que seul le Chef Centre change, vaut ainsi pour la ressource entiere.
      */
     public void inscrire(TypeRessourceNumerotation type, Long demandeId, String reference,
                          Client titulaire, String service, List<RessourceAInscrire> ressources) {
@@ -109,6 +143,7 @@ public class RegistreNumerotationService {
         String rccm = titulaire == null ? null : titulaire.getTradeRegisterNumber();
         ZonedDateTime maintenant = ZonedDateTime.now();
 
+        List<RegistreNumerotation> existantes = registreNumerotationRepository.findHors(planDe(type), type, demandeId);
         List<RegistreNumerotation> lignes = new ArrayList<>();
         Set<String> vus = new HashSet<>();
         for (RessourceAInscrire r : ressources == null ? List.<RessourceAInscrire>of() : ressources) {
@@ -116,18 +151,21 @@ public class RegistreNumerotationService {
             if (code == null || code.isEmpty() || !vus.add(code)) {
                 continue;
             }
-            RegistreNumerotation ligne = new RegistreNumerotation();
-            ligne.setTypeRessource(type);
-            ligne.setCode(code);
-            ligne.setFormat(estRenseigne(r.format()) ? r.format().trim() : null);
-            ligne.setStatut(StatutRessourceNumerotation.ATTRIBUE);
+            RegistreNumerotation ligne = ligneAReconduire(existantes, type, code, titulaire, reference);
+            if (ligne == null) {
+                ligne = new RegistreNumerotation();
+                ligne.setTypeRessource(type);
+                ligne.setCode(code);
+                ligne.setStatut(StatutRessourceNumerotation.ATTRIBUE);
+                ligne.setDateStatut(maintenant);
+            }
+            ligne.setFormat(estRenseigne(r.format()) ? r.format().trim() : ligne.getFormat());
             ligne.setOperateur(operateur);
             ligne.setOperateurRccm(rccm);
             ligne.setDemandeId(demandeId);
             ligne.setReferenceDossier(reference);
             ligne.setDateAttribution(maintenant);
-            ligne.setService(estRenseigne(service) ? service.trim() : null);
-            ligne.setDateStatut(maintenant);
+            ligne.setService(estRenseigne(service) ? service.trim() : ligne.getService());
             lignes.add(ligne);
         }
         if (lignes.isEmpty()) {
@@ -136,6 +174,28 @@ public class RegistreNumerotationService {
         }
         registreNumerotationRepository.saveAll(lignes);
         log.info("Dossier {} {} clos : {} ressource(s) inscrite(s) au registre.", type, reference, lignes.size());
+    }
+
+    /**
+     * La ligne qu'un dossier clos reprend : meme ressource, meme type, meme operateur. Le circuit
+     * a refuse la ressource d'un autre operateur ; une telle ligne vient donc d'un ajout du Chef
+     * Centre apres le dernier controle : le dossier clos ne peut plus revenir, le journal le dit.
+     */
+    private RegistreNumerotation ligneAReconduire(List<RegistreNumerotation> existantes, TypeRessourceNumerotation type,
+                                                  String code, Client titulaire, String reference) {
+        String cherche = FormesNumerotation.sansEspaces(code);
+        for (RegistreNumerotation e : existantes) {
+            if (e.getStatut() == StatutRessourceNumerotation.RETIRE
+                    || !cherche.equals(FormesNumerotation.sansEspaces(e.getCode()))) {
+                continue;
+            }
+            if (e.getTypeRessource() == type && memeOperateur(e, titulaire)) {
+                return e;
+            }
+            log.warn("Ressource {} inscrite deux fois : pour {} ({}), et par le dossier {} qui vient de se clore.",
+                    code, e.getOperateur(), e.getReferenceDossier(), reference);
+        }
+        return null;
     }
 
     /**
@@ -194,46 +254,108 @@ public class RegistreNumerotationService {
      *   2. `surDossiers`, ce que les autres dossiers portent (en cours, ou anterieurs au
      *      registre), tel que le service du type le lit dans ses tables.
      * Un dossier inscrit au registre n'est lu que la : ses ressources retirees ne
-     * reviennent pas par la seconde source.
+     * reviennent pas par la seconde source. De meme pour un dossier clos dont la ressource a
+     * ete reconduite par un dossier suivant.
+     *
+     * Chaque ressource dit ce qu'elle est pour `dossier` : interdite, ou reconduite (voir
+     * RessourceAttribueeDTO). Portee par un autre dossier en cours, elle n'est interdite que
+     * si celui-ci ne peut plus revenir a l'Etude ; sinon, elle reste une alerte.
      */
     public List<RessourceAttribueeDTO> attribueesAilleurs(Collection<TypeRessourceNumerotation> types,
-                                                          TypeRessourceNumerotation typeDossier, Long demandeId,
+                                                          TypeRessourceNumerotation typeDossier, DossierConsulte dossier,
                                                           List<RessourceSurDossier> surDossiers) {
+        Long demandeId = dossier == null ? null : dossier.id();
         Map<String, RessourceAttribueeDTO> parCle = new LinkedHashMap<>();
         Set<String> dossiersInscrits = new HashSet<>();
+        Set<String> ressourcesInscrites = new HashSet<>();
 
         for (RegistreNumerotation r : registreNumerotationRepository.findHors(types, typeDossier,
                 demandeId == null ? -1L : demandeId)) {
             if (r.getDemandeId() != null) {
                 dossiersInscrits.add(r.getTypeRessource() + "|" + r.getDemandeId());
             }
+            ressourcesInscrites.add(r.getTypeRessource() + "|" + FormesNumerotation.sansEspaces(r.getCode()));
             if (r.getStatut() == StatutRessourceNumerotation.RETIRE) {
                 continue;
             }
+            boolean reconduite = reconductible(r, typeDossier, dossier);
             parCle.putIfAbsent(r.getTypeRessource() + "|" + r.getCode() + "|" + r.getDemandeId(),
                     new RessourceAttribueeDTO(r.getCode(), r.getDemandeId(), r.getReferenceDossier(), null, true,
                             RessourceAttribueeDTO.ORIGINE_REGISTRE,
                             r.getStatut() == null ? null : r.getStatut().name(), r.getOperateur(),
-                            r.getTypeRessource() == null ? null : r.getTypeRessource().name()));
+                            r.getTypeRessource() == null ? null : r.getTypeRessource().name(),
+                            !reconduite, reconduite));
         }
-        for (RessourceSurDossier s : surDossiers == null ? List.<RessourceSurDossier>of() : surDossiers) {
+        List<RessourceSurDossier> lus = surDossiers == null ? List.of() : surDossiers;
+        Map<String, String> taches = tachesActives(lus);
+        for (RessourceSurDossier s : lus) {
             if (s == null || !estRenseigne(s.code()) || dossiersInscrits.contains(s.type() + "|" + s.demandeId())) {
                 continue;
             }
             String code = s.code().trim();
+            boolean clos = Boolean.TRUE.equals(s.endProcess());
+            if (clos && ressourcesInscrites.contains(s.type() + "|" + FormesNumerotation.sansEspaces(code))) {
+                continue;
+            }
+            String tache = taches.get(s.wfProcessId());
+            boolean reservee = !clos && tache != null && TACHES_SANS_RETOUR.contains(tache);
             parCle.putIfAbsent(s.type() + "|" + code + "|" + s.demandeId(),
                     new RessourceAttribueeDTO(code, s.demandeId(), s.reference(), s.activityName(), s.endProcess(),
                             RessourceAttribueeDTO.ORIGINE_DOSSIER, null, s.operateur(),
-                            s.type() == null ? null : s.type().name()));
+                            s.type() == null ? null : s.type().name(), reservee, false));
         }
         return new ArrayList<>(parCle.values());
     }
 
+    /** La cle de la tache active des dossiers encore en cours. */
+    Map<String, String> tachesActives(List<RessourceSurDossier> surDossiers) {
+        Set<String> enCours = new HashSet<>();
+        for (RessourceSurDossier s : surDossiers) {
+            if (s != null && s.wfProcessId() != null && !Boolean.TRUE.equals(s.endProcess())) {
+                enCours.add(s.wfProcessId());
+            }
+        }
+        return workflowService.getClesTachesActives(enCours);
+    }
+
     /**
-     * Refuse les ressources deja inscrites au registre (hors RETIRE) et hors de ce dossier.
+     * Un renouvellement ou une modification porte sur une autorisation existante : son titulaire
+     * garde sa ressource, sauf suspendue -- au Chef Centre de lever d'abord la suspension. Meme
+     * type seulement : un numero d'urgence ne se reconduit pas en numero court.
+     */
+    static boolean reconductible(RegistreNumerotation r, TypeRessourceNumerotation typeDossier, DossierConsulte dossier) {
+        return dossier != null && dossier.surAutorisationExistante()
+                && r.getTypeRessource() == typeDossier
+                && r.getStatut() != StatutRessourceNumerotation.SUSPENDU
+                && memeOperateur(r, dossier.titulaire());
+    }
+
+    /** Par le RCCM quand les deux cotes l'ont, sinon par le nom : une ligne reprise peut ne pas l'avoir. */
+    private static boolean memeOperateur(RegistreNumerotation r, Client titulaire) {
+        if (titulaire == null) {
+            return false;
+        }
+        String rccm = titulaire.getTradeRegisterNumber();
+        if (estRenseigne(r.getOperateurRccm()) && estRenseigne(rccm)) {
+            return r.getOperateurRccm().trim().equalsIgnoreCase(rccm.trim());
+        }
+        String nom = operateurDe(titulaire);
+        return estRenseigne(r.getOperateur()) && estRenseigne(nom) && r.getOperateur().trim().equalsIgnoreCase(nom.trim());
+    }
+
+    /** Vrai si cette decision rapproche le dossier de l'ordre de recette : ses ressources doivent etre libres. */
+    public static boolean engageLesRessources(String decision) {
+        return decision != null && DECISIONS_QUI_ENGAGENT.contains(decision);
+    }
+
+    /**
+     * Refuse les ressources que ce dossier ne peut pas emporter : inscrites au registre (hors
+     * RETIRE et hors reconduction), ou reservees par un dossier qui ne peut plus revenir a
+     * l'Etude. A appeler tant que le dossier peut encore y retourner en choisir une autre.
      * Les numeros courts et les numeros d'urgence occupent le meme plan.
      */
-    public void exigerHorsRegistre(TypeRessourceNumerotation typeDossier, Long demandeId, Collection<String> ressources) {
+    public void exigerRessourcesLibres(TypeRessourceNumerotation typeDossier, DossierConsulte dossier,
+                                       Collection<String> ressources, List<RessourceSurDossier> surDossiers) {
         Set<String> cherchees = new HashSet<>();
         for (String r : ressources == null ? List.<String>of() : ressources) {
             String code = FormesNumerotation.sansEspaces(r);
@@ -246,17 +368,17 @@ public class RegistreNumerotationService {
         }
         Set<String> vues = new HashSet<>();
         List<String> prises = new ArrayList<>();
-        for (RegistreNumerotation r : registreNumerotationRepository.findHors(planDe(typeDossier), typeDossier,
-                demandeId == null ? -1L : demandeId)) {
+        for (RessourceAttribueeDTO r : attribueesAilleurs(planDe(typeDossier), typeDossier, dossier, surDossiers)) {
             String code = FormesNumerotation.sansEspaces(r.getCode());
-            if (r.getStatut() != StatutRessourceNumerotation.RETIRE && cherchees.contains(code) && vues.add(code)) {
+            if (Boolean.TRUE.equals(r.getInterdite()) && cherchees.contains(code) && vues.add(code)) {
                 prises.add(code + " (" + (estRenseigne(r.getOperateur()) ? r.getOperateur() : "operateur inconnu")
-                        + (estRenseigne(r.getReferenceDossier()) ? ", " + r.getReferenceDossier() : "") + ")");
+                        + (estRenseigne(r.getReference()) ? ", " + r.getReference() : "") + ")");
             }
         }
         if (!prises.isEmpty()) {
-            throw new BadRequestAlertException("Deja inscrit au registre, ne peut pas etre attribue de nouveau : "
-                    + String.join(", ", prises), ENTITE, DEJA_INSCRITE);
+            throw new BadRequestAlertException("Ressource deja prise, ce dossier ne peut pas avancer avec : "
+                    + String.join(", ", prises) + ". Il doit en recevoir une autre a l'Etude technique.",
+                    ENTITE, DEJA_INSCRITE);
         }
     }
 

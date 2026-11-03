@@ -879,6 +879,13 @@ public class DemandeUssdService {
      * attribue ligne a ligne des dossiers anterieurs.
      */
     public List<RessourceAttribueeDTO> codesAttribuesAilleurs(Long id) {
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.CODE_USSD),
+                TypeRessourceNumerotation.CODE_USSD,
+                dossierConsulte(id), ressourcesSurAutresDossiers(id));
+    }
+
+    /** Ce que portent les autres dossiers, pour le registre : voir RegistreNumerotationService. */
+    private List<RegistreNumerotationService.RessourceSurDossier> ressourcesSurAutresDossiers(Long id) {
         Long exclu = id == null ? -1L : id;
         List<RegistreNumerotationService.RessourceSurDossier> surDossiers = new ArrayList<>();
         for (CodeUssdAttribution a : codeUssdAttributionRepository.findHors(exclu)) {
@@ -887,14 +894,20 @@ public class DemandeUssdService {
         for (CodeUssd c : codeUssdRepository.findAttribuesHors(exclu)) {
             surDossiers.add(codeSurDossier(c.getCodeAttribue(), c.getDemandeUssd()));
         }
-        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.CODE_USSD),
-                TypeRessourceNumerotation.CODE_USSD, id, surDossiers);
+        return surDossiers;
+    }
+
+    /** La nature et le titulaire du dossier consulte disent s'il peut reconduire une ressource. */
+    private RegistreNumerotationService.DossierConsulte dossierConsulte(Long id) {
+        return (id == null ? java.util.Optional.<DemandeUssd>empty() : demandeUssdRepository.findById(id))
+                .map(d -> new RegistreNumerotationService.DossierConsulte(id, d.getNatureDemande(), d.getClient()))
+                .orElse(new RegistreNumerotationService.DossierConsulte(id, null, null));
     }
 
     private static RegistreNumerotationService.RessourceSurDossier codeSurDossier(String code, DemandeUssd dossier) {
         return new RegistreNumerotationService.RessourceSurDossier(TypeRessourceNumerotation.CODE_USSD,
                 normaliserCode(code), dossier.getId(), dossier.getReference(), dossier.getActivityName(),
-                dossier.getEndProcess(), RegistreNumerotationService.operateurDe(dossier.getClient()));
+                dossier.getEndProcess(), RegistreNumerotationService.operateurDe(dossier.getClient()), dossier.getWfProcessID());
     }
 
     /**
@@ -993,6 +1006,10 @@ public class DemandeUssdService {
         if (aLEtudeTechnique(entity)) {
             exigerCodesAttribues(input.getCodes());
             exigerAttributions(input.getAttributions());
+        }
+        // Tant que le dossier peut revenir a l'Etude, il n'avance qu'avec une ressource encore
+        // libre : au registre, et sur les dossiers qui ne peuvent plus y revenir.
+        if (RegistreNumerotationService.engageLesRessources(input.getDecision())) {
             List<String> attribues = new ArrayList<>();
             if (input.getAttributions() != null) {
                 input.getAttributions().forEach(a -> attribues.add(a.getCode()));
@@ -1001,8 +1018,12 @@ public class DemandeUssdService {
             }
             if (input.getCodes() != null) {
                 input.getCodes().forEach(c -> attribues.add(c == null ? null : c.getCodeAttribue()));
+            } else if (entity.getCodes() != null) {
+                entity.getCodes().forEach(c -> attribues.add(c.getCodeAttribue()));
             }
-            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.CODE_USSD, entity.getId(), attribues);
+            registreNumerotationService.exigerRessourcesLibres(TypeRessourceNumerotation.CODE_USSD,
+                    new RegistreNumerotationService.DossierConsulte(entity.getId(), entity.getNatureDemande(), entity.getClient()),
+                    attribues, ressourcesSurAutresDossiers(entity.getId()));
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui

@@ -1000,6 +1000,25 @@ public class WorkflowService {
         return delais;
     }
 
+    /**
+     * La cle de la tache active de chaque instance, en UNE requete. Une instance sans tache
+     * active (close, ou inconnue) est absente du resultat.
+     */
+    public Map<String, String> getClesTachesActives(Collection<String> processInstanceIds) {
+        Map<String, String> cles = new HashMap<>();
+        if (processInstanceIds == null || processInstanceIds.isEmpty()) {
+            return cles;
+        }
+        List<Task> taches = taskService.createTaskQuery()
+                .processInstanceIdIn(new ArrayList<>(new HashSet<>(processInstanceIds)))
+                .active()
+                .list();
+        for (Task tache : taches) {
+            cles.putIfAbsent(tache.getProcessInstanceId(), tache.getTaskDefinitionKey());
+        }
+        return cles;
+    }
+
     public void jumpToTask(String processInstanceId, String targetTaskDefinitionKey) {
         int tries = 0;
         while (tries < 5) {

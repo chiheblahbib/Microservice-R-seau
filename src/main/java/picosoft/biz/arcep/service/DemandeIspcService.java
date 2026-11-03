@@ -634,8 +634,13 @@ public class DemandeIspcService {
         // A l'Etude technique, le code ISPC attribue part avec la decision, qui l'imprime.
         if (aLEtudeTechnique(entity)) {
             exigerCodeIspcAttribue(input.getCodeIspcAttribue());
-            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.CODE_ISPC, entity.getId(),
-                    java.util.Collections.singletonList(input.getCodeIspcAttribue() != null ? input.getCodeIspcAttribue() : entity.getCodeIspcAttribue()));
+        }
+        // Tant que le dossier peut revenir a l'Etude, il n'avance qu'avec une ressource encore
+        // libre : au registre, et sur les dossiers qui ne peuvent plus y revenir.
+        if (RegistreNumerotationService.engageLesRessources(input.getDecision())) {
+            registreNumerotationService.exigerRessourcesLibres(TypeRessourceNumerotation.CODE_ISPC,
+                    new RegistreNumerotationService.DossierConsulte(entity.getId(), entity.getNatureDemande(), entity.getClient()),
+                    java.util.Collections.singletonList(input.getCodeIspcAttribue() != null ? input.getCodeIspcAttribue() : entity.getCodeIspcAttribue()), ressourcesSurAutresDossiers(entity.getId()));
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -792,15 +797,28 @@ public class DemandeIspcService {
      * avant de l'attribuer.
      */
     public List<RessourceAttribueeDTO> codesIspcAttribuesAilleurs(Long id) {
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.CODE_ISPC),
+                TypeRessourceNumerotation.CODE_ISPC,
+                dossierConsulte(id), ressourcesSurAutresDossiers(id));
+    }
+
+    /** Ce que portent les autres dossiers, pour le registre : voir RegistreNumerotationService. */
+    private List<RegistreNumerotationService.RessourceSurDossier> ressourcesSurAutresDossiers(Long id) {
         List<RegistreNumerotationService.RessourceSurDossier> surDossiers =
                 demandeIspcRepository.findAttribuesHors(id == null ? -1L : id).stream()
                         .map(d -> new RegistreNumerotationService.RessourceSurDossier(TypeRessourceNumerotation.CODE_ISPC,
                                 FormesNumerotation.sansEspaces(d.getCodeIspcAttribue()), d.getId(), d.getReference(),
                                 d.getActivityName(), d.getEndProcess(),
-                                RegistreNumerotationService.operateurDe(d.getClient())))
+                                RegistreNumerotationService.operateurDe(d.getClient()), d.getWfProcessID()))
                         .collect(Collectors.toList());
-        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.CODE_ISPC),
-                TypeRessourceNumerotation.CODE_ISPC, id, surDossiers);
+        return surDossiers;
+    }
+
+    /** La nature et le titulaire du dossier consulte disent s'il peut reconduire une ressource. */
+    private RegistreNumerotationService.DossierConsulte dossierConsulte(Long id) {
+        return (id == null ? java.util.Optional.<DemandeIspc>empty() : demandeIspcRepository.findById(id))
+                .map(d -> new RegistreNumerotationService.DossierConsulte(id, d.getNatureDemande(), d.getClient()))
+                .orElse(new RegistreNumerotationService.DossierConsulte(id, null, null));
     }
 
     /** Le code ISPC d'un dossier clos entre au registre, avec le point semaphore qu'il identifie. */

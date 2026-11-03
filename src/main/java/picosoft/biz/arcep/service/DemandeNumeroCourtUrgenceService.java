@@ -675,8 +675,13 @@ public class DemandeNumeroCourtUrgenceService {
         // A l'Etude technique, le numero attribue part avec la decision, qui l'imprime.
         if (aLEtudeTechnique(entity)) {
             exigerNumeroAttribue(input.getNumeroAttribue());
-            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.NUMERO_COURT_URGENCE, entity.getId(),
-                    java.util.Collections.singletonList(input.getNumeroAttribue() != null ? input.getNumeroAttribue() : entity.getNumeroAttribue()));
+        }
+        // Tant que le dossier peut revenir a l'Etude, il n'avance qu'avec une ressource encore
+        // libre : au registre, et sur les dossiers qui ne peuvent plus y revenir.
+        if (RegistreNumerotationService.engageLesRessources(input.getDecision())) {
+            registreNumerotationService.exigerRessourcesLibres(TypeRessourceNumerotation.NUMERO_COURT_URGENCE,
+                    new RegistreNumerotationService.DossierConsulte(entity.getId(), entity.getNatureDemande(), entity.getClient()),
+                    java.util.Collections.singletonList(input.getNumeroAttribue() != null ? input.getNumeroAttribue() : entity.getNumeroAttribue()), ressourcesSurAutresDossiers(entity.getId()));
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -831,21 +836,33 @@ public class DemandeNumeroCourtUrgenceService {
      * ils sont lus aussi, au registre comme sur leurs dossiers.
      */
     public List<RessourceAttribueeDTO> numerosAttribuesAilleurs(Long id) {
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.NUMERO_COURT_URGENCE, TypeRessourceNumerotation.NUMERO_COURT),
+                TypeRessourceNumerotation.NUMERO_COURT_URGENCE,
+                dossierConsulte(id), ressourcesSurAutresDossiers(id));
+    }
+
+    /** Ce que portent les autres dossiers, pour le registre : voir RegistreNumerotationService. */
+    private List<RegistreNumerotationService.RessourceSurDossier> ressourcesSurAutresDossiers(Long id) {
         List<RegistreNumerotationService.RessourceSurDossier> surDossiers = Stream.concat(
                 demandeNumeroCourtUrgenceRepository.findAttribuesHors(id == null ? -1L : id).stream()
                         .map(d -> new RegistreNumerotationService.RessourceSurDossier(
                                 TypeRessourceNumerotation.NUMERO_COURT_URGENCE, FormesNumerotation.sansEspaces(d.getNumeroAttribue()),
                                 d.getId(), d.getReference(), d.getActivityName(), d.getEndProcess(),
-                                RegistreNumerotationService.operateurDe(d.getClient()))),
+                                RegistreNumerotationService.operateurDe(d.getClient()), d.getWfProcessID())),
                 demandeNumeroCourtRepository.findAttribuesHors(-1L).stream()
                         .map(d -> new RegistreNumerotationService.RessourceSurDossier(
                                 TypeRessourceNumerotation.NUMERO_COURT, FormesNumerotation.sansEspaces(d.getNumeroAttribue()),
                                 d.getId(), d.getReference(), d.getActivityName(), d.getEndProcess(),
-                                RegistreNumerotationService.operateurDe(d.getClient()))))
+                                RegistreNumerotationService.operateurDe(d.getClient()), d.getWfProcessID())))
                 .collect(Collectors.toList());
-        return registreNumerotationService.attribueesAilleurs(
-                List.of(TypeRessourceNumerotation.NUMERO_COURT_URGENCE, TypeRessourceNumerotation.NUMERO_COURT),
-                TypeRessourceNumerotation.NUMERO_COURT_URGENCE, id, surDossiers);
+        return surDossiers;
+    }
+
+    /** La nature et le titulaire du dossier consulte disent s'il peut reconduire une ressource. */
+    private RegistreNumerotationService.DossierConsulte dossierConsulte(Long id) {
+        return (id == null ? java.util.Optional.<DemandeNumeroCourtUrgence>empty() : demandeNumeroCourtUrgenceRepository.findById(id))
+                .map(d -> new RegistreNumerotationService.DossierConsulte(id, d.getNatureDemande(), d.getClient()))
+                .orElse(new RegistreNumerotationService.DossierConsulte(id, null, null));
     }
 
     /** Le numero d'un dossier clos entre au registre, avec le service d'urgence qu'il sert. */

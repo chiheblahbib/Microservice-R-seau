@@ -21,6 +21,9 @@ import java.io.Serializable;
  * DOSSIER (saisie sur un dossier encore en cours, ou anterieur au registre).
  * `type` : le TypeRessourceNumerotation de la ressource -- un numero court peut etre
  * pris par un numero d'urgence, et l'ecran le dit.
+ * `interdite` : le dossier consulte ne peut pas recevoir cette ressource, et le serveur la
+ * refuse (RegistreNumerotationService.exigerRessourcesLibres). `reconduite` : il la garde,
+ * car il renouvelle ou modifie l'autorisation de son titulaire.
  */
 @Getter
 @Setter
@@ -42,4 +45,6 @@ public class RessourceAttribueeDTO implements Serializable {
     private String statut;
     private String operateur;
     private String type;
+    private Boolean interdite;
+    private Boolean reconduite;
 }

@@ -642,13 +642,19 @@ public class DemandePqService {
         // A l'Etude technique, les blocs a attribuer partent avec la decision, qui les imprime.
         if (aLEtudeTechnique(entity)) {
             exigerAttributions(input.getAttributions());
+        }
+        // Tant que le dossier peut revenir a l'Etude, il n'avance qu'avec une ressource encore
+        // libre : au registre, et sur les dossiers qui ne peuvent plus y revenir.
+        if (RegistreNumerotationService.engageLesRessources(input.getDecision())) {
             List<String> attribues = new ArrayList<>();
             if (input.getAttributions() != null) {
                 input.getAttributions().forEach(a -> attribues.add(a.getBloc()));
             } else if (entity.getAttributions() != null) {
                 entity.getAttributions().forEach(a -> attribues.add(a.getBloc()));
             }
-            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.BLOC_PQ, entity.getId(), attribues);
+            registreNumerotationService.exigerRessourcesLibres(TypeRessourceNumerotation.BLOC_PQ,
+                    new RegistreNumerotationService.DossierConsulte(entity.getId(), entity.getNatureDemande(), entity.getClient()),
+                    attribues, ressourcesSurAutresDossiers(entity.getId()));
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -863,6 +869,13 @@ public class DemandePqService {
      * l'ancien bloc attribue ligne a ligne des dossiers anterieurs.
      */
     public List<RessourceAttribueeDTO> blocsAttribuesAilleurs(Long id) {
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.BLOC_PQ),
+                TypeRessourceNumerotation.BLOC_PQ,
+                dossierConsulte(id), ressourcesSurAutresDossiers(id));
+    }
+
+    /** Ce que portent les autres dossiers, pour le registre : voir RegistreNumerotationService. */
+    private List<RegistreNumerotationService.RessourceSurDossier> ressourcesSurAutresDossiers(Long id) {
         Long exclu = id == null ? -1L : id;
         List<RegistreNumerotationService.RessourceSurDossier> surDossiers = new ArrayList<>();
         for (BlocAttribution a : blocAttributionRepository.findHors(exclu)) {
@@ -871,14 +884,20 @@ public class DemandePqService {
         for (BlocNumeros b : blocNumerosRepository.findAttribuesHors(exclu)) {
             surDossiers.add(blocSurDossier(b.getBlocAttribue(), b.getDemandePq()));
         }
-        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.BLOC_PQ),
-                TypeRessourceNumerotation.BLOC_PQ, id, surDossiers);
+        return surDossiers;
+    }
+
+    /** La nature et le titulaire du dossier consulte disent s'il peut reconduire une ressource. */
+    private RegistreNumerotationService.DossierConsulte dossierConsulte(Long id) {
+        return (id == null ? java.util.Optional.<DemandePq>empty() : demandePqRepository.findById(id))
+                .map(d -> new RegistreNumerotationService.DossierConsulte(id, d.getNatureDemande(), d.getClient()))
+                .orElse(new RegistreNumerotationService.DossierConsulte(id, null, null));
     }
 
     private static RegistreNumerotationService.RessourceSurDossier blocSurDossier(String bloc, DemandePq dossier) {
         return new RegistreNumerotationService.RessourceSurDossier(TypeRessourceNumerotation.BLOC_PQ,
                 FormesNumerotation.sansEspaces(bloc), dossier.getId(), dossier.getReference(), dossier.getActivityName(),
-                dossier.getEndProcess(), RegistreNumerotationService.operateurDe(dossier.getClient()));
+                dossier.getEndProcess(), RegistreNumerotationService.operateurDe(dossier.getClient()), dossier.getWfProcessID());
     }
 
     /**

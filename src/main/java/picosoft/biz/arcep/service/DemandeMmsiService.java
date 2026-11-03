@@ -637,8 +637,13 @@ public class DemandeMmsiService {
         // A l'Etude technique, le MMSI attribue part avec la decision, qui l'imprime.
         if (aLEtudeTechnique(entity)) {
             exigerMmsiAttribue(input.getMmsiAttribue());
-            registreNumerotationService.exigerHorsRegistre(TypeRessourceNumerotation.MMSI, entity.getId(),
-                    java.util.Collections.singletonList(input.getMmsiAttribue() != null ? input.getMmsiAttribue() : entity.getMmsiAttribue()));
+        }
+        // Tant que le dossier peut revenir a l'Etude, il n'avance qu'avec une ressource encore
+        // libre : au registre, et sur les dossiers qui ne peuvent plus y revenir.
+        if (RegistreNumerotationService.engageLesRessources(input.getDecision())) {
+            registreNumerotationService.exigerRessourcesLibres(TypeRessourceNumerotation.MMSI,
+                    new RegistreNumerotationService.DossierConsulte(entity.getId(), entity.getNatureDemande(), entity.getClient()),
+                    java.util.Collections.singletonList(input.getMmsiAttribue() != null ? input.getMmsiAttribue() : entity.getMmsiAttribue()), ressourcesSurAutresDossiers(entity.getId()));
         }
 
         // C'est le kernel qui dit qui peut faire avancer ce dossier, et lui
@@ -790,15 +795,28 @@ public class DemandeMmsiService {
      * avant de l'attribuer.
      */
     public List<RessourceAttribueeDTO> mmsiAttribuesAilleurs(Long id) {
+        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.MMSI),
+                TypeRessourceNumerotation.MMSI,
+                dossierConsulte(id), ressourcesSurAutresDossiers(id));
+    }
+
+    /** Ce que portent les autres dossiers, pour le registre : voir RegistreNumerotationService. */
+    private List<RegistreNumerotationService.RessourceSurDossier> ressourcesSurAutresDossiers(Long id) {
         List<RegistreNumerotationService.RessourceSurDossier> surDossiers =
                 demandeMmsiRepository.findAttribuesHors(id == null ? -1L : id).stream()
                         .map(d -> new RegistreNumerotationService.RessourceSurDossier(TypeRessourceNumerotation.MMSI,
                                 FormesNumerotation.sansEspaces(d.getMmsiAttribue()), d.getId(), d.getReference(),
                                 d.getActivityName(), d.getEndProcess(),
-                                RegistreNumerotationService.operateurDe(d.getClient())))
+                                RegistreNumerotationService.operateurDe(d.getClient()), d.getWfProcessID()))
                         .collect(Collectors.toList());
-        return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.MMSI),
-                TypeRessourceNumerotation.MMSI, id, surDossiers);
+        return surDossiers;
+    }
+
+    /** La nature et le titulaire du dossier consulte disent s'il peut reconduire une ressource. */
+    private RegistreNumerotationService.DossierConsulte dossierConsulte(Long id) {
+        return (id == null ? java.util.Optional.<DemandeMmsi>empty() : demandeMmsiRepository.findById(id))
+                .map(d -> new RegistreNumerotationService.DossierConsulte(id, d.getNatureDemande(), d.getClient()))
+                .orElse(new RegistreNumerotationService.DossierConsulte(id, null, null));
     }
 
     /** Le MMSI d'un dossier clos entre au registre, avec le mobile qu'il identifie. */
