@@ -15,7 +15,7 @@ import java.io.Serializable;
  * technicien peut attribuer moins, plus ou d'autres blocs que ceux demandes. C'est cette
  * liste que le rapport et la decision impriment, et qu'a la cloture du dossier le
  * registre de numerotation reprend (RegistreNumerotationService.inscrire). Elle ne
- * s'ecrit qu'a l'Etude technique : le Chef Centre la voit a la validation du rapport, la
+ * s'ecrit qu'a l'Etude technique : le Directeur DRRRS la voit a la validation du traitement, la
  * signature la rend officielle, personne d'autre ne la modifie.
  *
  * Le bloc reste une CHAINE, comme BlocNumeros : « 062 » et « 62 » ne sont pas le meme.

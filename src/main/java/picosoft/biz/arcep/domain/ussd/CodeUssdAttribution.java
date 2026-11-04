@@ -15,7 +15,7 @@ import java.io.Serializable;
  * codes que ceux demandes. C'est cette liste que le rapport et la decision impriment,
  * et qu'a la cloture du dossier le registre des codes attribues reprend
  * (RegistreNumerotationService.inscrire). Elle ne s'ecrit qu'a l'Etude
- * technique : le Chef Centre la voit a la validation du rapport, la signature la rend
+ * technique : le Directeur DRRRS la voit a la validation du traitement, la signature la rend
  * officielle, personne d'autre ne la modifie.
  */
 @Getter

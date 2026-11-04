@@ -41,13 +41,14 @@ import java.util.stream.Collectors;
  *   - la ressource est saisie par le technicien a l'Etude technique, et validee par le
  *     circuit (validation du rapport, signatures) ;
  *   - elle entre au registre a la CLOTURE du dossier, une seule fois ;
- *   - le Chef Centre, et lui seul, en change ensuite le statut, toujours avec un motif ;
+ *   - le Directeur DRRRS, et lui seul, en change ensuite le statut, toujours avec un motif (a
+ *     l'origine le Directeur DRRRS, absent des circuits refaits depuis le 28/10/2026) ;
  *   - un registre commun a tous les types, filtre par type a l'ecran.
  *
  * Decisions du 02/11/2026 : une ressource inscrite au registre (hors RETIRE) ne peut plus
  * etre attribuee a l'Etude (exigerRessourcesLibres) ; une ressource seulement portee par un
  * autre dossier en cours reste un avertissement. Les ressources attribuees avant la
- * plateforme entrent par ajouter et importer, reserves au Chef Centre.
+ * plateforme entrent par ajouter et importer, reserves au Directeur DRRRS.
  *
  * Decisions du 04/11/2026 (exigerRessourcesLibres) :
  *   - un renouvellement ou une modification reconduit la ressource de son titulaire ;
@@ -64,7 +65,7 @@ public class RegistreNumerotationService {
     private final Logger log = LoggerFactory.getLogger(RegistreNumerotationService.class);
 
     /** Le role qui gere les statuts du registre (le meme nom que cote front). */
-    static final String ROLE_GESTION = "role_chef_centre";
+    static final String ROLE_GESTION = "role_directeur_drrrs";
 
     /** Les erreurs du registre, nommees comme celles des dossiers (UssdErrors...). */
     private static final String ENTITE = "REGISTRE.ERROR.CLASS";
@@ -129,9 +130,9 @@ public class RegistreNumerotationService {
      * Inscrit au registre les ressources qu'un dossier clos attribue.
      *
      * Une seule fois par dossier (type et identifiant) : un second passage ne double pas
-     * les lignes, et ne defait pas un statut que le Chef Centre aurait deja change. Une
+     * les lignes, et ne defait pas un statut que le Directeur DRRRS aurait deja change. Une
      * ressource vide ou repetee est ignoree. Une reconduction reprend la ligne de la ressource :
-     * son statut, que seul le Chef Centre change, vaut ainsi pour la ressource entiere.
+     * son statut, que seul le Directeur DRRRS change, vaut ainsi pour la ressource entiere.
      */
     public void inscrire(TypeRessourceNumerotation type, Long demandeId, String reference,
                          Client titulaire, String service, List<RessourceAInscrire> ressources) {
@@ -219,13 +220,13 @@ public class RegistreNumerotationService {
     }
 
     /**
-     * Change le statut d'une ressource du registre. Reserve au Chef Centre, motif
+     * Change le statut d'une ressource du registre. Reserve au Directeur DRRRS, motif
      * obligatoire ; le registre garde le dernier changement : motif, date et auteur.
      */
     public RegistreNumerotationDTO changerStatut(Long id, StatutRessourceNumerotation statut, String motif) {
-        if (!estChefCentre()) {
+        if (!estGestionnaire()) {
             throw new BadRequestAlertException(
-                    "Seul le Chef Centre peut changer le statut d'une ressource du registre",
+                    "Seul le Directeur DRRRS peut changer le statut d'une ressource du registre",
                     ENTITE, NON_AUTORISE);
         }
         if (statut == null) {
@@ -320,7 +321,7 @@ public class RegistreNumerotationService {
 
     /**
      * Un renouvellement ou une modification porte sur une autorisation existante : son titulaire
-     * garde sa ressource, sauf suspendue -- au Chef Centre de lever d'abord la suspension. Meme
+     * garde sa ressource, sauf suspendue -- au Directeur DRRRS de lever d'abord la suspension. Meme
      * type seulement : un numero d'urgence ne se reconduit pas en numero court.
      */
     static boolean reconductible(RegistreNumerotation r, TypeRessourceNumerotation typeDossier, DossierConsulte dossier) {
@@ -382,7 +383,7 @@ public class RegistreNumerotationService {
         }
     }
 
-    /** Inscrit une ressource attribuee avant la plateforme. Reserve au Chef Centre. */
+    /** Inscrit une ressource attribuee avant la plateforme. Reserve au Directeur DRRRS. */
     public RegistreNumerotationDTO ajouter(RessourceRegistreDTO ressource) {
         List<RegistreNumerotation> inscrites = new ArrayList<>();
         ImportRegistreDTO resultat = traiter(java.util.Collections.singletonList(ressource), false, inscrites);
@@ -393,7 +394,7 @@ public class RegistreNumerotationService {
     }
 
     /**
-     * Import d'une liste de ressources, reserve au Chef Centre. En simulation, rien n'est
+     * Import d'une liste de ressources, reserve au Directeur DRRRS. En simulation, rien n'est
      * ecrit. Sinon, tout ou rien : une seule ligne refusee, et aucune n'entre au registre.
      */
     public ImportRegistreDTO importer(List<RessourceRegistreDTO> lignes, boolean simulation) {
@@ -402,8 +403,8 @@ public class RegistreNumerotationService {
 
     private ImportRegistreDTO traiter(List<RessourceRegistreDTO> lignes, boolean simulation,
                                       List<RegistreNumerotation> inscrites) {
-        if (!estChefCentre()) {
-            throw new BadRequestAlertException("Seul le Chef Centre peut inscrire une ressource au registre",
+        if (!estGestionnaire()) {
+            throw new BadRequestAlertException("Seul le Directeur DRRRS peut inscrire une ressource au registre",
                     ENTITE, NON_AUTORISE);
         }
         // Ce qui occupe deja le registre, plus ce que les lignes precedentes du fichier vont y mettre.
@@ -548,11 +549,11 @@ public class RegistreNumerotationService {
     }
 
     /**
-     * Vrai si l'utilisateur courant a le role du Chef Centre : liste du kernel, sinon jeton
+     * Vrai si l'utilisateur courant a le role du Directeur DRRRS : liste du kernel, sinon jeton
      * Keycloak (voir CurrentUser.aLeRole). Aucun service ne verifiait encore un role cote
      * serveur : la forme exacte de la liste du kernel n'est pas connue.
      */
-    boolean estChefCentre() {
+    boolean estGestionnaire() {
         return currentUser.aLeRole(ROLE_GESTION);
     }
 

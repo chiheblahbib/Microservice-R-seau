@@ -18,7 +18,7 @@ import java.time.ZonedDateTime;
  * DISTINCT DES DEMANDES : une demande est une operation administrative ; le registre
  * garde les ressources reellement attribuees, operateur par operateur. Une ressource y
  * entre a la CLOTURE du dossier (derniere signature), depuis ce que le technicien a
- * attribue a l'Etude technique ; seul le Chef Centre en change ensuite le statut, avec
+ * attribue a l'Etude technique ; seul le Directeur DRRRS en change ensuite le statut, avec
  * un motif (decisions du 21/10/2026).
  *
  * L'operateur et le dossier sont recopies, pas lies : le registre doit survivre a la

@@ -12,15 +12,15 @@ import picosoft.biz.arcep.service.dto.RessourceRegistreDTO;
 import java.util.List;
 
 /**
- * Le registre des ressources de numerotation attribuees : la consultation, et le
- * changement de statut que le service reserve au Chef Centre. Les ressources y entrent
- * seules, a la cloture d'un dossier de Numerotation : il n'y a pas d'ajout ni de
- * suppression a la main.
+ * Le registre des ressources de numerotation attribuees : la consultation, et les ecritures
+ * que le service reserve au Directeur DRRRS (changement de statut, ajout et import des
+ * ressources d'avant la plateforme). Les autres ressources y entrent seules, a la cloture
+ * d'un dossier de Numerotation.
  *
  * Pas de @PreAuthorize, comme le point d'entree des delais (WorkflowRessource) : le
  * registre est commun aux six types, et un role de type (ussd_can_read_ussd...) en
- * fermerait l'acces au Chef Centre, qui n'en porte aucun. L'ecriture est gardee par le
- * service (role_chef_centre).
+ * fermerait l'acces a qui n'instruit pas ce type. L'ecriture est gardee par le service
+ * (role_directeur_drrrs).
  */
 @RestController
 @RequestMapping("/api")
@@ -41,13 +41,13 @@ public class RegistreNumerotationController {
         return registreNumerotationService.lister(type, operateur, statut, code);
     }
 
-    /** Une ressource attribuee avant la plateforme (Chef Centre, garde par le service). */
+    /** Une ressource attribuee avant la plateforme (Directeur DRRRS, garde par le service). */
     @PostMapping("/registre-numerotation")
     public RegistreNumerotationDTO ajouter(@RequestBody RessourceRegistreDTO ressource) {
         return registreNumerotationService.ajouter(ressource);
     }
 
-    /** Import de ces ressources : compte rendu par ligne, puis tout ou rien (Chef Centre). */
+    /** Import de ces ressources : compte rendu par ligne, puis tout ou rien (Directeur DRRRS). */
     @PostMapping("/registre-numerotation/import")
     public ImportRegistreDTO importer(@RequestBody List<RessourceRegistreDTO> lignes,
                                       @RequestParam(value = "simulation", defaultValue = "true") boolean simulation) {
