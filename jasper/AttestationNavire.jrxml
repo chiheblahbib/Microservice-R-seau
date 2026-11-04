@@ -12,7 +12,7 @@
   pas signer.
   Le texte juridique et les signatures forment une seule bande : ils changent de page ensemble.
   Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
-  et signatureChefCentre.
+  et signatureSecretaireExecutif.
   Paramètres facultatifs : DATE_SIGNATURE, DUREE_VALIDITE, FUSEAU_HORAIRE, LIBELLES.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.
 -->
@@ -226,9 +226,9 @@
 		<property name="net.sf.jasperreports.json.field.expression" value="signatureDirecteurCommerce"/>
 		<fieldDescription><![CDATA[signatureDirecteurCommerce]]></fieldDescription>
 	</field>
-	<field name="signatureChefCentre" class="java.lang.String">
-		<property name="net.sf.jasperreports.json.field.expression" value="signatureChefCentre"/>
-		<fieldDescription><![CDATA[signatureChefCentre]]></fieldDescription>
+	<field name="signatureSecretaireExecutif" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureSecretaireExecutif"/>
+		<fieldDescription><![CDATA[signatureSecretaireExecutif]]></fieldDescription>
 	</field>
 	<field name="nomNavire" class="java.lang.String">
 		<property name="net.sf.jasperreports.json.field.expression" value="nomNavire"/>
@@ -867,7 +867,7 @@
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="8" isBold="true"/>
 				</textElement>
-				<textFieldExpression><![CDATA["VISA DU CHEF DE CENTRE"]]></textFieldExpression>
+				<textFieldExpression><![CDATA["VISA DU SECRÉTAIRE EXÉCUTIF"]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement positionType="Float" mode="Opaque" backcolor="#F2F2F2" x="322" y="88" width="221" height="20" uuid="e4ecfc1b-3fb8-508c-9810-814659600b71"/>
@@ -879,10 +879,10 @@
 			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
 				<reportElement positionType="Float" mode="Transparent" x="12" y="114" width="210" height="56" uuid="bb3e634b-4771-5300-99bf-929b332a799c">
 					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
-					<printWhenExpression><![CDATA[($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty())]]></printWhenExpression>
+					<printWhenExpression><![CDATA[($F{signatureSecretaireExecutif} != null && !$F{signatureSecretaireExecutif}.trim().isEmpty())]]></printWhenExpression>
 				</reportElement>
 				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
-    ($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty() ? $F{signatureChefCentre} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+    ($F{signatureSecretaireExecutif} != null && !$F{signatureSecretaireExecutif}.trim().isEmpty() ? $F{signatureSecretaireExecutif} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
 			</image>
 			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
 				<reportElement positionType="Float" mode="Transparent" x="322" y="114" width="221" height="56" uuid="8e71e9ae-d9b8-5eac-90cc-78d0ef95e631">

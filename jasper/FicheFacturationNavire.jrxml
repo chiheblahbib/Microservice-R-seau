@@ -7,7 +7,7 @@
   FicheFacturationReseau.
   Données : le JSON du dossier (DemandeNavireOutputDTO) : lignesFacturation[] (designation,
   codeNature, quantite, prixUnitaire, montant), posées par le back à l'Étude et à l'Ordre de
-  recette ; montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
+  recette ; montantEnLettres, agentComptable, signatureAgentComptable, signatureDirecteurDrrrs.
   Sans lignesFacturation, la fiche porte les deux postes de l'annexe tarifaire, facturés ensemble
   (décision du 22/10/2026) : « Frais de dossier » (fraisDossier, code nature
   codeNatureFraisDossier) et « Redevance annuelle » (redevanceAnnuelle).
@@ -197,9 +197,9 @@
 		<property name="net.sf.jasperreports.json.field.expression" value="signatureAgentTechnique"/>
 		<fieldDescription><![CDATA[signatureAgentTechnique]]></fieldDescription>
 	</field>
-	<field name="signatureChefCentre" class="java.lang.String">
-		<property name="net.sf.jasperreports.json.field.expression" value="signatureChefCentre"/>
-		<fieldDescription><![CDATA[signatureChefCentre]]></fieldDescription>
+	<field name="signatureDirecteurDrrrs" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureDirecteurDrrrs"/>
+		<fieldDescription><![CDATA[signatureDirecteurDrrrs]]></fieldDescription>
 	</field>
 	<field name="nomNavire" class="java.lang.String">
 		<property name="net.sf.jasperreports.json.field.expression" value="nomNavire"/>
@@ -716,7 +716,7 @@
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="7"/>
 				</textElement>
-				<textFieldExpression><![CDATA["VISA DU CHEF DE CENTRE DU GUICHET UNIQUE"]]></textFieldExpression>
+				<textFieldExpression><![CDATA["VISA DU DIRECTEUR DRRRS"]]></textFieldExpression>
 			</textField>
 			<rectangle>
 				<reportElement mode="Transparent" x="12" y="26" width="265" height="58" uuid="06079873-d832-5482-bffa-2b6962716ca5"/>
@@ -735,10 +735,10 @@
 			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
 				<reportElement mode="Transparent" x="285" y="30" width="250" height="50" uuid="c663ae7d-95a8-5c30-94f3-a22751056eed">
 					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
-					<printWhenExpression><![CDATA[($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty())]]></printWhenExpression>
+					<printWhenExpression><![CDATA[($F{signatureDirecteurDrrrs} != null && !$F{signatureDirecteurDrrrs}.trim().isEmpty())]]></printWhenExpression>
 				</reportElement>
 				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
-    $F{signatureChefCentre}.trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+    $F{signatureDirecteurDrrrs}.trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
 			</image>
 			<textField isBlankWhenNull="true">
 				<reportElement x="190" y="90" width="175" height="12" uuid="d884ced5-18a4-5144-a763-99f30b8f22cd"/>

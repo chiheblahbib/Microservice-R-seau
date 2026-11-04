@@ -5,7 +5,7 @@
   « Établir l'Ordre de Recette », dans le style des modèles ASI du kernel (FicheFacturationAsi).
   Données : le JSON du dossier (DemandeReseauOutputDTO), complété par le front :
     lignesFacturation[] (designation, codeNature, montant ; quantite et prixUnitaire ne sont plus imprimes : un frais de dossier est un forfait),
-    montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
+    montantEnLettres, agentComptable, signatureAgentComptable, signatureDirecteurDrrrs.
   Sans lignesFacturation, la fiche porte une ligne unique : les frais de dossier (fraisDossier).
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
   arcepLogo, RGUTJ, logo-arcep-1.
@@ -208,9 +208,9 @@
 		<property name="net.sf.jasperreports.json.field.expression" value="signatureAgentTechnique"/>
 		<fieldDescription><![CDATA[signatureAgentTechnique]]></fieldDescription>
 	</field>
-	<field name="signatureChefCentre" class="java.lang.String">
-		<property name="net.sf.jasperreports.json.field.expression" value="signatureChefCentre"/>
-		<fieldDescription><![CDATA[signatureChefCentre]]></fieldDescription>
+	<field name="signatureDirecteurDrrrs" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureDirecteurDrrrs"/>
+		<fieldDescription><![CDATA[signatureDirecteurDrrrs]]></fieldDescription>
 	</field>
 	<variable name="titulaire" class="java.lang.String">
 		<variableExpression><![CDATA[$F{company} != null && !$F{company}.trim().isEmpty() ? $F{company} : $F{clientName}]]></variableExpression>
@@ -749,7 +749,7 @@
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="7"/>
 				</textElement>
-				<textFieldExpression><![CDATA["VISA DU CHEF DE CENTRE DU GUICHET UNIQUE"]]></textFieldExpression>
+				<textFieldExpression><![CDATA["VISA DU DIRECTEUR DRRRS"]]></textFieldExpression>
 			</textField>
 			<rectangle>
 				<reportElement mode="Transparent" x="12" y="26" width="265" height="58" uuid="67fdfb5d-5fea-43f5-884a-cb84f25d36d4"/>
@@ -768,10 +768,10 @@
 			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
 				<reportElement mode="Transparent" x="285" y="30" width="250" height="50" uuid="e2188cb7-5a10-49d2-a444-af38761a64e1">
 					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
-					<printWhenExpression><![CDATA[($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty())]]></printWhenExpression>
+					<printWhenExpression><![CDATA[($F{signatureDirecteurDrrrs} != null && !$F{signatureDirecteurDrrrs}.trim().isEmpty())]]></printWhenExpression>
 				</reportElement>
 				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
-    $F{signatureChefCentre}.trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+    $F{signatureDirecteurDrrrs}.trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
 			</image>
 			<textField isBlankWhenNull="true">
 				<reportElement x="190" y="90" width="175" height="12" uuid="bbc55a5e-e541-4296-9a10-31c3da49d357"/>

@@ -516,7 +516,7 @@ def rapport():
   (codeIspcAttribue, saisi à l'Étude technique), conclusion, visas. La conclusion et les visas
   forment une seule bande : ils changent de page ensemble.
   La conclusion est lue dans « conclusion » (champ du dossier), sinon « rapportTechnique.conclusion ».
-  Signatures facultatives (base64) : signatureAgentTechnique, signatureChefCentre.
+  Signatures facultatives (base64) : signatureAgentTechnique, signatureDirecteurDrrrs.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
     s = retirer(s, 'parameter', 'NOMS_SITES')
     s = retirer(s, 'subDataset', 'dsSites')
@@ -557,7 +557,7 @@ def fiche():
   Recette ». Même mise en page que FicheFacturationReseau.
   Données : le JSON du dossier (DemandeIspcOutputDTO), complété au besoin par le front :
     lignesFacturation[] (designation, codeNature, quantite, prixUnitaire, montant),
-    montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
+    montantEnLettres, agentComptable, signatureAgentComptable, signatureDirecteurDrrrs.
   Sans lignesFacturation, la fiche porte une ligne unique : « Frais de dossier — attribution de
   code ISPC » au montant de fraisDossier (code nature : codeNatureFraisDossier).
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
@@ -606,7 +606,7 @@ def attestation():
   Le texte juridique et les signatures forment une seule bande : quand le dossier est long, ils
   passent ensemble en page 2, avec le QR code.
   Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
-  et signatureChefCentre.
+  et signatureSecretaireExecutif.
   Paramètres facultatifs : DATE_SIGNATURE, DUREE_VALIDITE, FUSEAU_HORAIRE, LIBELLES.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
     s = retirer(s, 'parameter', 'NOMS_SITES')

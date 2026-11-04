@@ -6,7 +6,7 @@
   Le réseau n'a pas d'entité RapportTechnique dans drrrs-back (voir RapportTechnique.java) :
   la conclusion est lue, si le front l'ajoute au JSON (comme les signatures), dans « conclusion »
   ou « rapportTechnique.conclusion » ; sinon « Conclusion non renseignée ».
-  Signatures facultatives (base64) : signatureAgentTechnique, signatureChefCentre.
+  Signatures facultatives (base64) : signatureAgentTechnique, signatureDirecteurDrrrs.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.
 -->
 <jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="RapportTechniqueReseau" pageWidth="595" pageHeight="842" whenNoDataType="AllSectionsNoDetail" columnWidth="551" leftMargin="22" rightMargin="22" topMargin="10" bottomMargin="10" uuid="480ec859-f5f1-5094-859c-0c47d8e8f4fa">
@@ -308,9 +308,9 @@
 		<property name="net.sf.jasperreports.json.field.expression" value="signatureAgentTechnique"/>
 		<fieldDescription><![CDATA[signatureAgentTechnique]]></fieldDescription>
 	</field>
-	<field name="signatureChefCentre" class="java.lang.String">
-		<property name="net.sf.jasperreports.json.field.expression" value="signatureChefCentre"/>
-		<fieldDescription><![CDATA[signatureChefCentre]]></fieldDescription>
+	<field name="signatureDirecteurDrrrs" class="java.lang.String">
+		<property name="net.sf.jasperreports.json.field.expression" value="signatureDirecteurDrrrs"/>
+		<fieldDescription><![CDATA[signatureDirecteurDrrrs]]></fieldDescription>
 	</field>
 	<variable name="titulaire" class="java.lang.String">
 		<variableExpression><![CDATA[$F{company} != null && !$F{company}.trim().isEmpty() ? $F{company} : $F{clientName}]]></variableExpression>
@@ -924,7 +924,7 @@
 				<textElement textAlignment="Center" verticalAlignment="Middle" markup="none">
 					<font size="7"/>
 				</textElement>
-				<textFieldExpression><![CDATA["VISA DU CHEF DE CENTRE DU GUICHET UNIQUE"]]></textFieldExpression>
+				<textFieldExpression><![CDATA["VISA DU DIRECTEUR DRRRS"]]></textFieldExpression>
 			</textField>
 			<rectangle>
 				<reportElement mode="Transparent" x="12" y="26" width="265" height="58" uuid="3644d248-9419-5e7c-a5d6-1c8cad816fa2"/>
@@ -943,10 +943,10 @@
 			<image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" isUsingCache="false" onErrorType="Blank">
 				<reportElement mode="Transparent" x="285" y="30" width="250" height="50" uuid="4c54c78c-cb87-5ee1-bb0f-17eaa28f038c">
 					<property name="net.sf.jasperreports.image.render.type" value="draw"/>
-					<printWhenExpression><![CDATA[($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty())]]></printWhenExpression>
+					<printWhenExpression><![CDATA[($F{signatureDirecteurDrrrs} != null && !$F{signatureDirecteurDrrrs}.trim().isEmpty())]]></printWhenExpression>
 				</reportElement>
 				<imageExpression><![CDATA[net.sf.jasperreports.renderers.SimpleDataRenderer.getInstance(java.util.Base64.getMimeDecoder().decode(
-    ($F{signatureChefCentre} != null && !$F{signatureChefCentre}.trim().isEmpty() ? $F{signatureChefCentre} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
+    ($F{signatureDirecteurDrrrs} != null && !$F{signatureDirecteurDrrrs}.trim().isEmpty() ? $F{signatureDirecteurDrrrs} : null).trim().replaceFirst("^data:[^,]*,", "")))]]></imageExpression>
 			</image>
 			<textField isBlankWhenNull="true">
 				<reportElement x="190" y="90" width="175" height="12" uuid="2d7c1598-bc69-5553-9025-8b4f09ecca46"/>

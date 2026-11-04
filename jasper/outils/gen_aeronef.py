@@ -417,7 +417,7 @@ def rapport():
   conclusion, visas. La conclusion et les visas forment une seule bande : ils changent de page
   ensemble.
   La conclusion est lue dans « conclusion » (champ du dossier), sinon « rapportTechnique.conclusion ».
-  Signatures facultatives (base64) : signatureAgentTechnique, signatureChefCentre.
+  Signatures facultatives (base64) : signatureAgentTechnique, signatureDirecteurDrrrs.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
     s = retirer(s, 'parameter', 'NOMS_SITES')
     s = retirer(s, 'subDataset', 'dsLiaisons')
@@ -458,7 +458,7 @@ def fiche():
   Données : le JSON du dossier (DemandeAeronefOutputDTO) : lignesFacturation[] si le back les pose,
   sinon la ligne des frais de dossier (fraisDossier, « par aéronef », code nature
   codeNatureFraisDossier) ; montantEnLettres, agentComptable, signatureAgentComptable,
-  signatureChefCentre.
+  signatureDirecteurDrrrs.
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
   arcepLogo, RGUTJ, logo-arcep-1.''')
     s = champs_reseau_hors(s, 'natureReseau', 'typesReseau', 'sites')
@@ -505,7 +505,7 @@ def attestation():
   défavorable, un bandeau rouge sous le titre signale la décision comme à ne pas signer.
   Le texte juridique et les signatures forment une seule bande : ils changent de page ensemble.
   Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
-  et signatureChefCentre.
+  et signatureSecretaireExecutif.
   Paramètres facultatifs : DATE_SIGNATURE, DUREE_VALIDITE, FUSEAU_HORAIRE, LIBELLES.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
     s = retirer(s, 'parameter', 'NOMS_SITES')

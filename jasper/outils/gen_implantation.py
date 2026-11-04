@@ -561,7 +561,7 @@ def rapport():
   site), fréquences, conclusion, visas. La conclusion et les visas forment une seule bande : ils
   changent de page ensemble.
   La conclusion est lue dans « conclusion » (champ du dossier), sinon « rapportTechnique.conclusion ».
-  Signatures facultatives (base64) : signatureAgentTechnique, signatureChefCentre.
+  Signatures facultatives (base64) : signatureAgentTechnique, signatureDirecteurDrrrs.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
     s = retirer(s, 'parameter', 'NOMS_SITES')
     s = retirer(s, 'subDataset', 'dsLiaisons')
@@ -604,7 +604,7 @@ def fiche():
   sur « Pour Validation » de l'Étude Technique. Même mise en page que FicheFacturationReseau.
   Données : le JSON du dossier (DemandeImplantationOutputDTO) : lignesFacturation[] (designation,
   codeNature, quantite, prixUnitaire, montant), posées par le back à l'Étude et à l'Ordre de
-  recette ; montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
+  recette ; montantEnLettres, agentComptable, signatureAgentComptable, signatureDirecteurDrrrs.
   Sans lignesFacturation, la fiche porte les deux postes de l'annexe 1 du formulaire : « Frais
   d'étude de dossier » (fraisDossier, code nature codeNatureFraisDossier) et « Redevance
   d'implantation » (redevanceImplantation).
@@ -678,7 +678,7 @@ def attestation():
   Le texte juridique et les signatures forment une seule bande : quand le dossier est long, ils
   passent ensemble en page 2, avec le QR code.
   Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
-  et signatureChefCentre.
+  et signatureSecretaireExecutif.
   Paramètres facultatifs : DATE_SIGNATURE, DUREE_VALIDITE, FUSEAU_HORAIRE, LIBELLES.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
     s = retirer(s, 'parameter', 'NOMS_SITES')

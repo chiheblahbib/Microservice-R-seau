@@ -59,7 +59,7 @@ ENTETE = '''<!--
     codeNatureFraisDossier ; ou lignesFacturation[] (designation, codeNature, montant), que le
     back pose pour l'implantation (frais d'étude de dossier et redevance d'implantation).
     Montant en lettres : montantEnLettres s'il est fourni, sinon calculé par le modèle.
-    Agent : agentComptable, sinon agentDecision ; signatureAgentComptable, signatureChefCentre.
+    Agent : agentComptable, sinon agentDecision ; signatureAgentComptable, signatureDirecteurDrrrs.
   Ressources à joindre au modèle dans le kernel (Paramétrage Jasper), mêmes fichiers que l'ASI :
   arcepLogo, RGUTJ, logo-arcep-1.
 -->'''

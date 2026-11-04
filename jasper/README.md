@@ -18,7 +18,7 @@ Le fichier `déchageAsi.txt` fourni (et sa copie `rapport technique asi.txt`) co
 | `DechargeReseau.jrxml` | `DechargeReseau` | Accusé de réception de la demande | à la **Numérotation**, sur « Accepter » (comme l'ASI) |
 | `RapportTechniqueReseau.jrxml` | `RapportTechniqueReseau` | Rapport technique | par l'**événement** du même nom, sur « Pour Validation » de l'**Étude Technique** |
 | `FicheFacturationReseau.jrxml` | `FicheFacturationReseau` | Fiche de facturation (frais de dossier) | par l'**événement** du même nom, sur « Pour Validation » d'**Établir l'Ordre de Recette** |
-| `AttestationReseau.jrxml` | `AttestationReseau` | Autorisation d'établissement et d'exploitation d'un réseau privé, certificat d'une page | aux signatures (Président, puis Chef Centre) |
+| `AttestationReseau.jrxml` | `AttestationReseau` | Autorisation d'établissement et d'exploitation d'un réseau privé, certificat d'une page | aux signatures (Président, visa du Secrétaire Exécutif) |
 | `AutorisationReseauPrive.jrxml` | `AutorisationReseauPrive` | Variante : l'acte réglementaire complet (18 articles et son annexe, 3 pages), sur le modèle de l'acte 004/AUT/RP/ARCEP/2024 | au choix du métier |
 
 ## Déclaration dans le kernel (Paramétrage Jasper)
@@ -65,7 +65,7 @@ obligatoire ; un champ absent s'imprime « — » ou laisse la ligne vide.
 | Conclusion (ajoutée au JSON par le front) | `conclusion`, sinon `rapportTechnique.conclusion` | | ✓ (sinon « Conclusion non renseignée ») | |
 | Numéro et date de l'autorisation | `attestations[0].reference`, `attestations[0].sysdateCreated` | | | ✓ |
 | Description des sites | `sites[].description` | | ✓ | |
-| Signatures (image base64) | `signatureAgentTechnique`, `signatureChefCentre`, `signaturePresidence` (sinon `signatureDirecteurCommerce`) | | agent technique, chef centre | chef centre, président |
+| Signatures (image base64) | `signatureAgentTechnique`, `signatureDirecteurDrrrs`, `signatureSecretaireExecutif`, `signaturePresidence` (sinon `signatureDirecteurCommerce`) | | agent technique, Directeur DRRRS | Secrétaire Exécutif, président |
 
 La fiche de facturation lit en plus, ajoutés au JSON par le front :
 
@@ -74,7 +74,7 @@ La fiche de facturation lit en plus, ajoutés au JSON par le front :
 | Lignes facturées | `lignesFacturation[]` : `designation`, `codeNature`, `quantite`, `prixUnitaire`, `montant` | une ligne « Frais de dossier — nature du réseau » au montant de `fraisDossier` (`codeNatureFraisDossier` pour son code) |
 | Montant en toutes lettres | `montantEnLettres` | ligne omise |
 | Agent qui établit la fiche | `agentComptable`, sinon `approvedBy` | « le service Comptabilité » |
-| Signatures | `signatureAgentComptable` (sinon `signatureAgentTechnique`, nom ASI), `signatureChefCentre` | cadre vide |
+| Signatures | `signatureAgentComptable` (sinon `signatureAgentTechnique`, nom ASI), `signatureDirecteurDrrrs` | cadre vide |
 
 Le total est la somme des montants (`quantite × prixUnitaire` quand `montant` manque). Sans ligne ni
 `fraisDossier`, la fiche l'indique et le total s'imprime « — ». Paramètre facultatif `DATE_EMISSION`
@@ -95,7 +95,7 @@ exemple « Service Numérotation »). Les modèles le gardent seulement en derni
   Codes comptables) et le pose sur `data` au « Pour Validation » de l'Ordre de Recette, juste
   avant l'événement `FicheFacturationReseau`. Si le référentiel ne répond pas, la décision passe
   et la fiche imprime « — ».
-- `traitedBy` : le login de l'agent technique affecté par le Chef Centre (`updateStep`).
+- `traitedBy` : le login de l'agent technique affecté par le Directeur DRRRS (`updateStep`).
 - `agentTechnique` : facultatif. C'est le nom que le front peut ajouter au JSON en générant le
   rapport, pour imprimer un nom plutôt qu'un login.
 
@@ -165,7 +165,7 @@ sont pas fournies en paramètres.
 1. **Numéro de l'autorisation.** La référence de la séquence kernel, `0084-28-09-2026`, est
    imprimée au format de l'acte officiel : `N° : 0084/AUT/RP/ARCEP/2026`.
 2. **Signataires de l'attestation.** Deux blocs, sur le modèle de l'ASI :
-   - « VISA DU CHEF DE CENTRE », avec `signatureChefCentre` ;
+   - « VISA DU SECRÉTAIRE EXÉCUTIF », avec `signatureSecretaireExecutif` (décision du 04/11/2026 : le Chef Centre n'existe plus dans les circuits) ;
    - « LE PRÉSIDENT DU CONSEIL DE RÉGULATION », avec `signaturePresidence`, ou à défaut
      `signatureDirecteurCommerce` : dans `processReseau`, la tâche « Signature du Président »
      est portée par le groupe DirectionCommerce.
@@ -175,8 +175,8 @@ sont pas fournies en paramètres.
    `domain/drrrs/RapportTechnique.java` : « l'implantation et le reseau n'ont pas de rapport
    technique »). Le modèle décrit le réseau déclaré, sites avec leur description. Il imprime
    la conclusion si le front l'ajoute au JSON ; sinon, « Conclusion non renseignée ».
-4. **Service émetteur.** Le visa reste « VISA DU CHEF DE CENTRE DU GUICHET UNIQUE », comme le
-   rapport ASI : les groupes du circuit Réseau (ChefCentre, ServiceTechnique…) sont les mêmes.
+4. **Service émetteur.** Le rapport, la fiche de facturation et l'ordre de recette portent « VISA DU
+   DIRECTEUR DRRRS » (décision du 04/11/2026), avec `signatureDirecteurDrrrs`.
 5. **Adresse.** Le pied de page porte l'adresse actuelle (1030 avenue Paul Moukambi, Kalikak).
    Celle des modèles ASI (Haut de Gué-Gué, +241 01 44 88 11/12) est périmée.
 6. **Réseau ouvert au public.** L'attestation est rédigée pour un réseau privé ; un dossier
@@ -218,7 +218,7 @@ redéployée en v24.
     en lettres.
 - **Autorisation**, comme `genererModeleAttestation` en ASI : générée par le signataire
   (Signature du Président ou du Dossier) avec `AttestationReseau`, signatures Presidence (à
-  défaut DirectionCommerce) et ChefCentre (rôle `can_generate_signed_attestation`), déposée
+  défaut DirectionCommerce) et Secrétaire Exécutif (rôle `can_generate_signed_attestation`), déposée
   avec `CreateAttachement` sur `attestations[0]`.
 
 ## Notifications du circuit (01/10/2026, processReseau v27)
@@ -244,7 +244,7 @@ versions du circuit.
 | Établir l'Ordre de Recette | `ComptabilisationDossierNotif` (67) | `ComptabilisationDossierReseau` (29) | `Comptabilite` | Vous avez un nouveau dossier à comptabiliser |
 | Signature du Président | `SignaturePresidenceNotif` (68) | `SignaturePresidenceReseau` (31) | `DirectionCommerce` | Vous avez un nouveau dossier à signer |
 | Signature du Dossier | `SignatureDossierNotif` (69) | `SignatureDossierReseau` (30) | `ChefCentre` | Vous avez un nouveau dossier à signer |
-| Affectation (front, Chef Centre) | `AssignementEmployeeNotif` (62) | `AssignementEmployee` (17, partagé avec l'ASI) | `${(assignee)!}` | Vous avez été assigné au nouveau dossier |
+| Affectation (front, Directeur DRRRS) | `AssignementEmployeeNotif` (62) | `AssignementEmployee` (17, partagé avec l'ASI) | `${(assignee)!}` | Vous avez été assigné au nouveau dossier |
 
 Les dossiers déjà engagés gardent la version du circuit sous laquelle ils ont démarré : seuls
 ceux de la v27 et après déclenchent les notifications d'Orientation, d'Étude, de Validation et de
@@ -514,7 +514,7 @@ Dans les sept circuits DRRRS (Réseau et les six types Numérotation) :
 RECETTE », partie versante, objet (le type se lit dans `className`), détail des frais, « Arrêté le
 présent ordre de recette à la somme de … » avec le montant **en lettres calculé par le modèle**
 (règles traditionnelles ; « quatre millions de francs CFA »), note de paiement reprise de
-l'ordre de recette d'ASI, « Établi par » l'agent comptable et visa du Chef de Centre.
+l'ordre de recette d'ASI, « Établi par » l'agent comptable et visa du Directeur DRRRS.
 
 Le back pose `codeNatureFraisDossier` sur `data` à l'Étude technique et à l'Ordre de recette
 (`produitUnDocumentDeFacturation`). Vérifié avec JasperReports 6.21.2 sur un exemple par type et un

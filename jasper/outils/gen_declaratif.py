@@ -546,7 +546,7 @@ def rapport():
   tarification aux usagers), services déclarés (tableau), infrastructures (tableau), conclusion,
   visas. La conclusion et les visas forment une seule bande : ils changent de page ensemble.
   La conclusion est lue dans « conclusion » (champ du dossier), sinon « rapportTechnique.conclusion ».
-  Signatures facultatives (base64) : signatureAgentTechnique, signatureChefCentre.
+  Signatures facultatives (base64) : signatureAgentTechnique, signatureDirecteurDrrrs.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
     s = retirer(s, 'parameter', 'NOMS_SITES')
     s = retirer(s, 'subDataset', 'dsLiaisons')
@@ -590,7 +590,7 @@ def fiche():
   Validation » de l'Étude Technique. Même mise en page que FicheFacturationReseau.
   Données : le JSON du dossier (DemandeDeclaratifOutputDTO) : lignesFacturation[] (designation,
   codeNature, quantite, prixUnitaire, montant), posées par le back à l'Étude et à l'Ordre de
-  recette ; montantEnLettres, agentComptable, signatureAgentComptable, signatureChefCentre.
+  recette ; montantEnLettres, agentComptable, signatureAgentComptable, signatureDirecteurDrrrs.
   Sans lignesFacturation, la fiche porte les montants fixes de la catégorie, facturés ensemble
   (décisions du 22/10/2026) : « Frais d'instruction de dossier » (fraisDossier, code nature
   codeNatureFraisDossier), « Contrepartie financière de la déclaration » (contrepartieFinanciere)
@@ -672,7 +672,7 @@ def attestation():
   bandeau rouge sous le titre signale le certificat comme à ne pas signer.
   Le texte juridique et les signatures forment une seule bande : ils changent de page ensemble.
   Signatures facultatives (base64) : signaturePresidence (à défaut signatureDirecteurCommerce)
-  et signatureChefCentre.
+  et signatureSecretaireExecutif.
   Paramètres facultatifs : DATE_SIGNATURE, DUREE_VALIDITE, FUSEAU_HORAIRE, LIBELLES.
   Ressources à joindre au modèle dans le kernel : arcepLogo, RGUTJ, logo-arcep-1.''')
     s = retirer(s, 'parameter', 'NOMS_SITES')
