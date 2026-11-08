@@ -1,5 +1,6 @@
 package picosoft.biz.arcep.service;
 
+import picosoft.biz.arcep.domain.numerocourt.NumeroRattachement;
 import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.global.GetRequestFileDefinitionDTO;
 import picosoft.biz.arcep.client.kernel.model.global.AclClassFilesDto;
@@ -387,19 +388,6 @@ public class DemandeNumeroCourtService {
             manques.add("le type de numero (classique ou gold)");
         }
 
-        // Au moins un numero de rattachement : un numero court qui n'aboutit
-        // nulle part ne rend aucun service.
-        if (input.getNumerosRattachement() == null || input.getNumerosRattachement().isEmpty()) {
-            manques.add("au moins un numero long ou fixe de rattachement");
-        } else {
-            for (int i = 0; i < input.getNumerosRattachement().size(); i++) {
-                NumeroRattachementCourtDTO n = input.getNumerosRattachement().get(i);
-                if (n == null || estVide(n.getNumero())) {
-                    manques.add("le numero de rattachement n" + (i + 1));
-                }
-            }
-        }
-
         if (input.getTypeExploitation() == null) {
             manques.add("le type d'exploitation");
         }
@@ -412,23 +400,6 @@ public class DemandeNumeroCourtService {
             manques.add("le type de facturation du numero normal");
         }
 
-        // ----- le trafic, rubrique 4 : quatre cases, au moins une cochee
-        boolean unTraficCoche = Boolean.TRUE.equals(input.getTraficDonnees())
-                || Boolean.TRUE.equals(input.getTraficVoix())
-                || Boolean.TRUE.equals(input.getTraficSms())
-                || Boolean.TRUE.equals(input.getTraficAutres());
-        if (!unTraficCoche) {
-            manques.add("au moins un type de trafic a ecouler");
-        }
-        if (Boolean.TRUE.equals(input.getTraficAutres())
-                && estVide(input.getTraficAutresPrecision())) {
-            manques.add("preciser l'autre type de trafic");
-        }
-
-        // ----- le point focal, rubrique 4
-        if (estVide(input.getPointFocalNom()))   { manques.add("le point focal : le nom"); }
-        if (estVide(input.getPointFocalEmail())) { manques.add("le point focal : le courriel"); }
-
         // ----- le numero souhaite : facultatif, mais fait de chiffres s'il est donne
         // (decision du 21/10/2026 : les controles de forme sont bloquants).
         String souhaite = FormesNumerotation.sansEspaces(input.getNumeroSouhaite());
@@ -439,6 +410,51 @@ public class DemandeNumeroCourtService {
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
                     "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeNumeroCourt entity) {
+        List<String> manques = new ArrayList<>();
+
+        // Au moins un numero de rattachement : un numero court qui n'aboutit
+        // nulle part ne rend aucun service.
+        if (entity.getNumerosRattachement() == null || entity.getNumerosRattachement().isEmpty()) {
+            manques.add("au moins un numero long ou fixe de rattachement");
+        } else {
+            for (int i = 0; i < entity.getNumerosRattachement().size(); i++) {
+                NumeroRattachement n = entity.getNumerosRattachement().get(i);
+                if (n == null || estVide(n.getNumero())) {
+                    manques.add("le numero de rattachement n" + (i + 1));
+                }
+            }
+        }
+
+        // ----- le trafic, rubrique 4 : quatre cases, au moins une cochee
+        boolean unTraficCoche = Boolean.TRUE.equals(entity.getTraficDonnees())
+                || Boolean.TRUE.equals(entity.getTraficVoix())
+                || Boolean.TRUE.equals(entity.getTraficSms())
+                || Boolean.TRUE.equals(entity.getTraficAutres());
+        if (!unTraficCoche) {
+            manques.add("au moins un type de trafic a ecouler");
+        }
+        if (Boolean.TRUE.equals(entity.getTraficAutres())
+                && estVide(entity.getTraficAutresPrecision())) {
+            manques.add("preciser l'autre type de trafic");
+        }
+
+        // ----- le point focal, rubrique 4
+        if (estVide(entity.getPointFocalNom()))   { manques.add("le point focal : le nom"); }
+        if (estVide(entity.getPointFocalEmail())) { manques.add("le point focal : le courriel"); }
+
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_VALID);
         }
     }
@@ -736,13 +752,7 @@ public class DemandeNumeroCourtService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(NumeroCourtErrors.OBJECT_NOT_AUTHORIZED,
-                    NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         // Le numero attribue (champ simple) et la conclusion, saisis a l'Etude
         // technique, arrivent ici avec le reste du graphe, comme les
@@ -751,6 +761,9 @@ public class DemandeNumeroCourtService {
         // (avant le partialUpdate, qui ecraserait l'ancien type).
         suivreLeTypeDeNumero(entity, input);
         demandeNumeroCourtInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -802,6 +815,14 @@ public class DemandeNumeroCourtService {
         if (aclClass == null) {
             throw new BadRequestAlertException(NumeroCourtErrors.ACL_CLASS_NOT_FOUND,
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.ACL_CLASS_NOT_FOUND);
+        }
+
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeNumeroCourtRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
         }
 
         DemandeNumeroCourt entity = toEntityOrLoad(input);
@@ -931,6 +952,17 @@ public class DemandeNumeroCourtService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeNumeroCourt entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(NumeroCourtErrors.OBJECT_NOT_AUTHORIZED,
+                    NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandeNumeroCourt entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -978,6 +1010,8 @@ public class DemandeNumeroCourtService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /**
      * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
