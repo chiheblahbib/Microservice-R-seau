@@ -1,5 +1,6 @@
 package picosoft.biz.arcep.service;
 
+import picosoft.biz.arcep.domain.declaratif.ServiceDeclare;
 import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.global.GetRequestFileDefinitionDTO;
 import picosoft.biz.arcep.client.kernel.model.global.AclClassFilesDto;
@@ -357,19 +358,34 @@ public class DemandeDeclaratifService {
             manques.add("la categorie de l'activite (annexe du formulaire)");
         }
 
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeDeclaratif entity) {
+        List<String> manques = new ArrayList<>();
+
         // ----- la clientele cible, rubrique 5 : au moins une case
-        boolean uneClientele = Boolean.TRUE.equals(input.getClienteleGrandPublic())
-                || Boolean.TRUE.equals(input.getClienteleProfessionnels())
-                || Boolean.TRUE.equals(input.getClienteleOperateurs());
+        boolean uneClientele = Boolean.TRUE.equals(entity.getClienteleGrandPublic())
+                || Boolean.TRUE.equals(entity.getClienteleProfessionnels())
+                || Boolean.TRUE.equals(entity.getClienteleOperateurs());
         if (!uneClientele) {
             manques.add("au moins un type de clientele cible");
         }
 
         // ----- la couverture, rubrique 6
-        if (input.getTypeCouverture() == null) {
+        if (entity.getTypeCouverture() == null) {
             manques.add("la couverture geographique");
-        } else if (input.getTypeCouverture() == TypeCouverture.PROVINCE
-                && estVide(input.getProvinces())) {
+        } else if (entity.getTypeCouverture() == TypeCouverture.PROVINCE
+                && estVide(entity.getProvinces())) {
             // « Province de : ... » sans province ne couvre rien.
             manques.add("la ou les provinces couvertes");
         }
@@ -378,11 +394,11 @@ public class DemandeDeclaratifService {
         //
         // C'est l'objet meme de la declaration : un dossier qui n'en porte
         // aucun ne declare rien.
-        if (input.getServices() == null || input.getServices().isEmpty()) {
+        if (entity.getServices() == null || entity.getServices().isEmpty()) {
             manques.add("au moins un service a valeur ajoutee (rubrique 7)");
         } else {
-            for (int i = 0; i < input.getServices().size(); i++) {
-                ServiceDeclareDeclaratifDTO sd = input.getServices().get(i);
+            for (int i = 0; i < entity.getServices().size(); i++) {
+                ServiceDeclare sd = entity.getServices().get(i);
                 if (sd == null || sd.getTypeService() == null) {
                     manques.add("le service n" + (i + 1) + " : la nature");
                 } else if (sd.getTypeService() == TypeServiceDeclare.AUTRE
@@ -394,7 +410,7 @@ public class DemandeDeclaratifService {
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
-                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_VALID);
         }
     }
@@ -649,15 +665,12 @@ public class DemandeDeclaratifService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(DeclaratifErrors.OBJECT_NOT_AUTHORIZED,
-                    DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         demandeDeclaratifInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -709,6 +722,14 @@ public class DemandeDeclaratifService {
                     DeclaratifErrors.CLASS, DeclaratifErrors.ACL_CLASS_NOT_FOUND);
         }
 
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeDeclaratifRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
+        }
+
         DemandeDeclaratif entity = toEntityOrLoad(input);
         entity = demandeDeclaratifRepository.save(entity);
 
@@ -756,6 +777,17 @@ public class DemandeDeclaratifService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeDeclaratif entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(DeclaratifErrors.OBJECT_NOT_AUTHORIZED,
+                    DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandeDeclaratif entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -798,6 +830,8 @@ public class DemandeDeclaratifService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /** Code comptable des frais de dossier DRRRS dans le referentiel : un seul code pour tous les types
      *  DRRRS, distinct du FRAIS_DOSSIER de l'ASI (meme cle que le front). */
