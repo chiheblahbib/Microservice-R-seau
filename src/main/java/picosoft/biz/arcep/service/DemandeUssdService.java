@@ -1,5 +1,6 @@
 package picosoft.biz.arcep.service;
 
+import picosoft.biz.arcep.domain.ussd.CodeUssdDejaAttribue;
 import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.global.GetRequestFileDefinitionDTO;
 import picosoft.biz.arcep.client.kernel.model.global.AclClassFilesDto;
@@ -379,50 +380,6 @@ public class DemandeUssdService {
             manques.add("la reference de l'autorisation anterieure");
         }
 
-        // ----- le bilan de l'existant, rubrique 4
-        //
-        // Facultatif (un premier demandeur n'a rien a declarer), mais coherent
-        // s'il est rempli : on ne peut pas utiliser plus de codes qu'on n'en a
-        // recus, ni declarer un taux hors de 0 a 100.
-        Integer attribues = input.getCodesAttribues();
-        Integer enUtilisation = input.getCodesEnUtilisation();
-        if (attribues != null && attribues < 0) {
-            manques.add("le nombre de codes deja attribues ne peut pas etre negatif");
-        }
-        if (enUtilisation != null && enUtilisation < 0) {
-            manques.add("le nombre de codes en cours d'utilisation ne peut pas etre negatif");
-        }
-        if (attribues != null && enUtilisation != null && enUtilisation > attribues) {
-            manques.add("les codes en cours d'utilisation (" + enUtilisation
-                    + ") ne peuvent pas depasser les codes deja attribues (" + attribues + ")");
-        }
-        if (input.getTauxUtilisation() != null
-                && (input.getTauxUtilisation().signum() < 0
-                    || input.getTauxUtilisation().compareTo(BigDecimal.valueOf(100)) > 0)) {
-            manques.add("le taux d'utilisation doit etre compris entre 0 et 100 %");
-        }
-        // Les codes detenus, un par un : les compteurs ci-dessus s'en deduisent
-        // (codesDetenusDuServeur). Chacun a la forme d'un code USSD et n'est declare
-        // qu'une fois. Le controleur appelle cette methode AVANT que le service ne
-        // nettoie la liste : une ligne vide est donc ignoree ici, comme elle le sera.
-        if (input.getCodesDejaAttribues() != null) {
-            Set<String> detenus = new HashSet<>();
-            int rang = 0;
-            for (CodeUssdDejaAttribueDTO d : input.getCodesDejaAttribues()) {
-                String code = d == null ? null : normaliserCode(d.getCode());
-                if (code == null) {
-                    continue;
-                }
-                rang++;
-                if (!estCodeUssd(code)) {
-                    manques.add("le code deja attribue n" + rang + " : " + code
-                            + " n'est pas un code USSD (forme attendue : *123# ou *123*4#)");
-                } else if (!detenus.add(code)) {
-                    manques.add("le code deja attribue " + code + " est declare deux fois");
-                }
-            }
-        }
-
         // ----- la nature de l'activite, rubrique 3
         if (input.getNatureActivite() == null) {
             manques.add("la nature de l'activite");
@@ -454,12 +411,71 @@ public class DemandeUssdService {
             }
         }
 
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    UssdErrors.CLASS, UssdErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeUssd entity) {
+        List<String> manques = new ArrayList<>();
+
+        // ----- le bilan de l'existant, rubrique 4
+        //
+        // Facultatif (un premier demandeur n'a rien a declarer), mais coherent
+        // s'il est rempli : on ne peut pas utiliser plus de codes qu'on n'en a
+        // recus, ni declarer un taux hors de 0 a 100.
+        Integer attribues = entity.getCodesAttribues();
+        Integer enUtilisation = entity.getCodesEnUtilisation();
+        if (attribues != null && attribues < 0) {
+            manques.add("le nombre de codes deja attribues ne peut pas etre negatif");
+        }
+        if (enUtilisation != null && enUtilisation < 0) {
+            manques.add("le nombre de codes en cours d'utilisation ne peut pas etre negatif");
+        }
+        if (attribues != null && enUtilisation != null && enUtilisation > attribues) {
+            manques.add("les codes en cours d'utilisation (" + enUtilisation
+                    + ") ne peuvent pas depasser les codes deja attribues (" + attribues + ")");
+        }
+        if (entity.getTauxUtilisation() != null
+                && (entity.getTauxUtilisation().signum() < 0
+                    || entity.getTauxUtilisation().compareTo(BigDecimal.valueOf(100)) > 0)) {
+            manques.add("le taux d'utilisation doit etre compris entre 0 et 100 %");
+        }
+        // Les codes detenus, un par un : les compteurs ci-dessus s'en deduisent
+        // (codesDetenusDuServeur). Chacun a la forme d'un code USSD et n'est declare
+        // qu'une fois. Le controleur appelle cette methode AVANT que le service ne
+        // nettoie la liste : une ligne vide est donc ignoree ici, comme elle le sera.
+        if (entity.getCodesDejaAttribues() != null) {
+            Set<String> detenus = new HashSet<>();
+            int rang = 0;
+            for (CodeUssdDejaAttribue d : entity.getCodesDejaAttribues()) {
+                String code = d == null ? null : normaliserCode(d.getCode());
+                if (code == null) {
+                    continue;
+                }
+                rang++;
+                if (!estCodeUssd(code)) {
+                    manques.add("le code deja attribue n" + rang + " : " + code
+                            + " n'est pas un code USSD (forme attendue : *123# ou *123*4#)");
+                } else if (!detenus.add(code)) {
+                    manques.add("le code deja attribue " + code + " est declare deux fois");
+                }
+            }
+        }
+
         // ----- la description des services, rubrique 6
         //
         // Exigee : c'est sur elle que l'instruction juge l'usage annonce des
         // codes, et un dossier qui ne la porte pas ne dit pas a quoi ils
         // serviront.
-        if (estVide(input.getDescriptionServices())) {
+        if (estVide(entity.getDescriptionServices())) {
             manques.add("la description des services offerts sur les codes");
         }
 
@@ -469,7 +485,7 @@ public class DemandeUssdService {
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
-                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     UssdErrors.CLASS, UssdErrors.OBJECT_NOT_VALID);
         }
     }
@@ -1037,15 +1053,12 @@ public class DemandeUssdService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(UssdErrors.OBJECT_NOT_AUTHORIZED,
-                    UssdErrors.CLASS, UssdErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         demandeUssdInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -1100,6 +1113,14 @@ public class DemandeUssdService {
                     UssdErrors.CLASS, UssdErrors.ACL_CLASS_NOT_FOUND);
         }
 
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeUssdRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
+        }
+
         DemandeUssd entity = toEntityOrLoad(input);
         entity = demandeUssdRepository.save(entity);
 
@@ -1152,6 +1173,17 @@ public class DemandeUssdService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeUssd entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(UssdErrors.OBJECT_NOT_AUTHORIZED,
+                    UssdErrors.CLASS, UssdErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandeUssd entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -1199,6 +1231,8 @@ public class DemandeUssdService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /**
      * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
