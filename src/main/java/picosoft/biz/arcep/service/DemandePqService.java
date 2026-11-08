@@ -668,13 +668,7 @@ public class DemandePqService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(PqErrors.OBJECT_NOT_AUTHORIZED,
-                    PqErrors.CLASS, PqErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         demandePqInputMapper.partialUpdate(entity, input);
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
@@ -730,6 +724,14 @@ public class DemandePqService {
         if (aclClass == null) {
             throw new BadRequestAlertException(PqErrors.ACL_CLASS_NOT_FOUND,
                     PqErrors.CLASS, PqErrors.ACL_CLASS_NOT_FOUND);
+        }
+
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache, comme la decision.
+        if (input.getId() != null) {
+            demandePqRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
         }
 
         DemandePq entity = toEntityOrLoad(input);
@@ -931,6 +933,17 @@ public class DemandePqService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandePq entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(PqErrors.OBJECT_NOT_AUTHORIZED,
+                    PqErrors.CLASS, PqErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandePq entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
