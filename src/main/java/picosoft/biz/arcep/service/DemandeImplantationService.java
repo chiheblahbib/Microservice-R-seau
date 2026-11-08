@@ -327,8 +327,31 @@ public class DemandeImplantationService {
             // La reference de la station n'est PAS exigee : le kernel l'attribue
             // au demarrage du circuit de la station, bien apres la soumission.
             // L'exiger ici rendait toute soumission impossible.
-            if (st.getTypeStation() == null)         { manques.add("la station : le type de station"); }
+            // Decision du 02/11/2026 : le depot ne porte que la nature de l'implantation ; le type
+            // de station et le site se saisissent a l'Etude (exigerDonneesMetier).
             if (st.getNatureImplantation() == null)  { manques.add("la station : la nature de l'implantation"); }
+        }
+
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    ImplantationErrors.CLASS, ImplantationErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeImplantation entity) {
+        List<String> manques = new ArrayList<>();
+
+        Station st = entity.getStation();
+        if (st == null) {
+            manques.add("la station");
+        } else {
+            if (st.getTypeStation() == null) { manques.add("la station : le type de station"); }
             if (st.getSiteImplantation() == null
                     || estVide(st.getSiteImplantation().getNomSite())) {
                 manques.add("la station : le nom du site");
@@ -337,7 +360,7 @@ public class DemandeImplantationService {
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
-                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     ImplantationErrors.CLASS, ImplantationErrors.OBJECT_NOT_VALID);
         }
     }
@@ -581,15 +604,12 @@ public class DemandeImplantationService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(ImplantationErrors.OBJECT_NOT_AUTHORIZED,
-                    ImplantationErrors.CLASS, ImplantationErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         demandeImplantationInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -639,6 +659,14 @@ public class DemandeImplantationService {
                     ImplantationErrors.CLASS, ImplantationErrors.ACL_CLASS_NOT_FOUND);
         }
 
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeImplantationRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
+        }
+
         DemandeImplantation entity = toEntityOrLoad(input);
         entity = demandeImplantationRepository.save(entity);
 
@@ -686,6 +714,17 @@ public class DemandeImplantationService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeImplantation entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(ImplantationErrors.OBJECT_NOT_AUTHORIZED,
+                    ImplantationErrors.CLASS, ImplantationErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandeImplantation entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -728,6 +767,8 @@ public class DemandeImplantationService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /** Code comptable des frais de dossier DRRRS dans le referentiel : un seul code pour tous les types
      *  DRRRS, distinct du FRAIS_DOSSIER de l'ASI (meme cle que le front). */
