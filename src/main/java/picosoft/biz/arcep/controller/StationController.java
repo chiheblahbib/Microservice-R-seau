@@ -8,21 +8,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
-import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.intercomm.KernelService;
-import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
-import picosoft.biz.arcep.domain.implantation.Station;
 import picosoft.biz.arcep.service.StationQueryService;
 import picosoft.biz.arcep.service.StationService;
 import picosoft.biz.arcep.service.criteria.StationCriteria;
 import picosoft.biz.arcep.service.dto.StationDTO;
-import picosoft.biz.arcep.service.dto.StationInputDTO;
 import picosoft.biz.arcep.service.dto.StationOutputDTO;
 
 import java.util.List;
 
 /**
- * Station, qui porte son propre circuit (processStation).
+ * Station d'un dossier d'implantation : lecture et mise a jour. Le circuit est celui du
+ * dossier ; l'ancien circuit enfant de la station (processStation) est retire le 08/11/2026.
  */
 @RestController
 @RequestMapping("/api")
@@ -30,24 +27,17 @@ public class StationController {
 
     private final StationService stationService;
     private final StationQueryService stationQueryService;
-    private final KernelInterface kernelInterface;
     private final KernelService kernelService;
     private final CurrentUser currentUser;
 
     public StationController(StationService stationService,
                              StationQueryService stationQueryService,
-                             KernelInterface kernelInterface,
                              KernelService kernelService,
                              CurrentUser currentUser) {
         this.stationService = stationService;
         this.stationQueryService = stationQueryService;
-        this.kernelInterface = kernelInterface;
         this.kernelService = kernelService;
         this.currentUser = currentUser;
-    }
-
-    private AclClass aclClass() {
-        return kernelInterface.getaclClassByClassName(Station.class.getName());
     }
 
     // ------------------------------------------------------------------ CRUD
@@ -102,29 +92,6 @@ public class StationController {
         return ResponseEntity.noContent().build();
     }
 
-    // -------------------------------------------------------------- workflow
-
-    @PreAuthorize("hasAuthority(@kernelService.station_role_canCreateStation())")
-    @PatchMapping("/firstSubmitStation")
-    public StationOutputDTO firstSubmit(@RequestBody @Valid StationInputDTO input) throws Exception {
-        return stationService.initAndSubmit(input, aclClass());
-    }
-
-    @PreAuthorize("hasAuthority(@kernelService.station_role_canEditStation())")
-    @PatchMapping("/submitStation")
-    public StationOutputDTO submit(@RequestBody @Valid StationInputDTO input) throws Exception {
-        return stationService.submit(input, aclClass());
-    }
-
-    /**
-     * Eclatement : demarre un circuit enfant par station du dossier parent.
-     * Le pendant de initHomologationFromAsi.
-     */
-    @PostMapping("/initStationsFromDemande/{demandeImplantationId}")
-    public ResponseEntity<List<StationOutputDTO>> initFromDemande(@PathVariable Long demandeImplantationId) throws Exception {
-        return ResponseEntity.ok(stationService.initFromDemande(demandeImplantationId, aclClass()));
-    }
-
     // ------------------------------------------------------------------
     // Declaration du service aupres du kernel
     //
@@ -145,11 +112,9 @@ public class StationController {
     // ------------------------------------------------------------------
 
     /**
-     * Declare la classe ACL de la STATION.
-     *
-     * Elle a sa propre classe et son propre circuit : l'autorisation est
-     * delivree par station, et le dossier parent eclate en circuits enfants
-     * a la sortie de l'etude technique.
+     * Declare la classe ACL de la STATION, que lisent /stations/mine et
+     * /station/{id} : l'autorisation d'implantation est rangee sur la station
+     * du dossier.
      */
     @GetMapping("/initClassStation")
     public void initClassStation() {

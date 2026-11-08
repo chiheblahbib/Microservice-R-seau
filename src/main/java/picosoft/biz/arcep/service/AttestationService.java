@@ -22,9 +22,9 @@ import java.util.Optional;
 /**
  * La delivrance du titre : autorisation, agrement, attribution.
  *
- * Ce bean est un POINT D'ENTREE DU DIAGRAMME. Les circuits l'appellent par
- * expression JUEL sur la passerelle du signataire, gardee contre les boucles
- * de retour :
+ * Ce bean est un POINT D'ENTREE DU DIAGRAMME. Les 12 circuits l'appellent par
+ * expression JUEL sur « Transmettre pour Visa » (Flow_preuve_transmettre, apres
+ * la preuve de paiement), gardee contre les boucles de retour :
  *   ${empty data.attestations
  *       ? attestationService.createAttestationForXxx(data)
  *       : execution.setVariable('isCreatedAtt', true)}
@@ -133,28 +133,12 @@ public class AttestationService {
     }
 
     /**
-     * Le titre d'implantation d'une station.
-     *
-     * Delivre par le circuit ENFANT, jamais par celui du dossier : le titre
-     * porte sur une station, et se reemet -- renouvellement, controle annuel
-     * -- sans rouvrir le dossier d'origine.
-     */
-    public AttestationDTO createAttestationForStation(StationOutputDTO dto) {
-        AclClass aclClass = classeAttestation(StationErrors.CLASS, StationErrors.ACL_CLASS_NOT_FOUND);
-        Attestation attestation = new Attestation();
-        attestation.setStation(stationRepository.findById(dto.getId())
-                .orElseThrow(() -> introuvable("Station", dto.getId())));
-        return delivrer(attestation, aclClass, "la station", dto.getId());
-    }
-
-    /**
      * L'autorisation d'implantation, delivree par le circuit du DOSSIER depuis sa
-     * refonte sur processReseau (21/10/2026), au passage de « Pour Signature ».
+     * refonte sur processReseau (21/10/2026), a « Transmettre pour Visa ».
      *
      * Elle reste rangee sur LA station du dossier -- un dossier n'en vise qu'une --,
      * la ou les titres d'implantation l'ont toujours ete : l'historique d'une station
-     * se lit au meme endroit, que le titre vienne de l'ancien circuit enfant
-     * (createAttestationForStation) ou de celui-ci.
+     * se lit au meme endroit.
      */
     public AttestationDTO createAttestationForImplantation(DemandeImplantationOutputDTO dto) {
         AclClass aclClass = classeAttestation(ImplantationErrors.CLASS, ImplantationErrors.ACL_CLASS_NOT_FOUND);
