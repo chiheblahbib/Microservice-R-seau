@@ -25,6 +25,7 @@ import picosoft.biz.arcep.client.referentiel.model.ParametresPage;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
 import picosoft.biz.arcep.controller.errors.AeronefErrors;
 import picosoft.biz.arcep.domain.aeronef.DemandeAeronef;
+import picosoft.biz.arcep.domain.aeronef.EquipementBord;
 import picosoft.biz.arcep.domain.shared.Commentaire;
 import picosoft.biz.arcep.repository.CommentaireRepository;
 import picosoft.biz.arcep.repository.DemandeAeronefRepository;
@@ -336,15 +337,30 @@ public class DemandeAeronefService {
             if (estVide(r.getAddress()))       { manques.add("le representant : l'adresse permanente"); }
         }
 
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    AeronefErrors.CLASS, AeronefErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeAeronef entity) {
+        List<String> manques = new ArrayList<>();
+
         // ----- les equipements de bord, rubrique 5
         //
         // Une station sans aucun equipement declare n'a rien a autoriser :
         // c'est le coeur technique du dossier.
-        if (input.getEquipements() == null || input.getEquipements().isEmpty()) {
+        if (entity.getEquipements() == null || entity.getEquipements().isEmpty()) {
             manques.add("au moins un equipement de bord");
         } else {
-            for (int i = 0; i < input.getEquipements().size(); i++) {
-                EquipementBordAeronefDTO e = input.getEquipements().get(i);
+            for (int i = 0; i < entity.getEquipements().size(); i++) {
+                EquipementBord e = entity.getEquipements().get(i);
                 String ou = "l'equipement n" + (i + 1);
                 if (e == null || estVide(e.getDesignation())) {
                     manques.add(ou + " : la designation du materiel");
@@ -359,24 +375,24 @@ public class DemandeAeronefService {
         //
         // Au moins un type coche : le formulaire en propose trois, cumulables,
         // mais n'admet pas qu'aucun ne le soit.
-        boolean unTraficCoche = Boolean.TRUE.equals(input.getTraficVoix())
-                || Boolean.TRUE.equals(input.getTraficDonnees())
-                || Boolean.TRUE.equals(input.getTraficAutres());
+        boolean unTraficCoche = Boolean.TRUE.equals(entity.getTraficVoix())
+                || Boolean.TRUE.equals(entity.getTraficDonnees())
+                || Boolean.TRUE.equals(entity.getTraficAutres());
         if (!unTraficCoche) {
             manques.add("au moins un type de trafic a ecouler");
         }
-        if (Boolean.TRUE.equals(input.getTraficAutres())
-                && estVide(input.getTraficAutresPrecision())) {
+        if (Boolean.TRUE.equals(entity.getTraficAutres())
+                && estVide(entity.getTraficAutresPrecision())) {
             manques.add("la precision du trafic « autres »");
         }
-        if (!Boolean.TRUE.equals(input.getTraficNational())
-                && !Boolean.TRUE.equals(input.getTraficInternational())) {
+        if (!Boolean.TRUE.equals(entity.getTraficNational())
+                && !Boolean.TRUE.equals(entity.getTraficInternational())) {
             manques.add("la nature du trafic (national ou international)");
         }
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
-                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     AeronefErrors.CLASS, AeronefErrors.OBJECT_NOT_VALID);
         }
     }
@@ -591,15 +607,12 @@ public class DemandeAeronefService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(AeronefErrors.OBJECT_NOT_AUTHORIZED,
-                    AeronefErrors.CLASS, AeronefErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         demandeAeronefInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -645,6 +658,14 @@ public class DemandeAeronefService {
         if (aclClass == null) {
             throw new BadRequestAlertException(AeronefErrors.ACL_CLASS_NOT_FOUND,
                     AeronefErrors.CLASS, AeronefErrors.ACL_CLASS_NOT_FOUND);
+        }
+
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeAeronefRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
         }
 
         DemandeAeronef entity = toEntityOrLoad(input);
@@ -694,6 +715,17 @@ public class DemandeAeronefService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeAeronef entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(AeronefErrors.OBJECT_NOT_AUTHORIZED,
+                    AeronefErrors.CLASS, AeronefErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandeAeronef entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -736,6 +768,8 @@ public class DemandeAeronefService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /** Code comptable des frais de dossier DRRRS dans le referentiel : un seul code pour tous les types
      *  DRRRS, distinct du FRAIS_DOSSIER de l'ASI (meme cle que le front). */
