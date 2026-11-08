@@ -23,6 +23,7 @@ public abstract class DemandeNumeroCourtOutputMapper implements EntityMapper<Dem
      */
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
+    @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
     public abstract DemandeNumeroCourtOutputDTO toDto(DemandeNumeroCourt demandeNumeroCourt);
 
     public abstract DemandeNumeroCourt toEntity(DemandeNumeroCourtOutputDTO dto);

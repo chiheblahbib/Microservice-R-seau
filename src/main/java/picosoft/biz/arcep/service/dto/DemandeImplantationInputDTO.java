@@ -120,6 +120,13 @@ public class DemandeImplantationInputDTO implements Serializable {
     /** Id du sequence flow choisi ; voir WorkflowService.getGatewayDecision. */
     private String decision;
 
+    /**
+     * Signature du groupe DirectionDRRRS, que le front joint a la decision du Directeur DRRRS
+     * (Validation du traitement, « Demander le Paiement »). Le service ne la reprend qu'a ces
+     * deux etapes ; elle n'est jamais persistee.
+     */
+    private String signatureDirecteurDrrrs;
+
     private String WfComment;
 
 

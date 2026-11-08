@@ -176,7 +176,17 @@ sont pas fournies en paramètres.
    technique »). Le modèle décrit le réseau déclaré, sites avec leur description. Il imprime
    la conclusion si le front l'ajoute au JSON ; sinon, « Conclusion non renseignée ».
 4. **Service émetteur.** Le rapport, la fiche de facturation et l'ordre de recette portent « VISA DU
-   DIRECTEUR DRRRS » (décision du 04/11/2026), avec `signatureDirecteurDrrrs`.
+   DIRECTEUR DRRRS » (décision du 04/11/2026), avec `signatureDirecteurDrrrs`. Le visa s'imprime
+   quand le Directeur décide (décision du 08/11/2026), dans les 12 circuits :
+   - à « Valider » de la Validation du traitement (`Flow_traitement_valider`), le circuit refait
+     `RapportTechnique<Type>` et `FicheFacturation<Type>` : les versions produites à la sortie de
+     l'Étude restent sans visa, le front relit la plus récente ;
+   - à « Demander le Paiement » (`Flow_ordre_demander`), l'ordre de recette porte le visa dès sa
+     production ;
+   - le front joint à ces deux décisions la signature du groupe `DirectionDRRRS`
+     (`DocumentsReseauService.visaDuDirecteur`) ; le service ne la reprend dans `data` qu'aux
+     tâches `Task_validation_traitement` et `Task_ordre_recette`. Sans signature au service
+     homologation, la décision part sans elle et le cadre reste vide.
 5. **Adresse.** Le pied de page porte l'adresse actuelle (1030 avenue Paul Moukambi, Kalikak).
    Celle des modèles ASI (Haut de Gué-Gué, +241 01 44 88 11/12) est périmée.
 6. **Réseau ouvert au public.** L'attestation est rédigée pour un réseau privé ; un dossier
@@ -214,8 +224,9 @@ redéployée en v24.
     `RapportTechniqueReseau` (id 60, modèle 34) et `FicheFacturationReseau` (id 61, modèle 36),
     classe `DemandeReseau`, ni courriel ni notification ;
   - l'écran du dossier relit le PDF dans `jrxml-events` (bouton « Visualiser »), comme la
-    décharge. Produits par le kernel, ils n'ont ni signature ajoutée par le front ni montant
-    en lettres.
+    décharge. Produits par le kernel, ils n'ont pas de montant en lettres. Depuis le 08/11/2026,
+    ils sont refaits à « Valider » du Directeur avec son visa (voir le point 4 des choix à faire
+    valider).
 - **Autorisation**, comme `genererModeleAttestation` en ASI : générée par le signataire
   (Signature du Président ou du Dossier) avec `AttestationReseau`, signatures Presidence (à
   défaut DirectionCommerce) et Secrétaire Exécutif (rôle `can_generate_signed_attestation`), déposée

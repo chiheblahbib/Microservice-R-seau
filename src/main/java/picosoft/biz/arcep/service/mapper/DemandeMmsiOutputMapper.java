@@ -23,6 +23,7 @@ public abstract class DemandeMmsiOutputMapper implements EntityMapper<DemandeMms
      */
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
+    @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
     public abstract DemandeMmsiOutputDTO toDto(DemandeMmsi demandeMmsi);
 
     public abstract DemandeMmsi toEntity(DemandeMmsiOutputDTO dto);

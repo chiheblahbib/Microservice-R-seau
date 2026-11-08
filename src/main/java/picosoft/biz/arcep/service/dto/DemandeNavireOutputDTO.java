@@ -181,6 +181,14 @@ public class DemandeNavireOutputDTO implements Serializable {
     private String codeNatureFraisDossier;
 
     /**
+     * Visa du Directeur DRRRS (image en base64), repris de la decision du Directeur a la
+     * Validation du traitement et a « Demander le Paiement » : le rapport technique, la fiche
+     * de facturation et l'ordre de recette que le kernel produit alors l'impriment. Jamais
+     * persiste.
+     */
+    private String signatureDirecteurDrrrs;
+
+    /**
      * Les lignes de la fiche de facturation et de l'ordre de recette : frais de
      * dossier et redevance annuelle, avec leur code comptable. Posees par le
      * service aux memes transitions que codeNatureFraisDossier ; jamais

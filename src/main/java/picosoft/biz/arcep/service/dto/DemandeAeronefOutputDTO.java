@@ -151,6 +151,14 @@ public class DemandeAeronefOutputDTO implements Serializable {
     private String codeNatureFraisDossier;
 
     /**
+     * Visa du Directeur DRRRS (image en base64), repris de la decision du Directeur a la
+     * Validation du traitement et a « Demander le Paiement » : le rapport technique, la fiche
+     * de facturation et l'ordre de recette que le kernel produit alors l'impriment. Jamais
+     * persiste.
+     */
+    private String signatureDirecteurDrrrs;
+
+    /**
      * Ce que le kernel autorise CET utilisateur a faire sur CE dossier :
      * WRITE, READ ou NONE. Pose a la lecture par le service, jamais persiste.
      *

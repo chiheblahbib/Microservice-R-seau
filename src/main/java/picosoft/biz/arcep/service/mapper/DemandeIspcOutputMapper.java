@@ -23,6 +23,7 @@ public abstract class DemandeIspcOutputMapper implements EntityMapper<DemandeIsp
      */
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
+    @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
     public abstract DemandeIspcOutputDTO toDto(DemandeIspc demandeIspc);
 
     public abstract DemandeIspc toEntity(DemandeIspcOutputDTO dto);

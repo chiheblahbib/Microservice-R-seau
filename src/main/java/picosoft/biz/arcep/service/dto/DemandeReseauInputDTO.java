@@ -106,6 +106,13 @@ public class DemandeReseauInputDTO implements Serializable {
     private String decision;
 
     /**
+     * Signature du groupe DirectionDRRRS, que le front joint a la decision du Directeur DRRRS
+     * (Validation du traitement, « Demander le Paiement »). Le service ne la reprend qu'a ces
+     * deux etapes ; elle n'est jamais persistee.
+     */
+    private String signatureDirecteurDrrrs;
+
+    /**
      * Commentaire porte par la transition de circuit.
      *
      * Distinct de `commentaire`, qui est celui du dossier : celui-ci est remis a

@@ -134,6 +134,14 @@ public class DemandeReseauOutputDTO implements Serializable {
      */
     private String codeNatureFraisDossier;
 
+    /**
+     * Visa du Directeur DRRRS (image en base64), repris de la decision du Directeur a la
+     * Validation du traitement et a « Demander le Paiement » : le rapport technique, la fiche
+     * de facturation et l'ordre de recette que le kernel produit alors l'impriment. Jamais
+     * persiste.
+     */
+    private String signatureDirecteurDrrrs;
+
     private Boolean endProcess;
     private String state;
     private Long numberOfattachments;

@@ -24,6 +24,7 @@ public abstract class DemandeDeclaratifOutputMapper implements EntityMapper<Dema
      */
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
+    @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
     @Mapping(target = "lignesFacturation", ignore = true)
     public abstract DemandeDeclaratifOutputDTO toDto(DemandeDeclaratif demandeDeclaratif);
 

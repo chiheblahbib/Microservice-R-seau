@@ -683,6 +683,13 @@ public class DemandeDeclaratifService {
             output.setLignesFacturation(lignesFacturation(output, codeFrais,
                     codeComptable(CLE_CODE_CONTREPARTIE), codeComptable(CLE_CODE_REDEVANCE)));
         }
+        // Le visa du Directeur DRRRS : a sa Validation du traitement, le circuit refait le rapport
+        // technique et la fiche de facturation ; a « Demander le Paiement », il produit l'ordre de
+        // recette. Le front joint alors la signature du groupe DirectionDRRRS ; a toute autre
+        // etape, elle est ignoree.
+        if (aLaTache(entity, TACHE_VALIDATION_TRAITEMENT) || aLaTache(entity, TACHE_ORDRE_RECETTE)) {
+            output.setSignatureDirecteurDrrrs(input.getSignatureDirecteurDrrrs());
+        }
         BpmJob bpmJob = workflowService._nextTask(entity.getWfProcessID(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -783,6 +790,12 @@ public class DemandeDeclaratifService {
     /** Cle de la tache « Établir l'Ordre de Recette » dans processDeclaratif.bpmn20.xml. */
     private static final String TACHE_ORDRE_RECETTE = "Task_ordre_recette";
 
+    /**
+     * Cle de la tache « Validation du Traitement » du Directeur DRRRS : a sa validation, le
+     * circuit refait le rapport technique et la fiche de facturation, revetus de son visa.
+     */
+    private static final String TACHE_VALIDATION_TRAITEMENT = "Task_validation_traitement";
+
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
 
@@ -821,6 +834,8 @@ public class DemandeDeclaratifService {
     /**
      * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
      * (l'ordre de recette, etabli par la Comptabilite) : les deux impriment le code comptable.
+     * Vrai aussi a la Validation du traitement, ou le circuit refait la fiche avec le visa du
+     * Directeur DRRRS.
      */
     private boolean produitUnDocumentDeFacturation(DemandeDeclaratif entity) {
         if (entity.getWfProcessID() == null) {
@@ -828,6 +843,7 @@ public class DemandeDeclaratifService {
         }
         org.flowable.task.api.Task tache = workflowService.getActifTaskOfProcessInstance(entity.getWfProcessID());
         return tache != null && (TACHE_ETUDE_FACTURATION.equals(tache.getTaskDefinitionKey())
+                || TACHE_VALIDATION_TRAITEMENT.equals(tache.getTaskDefinitionKey())
                 || TACHE_ORDRE_RECETTE.equals(tache.getTaskDefinitionKey()));
     }
 

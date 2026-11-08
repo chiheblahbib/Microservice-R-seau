@@ -520,6 +520,8 @@
           <flowable:property name="decisionMessageConfirmation" value="Valider le traitement et le transmettre à la Direction des Marchés" />
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('En cours')}" event="take" />
+        <flowable:executionListener expression="${createEvent._execute(execution,'RapportTechniqueNavire')}" event="take" />
+        <flowable:executionListener expression="${createEvent._execute(execution,'FicheFacturationNavire')}" event="take" />
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_traitement_valider'}</conditionExpression>
     </sequenceFlow>
