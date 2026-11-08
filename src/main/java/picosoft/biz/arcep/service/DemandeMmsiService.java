@@ -1,5 +1,6 @@
 package picosoft.biz.arcep.service;
 
+import picosoft.biz.arcep.domain.mmsi.BesoinMmsi;
 import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.global.GetRequestFileDefinitionDTO;
 import picosoft.biz.arcep.client.kernel.model.global.AclClassFilesDto;
@@ -375,28 +376,6 @@ public class DemandeMmsiService {
             manques.add("la categorie de station (navire, cotiere, aeronef ou aide a la navigation)");
         }
 
-        // Au moins une case : un MMSI se demande pour un besoin precis, et un
-        // dossier qui n'en coche aucune ne dit pas lequel.
-        if (input.getBesoins() == null || input.getBesoins().isEmpty()) {
-            manques.add("au moins un besoin coche (rubrique 3)");
-        } else {
-            for (int i = 0; i < input.getBesoins().size(); i++) {
-                BesoinMmsiDTO b = input.getBesoins().get(i);
-                if (b == null || b.getBesoin() == null) {
-                    manques.add("le besoin n" + (i + 1) + " : la valeur");
-                } else if (input.getCategorie() != null
-                        && !appartientAuBloc(b.getBesoin(), input.getCategorie())) {
-                    // COHERENCE ENTRE LE BLOC ET LES CASES : cocher une case du
-                    // bloc « aeronefs » apres avoir declare une station cotiere
-                    // est une erreur de saisie que rien d'autre ne rattraperait.
-                    // Signalee ici plutot que par une contrainte en base, qui
-                    // aurait refuse les brouillons a moitie remplis.
-                    manques.add("un besoin du bloc " + input.getCategorie().name()
-                            + " a la place de " + b.getBesoin().name());
-                }
-            }
-        }
-
         // Le MOBILE (nom, immatriculation) n'est PAS exige : le formulaire ne le
         // nomme jamais, et les blocs C et D ne portent pas sur un navire. Le MMSI
         // ATTRIBUE non plus : c'est le resultat du dossier, saisi a l'Etude
@@ -405,6 +384,43 @@ public class DemandeMmsiService {
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
                     "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeMmsi entity) {
+        List<String> manques = new ArrayList<>();
+
+        // Au moins une case : un MMSI se demande pour un besoin precis, et un
+        // dossier qui n'en coche aucune ne dit pas lequel.
+        if (entity.getBesoins() == null || entity.getBesoins().isEmpty()) {
+            manques.add("au moins un besoin coche (rubrique 3)");
+        } else {
+            for (int i = 0; i < entity.getBesoins().size(); i++) {
+                BesoinMmsi b = entity.getBesoins().get(i);
+                if (b == null || b.getBesoin() == null) {
+                    manques.add("le besoin n" + (i + 1) + " : la valeur");
+                } else if (entity.getCategorie() != null
+                        && !appartientAuBloc(b.getBesoin(), entity.getCategorie())) {
+                    // COHERENCE ENTRE LE BLOC ET LES CASES : cocher une case du
+                    // bloc « aeronefs » apres avoir declare une station cotiere
+                    // est une erreur de saisie que rien d'autre ne rattraperait.
+                    // Signalee ici plutot que par une contrainte en base, qui
+                    // aurait refuse les brouillons a moitie remplis.
+                    manques.add("un besoin du bloc " + entity.getCategorie().name()
+                            + " a la place de " + b.getBesoin().name());
+                }
+            }
+        }
+
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_VALID);
         }
     }
@@ -657,15 +673,12 @@ public class DemandeMmsiService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(MmsiErrors.OBJECT_NOT_AUTHORIZED,
-                    MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         demandeMmsiInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -717,6 +730,14 @@ public class DemandeMmsiService {
         if (aclClass == null) {
             throw new BadRequestAlertException(MmsiErrors.ACL_CLASS_NOT_FOUND,
                     MmsiErrors.CLASS, MmsiErrors.ACL_CLASS_NOT_FOUND);
+        }
+
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeMmsiRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
         }
 
         DemandeMmsi entity = toEntityOrLoad(input);
@@ -841,6 +862,17 @@ public class DemandeMmsiService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeMmsi entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(MmsiErrors.OBJECT_NOT_AUTHORIZED,
+                    MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandeMmsi entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -888,6 +920,8 @@ public class DemandeMmsiService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /**
      * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
