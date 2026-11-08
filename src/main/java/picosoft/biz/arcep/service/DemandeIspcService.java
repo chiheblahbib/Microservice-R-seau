@@ -1,5 +1,6 @@
 package picosoft.biz.arcep.service;
 
+import picosoft.biz.arcep.domain.ispc.FonctionPointSemaphore;
 import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.global.GetRequestFileDefinitionDTO;
 import picosoft.biz.arcep.client.kernel.model.global.AclClassFilesDto;
@@ -368,16 +369,31 @@ public class DemandeIspcService {
             manques.add("la reference de l'autorisation a renouveler");
         }
 
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    IspcErrors.CLASS, IspcErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeIspc entity) {
+        List<String> manques = new ArrayList<>();
+
         // ----- les fonctions dans le reseau, rubrique 6
         //
         // Au moins une cochee : le formulaire dit « plus d'une fonction peut
         // s'appliquer », ce qui suppose qu'au moins une s'applique. Un point
         // semaphore sans fonction declaree ne decrit rien.
-        if (input.getFonctions() == null || input.getFonctions().isEmpty()) {
+        if (entity.getFonctions() == null || entity.getFonctions().isEmpty()) {
             manques.add("au moins une fonction dans le reseau (rubrique 6)");
         } else {
-            for (int i = 0; i < input.getFonctions().size(); i++) {
-                FonctionPointSemaphoreDTO fn = input.getFonctions().get(i);
+            for (int i = 0; i < entity.getFonctions().size(); i++) {
+                FonctionPointSemaphore fn = entity.getFonctions().get(i);
                 if (fn == null || fn.getFonction() == null) {
                     manques.add("la fonction n" + (i + 1) + " : la nature");
                 } else if (fn.getFonction() == FonctionSemaphore.AUTRE
@@ -392,13 +408,13 @@ public class DemandeIspcService {
         //
         // La rubrique 10 (lieu semaphore MPT en projet) n'est PAS exigee : elle
         // decrit un projet, que tout demandeur n'a pas.
-        if (estVide(input.getFabricantTypeSemaphore())) {
+        if (estVide(entity.getFabricantTypeSemaphore())) {
             manques.add("le fabricant et le type du point semaphore");
         }
-        if (estVide(input.getAdressePhysiqueSemaphore())) {
+        if (estVide(entity.getAdressePhysiqueSemaphore())) {
             manques.add("l'adresse physique du point semaphore");
         }
-        if (input.getDateMiseEnService() == null) {
+        if (entity.getDateMiseEnService() == null) {
             manques.add("la date de mise en service du point semaphore");
         }
 
@@ -407,15 +423,15 @@ public class DemandeIspcService {
         // Le CODE ISPC du distant (rubrique 13) n'est PAS exige : le
         // formulaire porte « s'il est connu ». Le reclamer refuserait un
         // dossier que le formulaire accepte.
-        if (estVide(input.getSemaphoreDistantNomAdresse())) {
+        if (estVide(entity.getSemaphoreDistantNomAdresse())) {
             manques.add("le nom et l'adresse du point semaphore distant");
         }
-        if (estVide(input.getSemaphoreDistantEmplacement())) {
+        if (estVide(entity.getSemaphoreDistantEmplacement())) {
             manques.add("l'emplacement du point semaphore distant");
         }
         // S'il est donne, le code du distant a la forme d'un code ISPC (decision du
         // 21/10/2026 : les controles de forme sont bloquants).
-        String codeDistant = FormesNumerotation.sansEspaces(input.getSemaphoreDistantCodeIspc());
+        String codeDistant = FormesNumerotation.sansEspaces(entity.getSemaphoreDistantCodeIspc());
         if (codeDistant != null && !FormesNumerotation.estCodeIspc(codeDistant)) {
             manques.add("le code ISPC du point semaphore distant " + codeDistant + " n'a pas la forme "
                     + FormesNumerotation.FORME_ISPC);
@@ -423,7 +439,7 @@ public class DemandeIspcService {
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
-                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     IspcErrors.CLASS, IspcErrors.OBJECT_NOT_VALID);
         }
     }
@@ -654,19 +670,16 @@ public class DemandeIspcService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(IspcErrors.OBJECT_NOT_AUTHORIZED,
-                    IspcErrors.CLASS, IspcErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         // Le code ISPC attribue (champ simple) et la conclusion, saisis a l'Etude
         // technique, arrivent ici avec le reste du graphe, comme les
         // codes[].codeAttribue de l'USSD. Les fonctions eventuellement
         // remplacees sont rattachees au dossier avant d'etre ecrites.
         demandeIspcInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -719,6 +732,14 @@ public class DemandeIspcService {
         if (aclClass == null) {
             throw new BadRequestAlertException(IspcErrors.ACL_CLASS_NOT_FOUND,
                     IspcErrors.CLASS, IspcErrors.ACL_CLASS_NOT_FOUND);
+        }
+
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeIspcRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
         }
 
         DemandeIspc entity = toEntityOrLoad(input);
@@ -842,6 +863,17 @@ public class DemandeIspcService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeIspc entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(IspcErrors.OBJECT_NOT_AUTHORIZED,
+                    IspcErrors.CLASS, IspcErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandeIspc entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -889,6 +921,8 @@ public class DemandeIspcService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /**
      * Vrai a l'Etude technique (la fiche de facturation, comme l'ASI) et a l'Ordre de Recette
