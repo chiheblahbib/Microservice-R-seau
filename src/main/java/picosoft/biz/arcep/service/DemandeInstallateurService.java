@@ -1,5 +1,6 @@
 package picosoft.biz.arcep.service;
 
+import picosoft.biz.arcep.domain.installateur.TechnicienSpecialiste;
 import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.global.GetRequestFileDefinitionDTO;
 import picosoft.biz.arcep.client.kernel.model.global.AclClassFilesDto;
@@ -356,11 +357,26 @@ public class DemandeInstallateurService {
                     + " ou sous-distributeur)");
         }
 
+        if (!manques.isEmpty()) {
+            throw new BadRequestAlertException(
+                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    InstallateurErrors.CLASS, InstallateurErrors.OBJECT_NOT_VALID);
+        }
+    }
+
+    /**
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
+     * elles sont exigees quand il transmet (un retour reste libre).
+     */
+    private void exigerDonneesMetier(DemandeInstallateur entity) {
+        List<String> manques = new ArrayList<>();
+
         // ----- l'etendue de l'activite, rubrique 2
-        if (input.getEtendues() == null || input.getEtendues().isEmpty()) {
+        if (entity.getEtendues() == null || entity.getEtendues().isEmpty()) {
             manques.add("au moins une etendue d'activite (rubrique 2)");
-        } else if (input.getEtendues().contains(EtendueActivite.AUTRE)
-                && estVide(input.getEtendueAutrePrecision())) {
+        } else if (entity.getEtendues().contains(EtendueActivite.AUTRE)
+                && estVide(entity.getEtendueAutrePrecision())) {
             manques.add("preciser l'autre etendue d'activite");
         }
 
@@ -368,11 +384,11 @@ public class DemandeInstallateurService {
         //
         // Au moins un : c'est ce qui fonde la competence technique de
         // l'entreprise, et l'instruction juge dessus.
-        if (input.getTechniciens() == null || input.getTechniciens().isEmpty()) {
+        if (entity.getTechniciens() == null || entity.getTechniciens().isEmpty()) {
             manques.add("au moins un technicien specialiste (rubrique 5)");
         } else {
-            for (int i = 0; i < input.getTechniciens().size(); i++) {
-                TechnicienSpecialisteDTO t = input.getTechniciens().get(i);
+            for (int i = 0; i < entity.getTechniciens().size(); i++) {
+                TechnicienSpecialiste t = entity.getTechniciens().get(i);
                 if (t == null || estVide(t.getNom())) {
                     manques.add("le technicien n" + (i + 1) + " : le nom");
                 }
@@ -388,7 +404,7 @@ public class DemandeInstallateurService {
 
         if (!manques.isEmpty()) {
             throw new BadRequestAlertException(
-                    "Le dossier ne peut pas etre soumis, il manque : " + String.join(", ", manques),
+                    "Le dossier ne peut pas etre transmis, il manque : " + String.join(", ", manques),
                     InstallateurErrors.CLASS, InstallateurErrors.OBJECT_NOT_VALID);
         }
     }
@@ -691,15 +707,12 @@ public class DemandeInstallateurService {
         // Le droit est rejoue a chaque transition -- appliquerRetourMoteur
         // repousse les authors et readers que le moteur rend pour la tache
         // suivante -- donc l'acteur de la tache en cours est toujours auteur.
-        String permission = kernelInterface.checkSecurity(
-                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
-        if (!Permission.WRITE.name().equals(permission)
-                && !Permission.INH_WRITE.name().equals(permission)) {
-            throw new BadRequestAlertException(InstallateurErrors.OBJECT_NOT_AUTHORIZED,
-                    InstallateurErrors.CLASS, InstallateurErrors.OBJECT_NOT_AUTHORIZED);
-        }
+        exigerLaMain(entity, aclClass);
 
         demandeInstallateurInputMapper.partialUpdate(entity, input);
+        if (aLaTache(entity, TACHE_ETUDE_FACTURATION) && !FLUX_RETOUR_ETUDE.equals(input.getDecision())) {
+            exigerDonneesMetier(entity);
+        }
         if (aLaTache(entity, TACHE_PREUVE_PAIEMENT)) {
             exigerPreuvePaiement(entity);
         }
@@ -751,6 +764,14 @@ public class DemandeInstallateurService {
                     InstallateurErrors.CLASS, InstallateurErrors.ACL_CLASS_NOT_FOUND);
         }
 
+        // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
+        // sur la tache : le service a l'Etude, pour les donnees metier.
+        if (input.getId() != null) {
+            demandeInstallateurRepository.findById(input.getId())
+                    .filter(d -> d.getWfProcessID() != null)
+                    .ifPresent(d -> exigerLaMain(d, aclClass));
+        }
+
         DemandeInstallateur entity = toEntityOrLoad(input);
         entity = demandeInstallateurRepository.save(entity);
 
@@ -798,6 +819,17 @@ public class DemandeInstallateurService {
     private static final String TACHE_PREUVE_PAIEMENT = "Task_preuve_paiement";
 
     /** Vrai si la tache active du dossier est celle-ci. */
+    /** Refuse qui n'a pas la main sur le dossier : le kernel en decide, et lui seul. */
+    private void exigerLaMain(DemandeInstallateur entity, AclClass aclClass) {
+        String permission = kernelInterface.checkSecurity(
+                aclClass.getSimpleName(), entity.getId(), currentUser.getSid());
+        if (!Permission.WRITE.name().equals(permission)
+                && !Permission.INH_WRITE.name().equals(permission)) {
+            throw new BadRequestAlertException(InstallateurErrors.OBJECT_NOT_AUTHORIZED,
+                    InstallateurErrors.CLASS, InstallateurErrors.OBJECT_NOT_AUTHORIZED);
+        }
+    }
+
     private boolean aLaTache(DemandeInstallateur entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -840,6 +872,8 @@ public class DemandeInstallateurService {
 
     /** Cle de la tache « Étude Technique », ou la fiche de facturation est produite. */
     private static final String TACHE_ETUDE_FACTURATION = "Task_etude";
+    /** Le retour de l'Etude vers l'Analyse : il n'exige pas les donnees metier. */
+    private static final String FLUX_RETOUR_ETUDE = "Flow_etude_retour";
 
     /** Code comptable des frais de dossier DRRRS dans le referentiel : un seul code pour tous les types
      *  DRRRS, distinct du FRAIS_DOSSIER de l'ASI (meme cle que le front). */
