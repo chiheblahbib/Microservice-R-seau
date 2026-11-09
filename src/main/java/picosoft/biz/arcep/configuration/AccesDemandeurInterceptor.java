@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
-import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -19,19 +18,15 @@ import java.util.regex.Pattern;
  * etre l'auteur). Le back a ete ecrit pour les seuls agents : ses points d'entree internes lui sont
  * fermes ici, en un seul endroit -- listes completes, suivi d'un autre employe, ecriture REST
  * directe, marque d'etape, sous-objets d'un dossier, registre, referentiels, initialisations.
+ * Des demandes de complement, il ne garde que les siennes : les lire, y repondre, soumettre sa
+ * reponse ; il n'en cree, n'en modifie et n'en efface aucune.
  *
- * Le demandeur : le role du citoyen sans celui des menus internes DRRRS. Un agent qui aurait aussi
- * le role du citoyen n'est pas concerne. Les roles se lisent comme ailleurs (CurrentUser.aLeRole).
+ * Le demandeur : voir DemandeurEnLigne.
  */
 @Component
 public class AccesDemandeurInterceptor implements HandlerInterceptor {
 
     private final Logger log = LoggerFactory.getLogger(AccesDemandeurInterceptor.class);
-
-    /** Le role du demandeur en ligne (le citoyen de l'ASI). */
-    static final String ROLE_DEMANDEUR = "can_access_module_citoyen";
-    /** Le role des menus internes DRRRS : tout agent de la direction l'a. */
-    static final String ROLE_AGENT_DRRRS = "can_access_menu_drrrs_dashboard";
 
     private static final String DOSSIERS =
             "(reseaux|implantations|installateurs|aeronefs|navires|declaratifs|ussds|mmsis|pqs"
@@ -59,18 +54,27 @@ public class AccesDemandeurInterceptor implements HandlerInterceptor {
             Pattern.compile("/api/(frequences|site-implantations|stations)(/.*)?"),
             Pattern.compile("/api/station/.*"),
             // les initialisations du kernel
-            Pattern.compile("/api/init[A-Za-z]+"));
+            Pattern.compile("/api/init[A-Za-z]+"),
+            // les demandes de complement : toutes, celles d'un dossier, en creer une
+            Pattern.compile("/api/demande-complements(/asi/\\d+)?"),
+            Pattern.compile("/api/(saveDraft|firstSubmit)DemandeComplement"));
 
-    /** La lecture d'un dossier par son identifiant reste ouverte : le service la soumet au kernel. */
-    private static final Pattern LECTURE_DOSSIER = Pattern.compile("/api/demande-" + DOSSIERS + "/\\d+");
+    /** Un dossier, ou une demande de complement : la lecture reste ouverte (le service la soumet au kernel). */
+    private static final Pattern UN_DOSSIER = Pattern.compile("/api/demande-" + DOSSIERS + "/\\d+");
+    private static final Pattern UNE_DEMANDE_DE_COMPLEMENT = Pattern.compile("/api/demande-complements/\\d+");
+
+    /** Les reponses aux complements : la liste de toutes est interne ; creer la sienne reste ouvert. */
+    private static final Pattern LES_REPONSES = Pattern.compile("/api/reponse-demande-complements");
+    /** Une reponse : la lire et la modifier sont controles par le controleur ; l'effacer est interne. */
+    private static final Pattern UNE_REPONSE = Pattern.compile("/api/reponse-demande-complements/\\d+");
 
     /** Ses listes, mais pas celles d'un autre employe (`uuid`, « Suivi de performance »). */
     private static final Pattern MES_LISTES = Pattern.compile("/api/demande-" + DOSSIERS + "/mine(/count)?");
 
-    private final CurrentUser currentUser;
+    private final DemandeurEnLigne demandeurEnLigne;
 
-    public AccesDemandeurInterceptor(CurrentUser currentUser) {
-        this.currentUser = currentUser;
+    public AccesDemandeurInterceptor(DemandeurEnLigne demandeurEnLigne) {
+        this.demandeurEnLigne = demandeurEnLigne;
     }
 
     @Override
@@ -79,7 +83,8 @@ public class AccesDemandeurInterceptor implements HandlerInterceptor {
         if (chemin.length() > 1 && chemin.endsWith("/")) {
             chemin = chemin.substring(0, chemin.length() - 1);
         }
-        if (!estInterne(chemin, requete) || !estDemandeur()) {
+        if (!estInterne(chemin, requete.getMethod(), requete.getParameter("uuid") != null)
+                || !demandeurEnLigne.estDemandeur()) {
             return true;
         }
         log.warn("Point d'entree interne refuse au demandeur : {} {}", requete.getMethod(), chemin);
@@ -87,17 +92,20 @@ public class AccesDemandeurInterceptor implements HandlerInterceptor {
         return false;
     }
 
-    static boolean estInterne(String chemin, HttpServletRequest requete) {
+    static boolean estInterne(String chemin, String methode, boolean avecUuid) {
+        boolean lecture = "GET".equalsIgnoreCase(methode);
         if (MES_LISTES.matcher(chemin).matches()) {
-            return requete.getParameter("uuid") != null;
+            return avecUuid;
         }
-        if (LECTURE_DOSSIER.matcher(chemin).matches()) {
-            return !"GET".equalsIgnoreCase(requete.getMethod());
+        if (UN_DOSSIER.matcher(chemin).matches() || UNE_DEMANDE_DE_COMPLEMENT.matcher(chemin).matches()) {
+            return !lecture;
+        }
+        if (LES_REPONSES.matcher(chemin).matches()) {
+            return lecture;
+        }
+        if (UNE_REPONSE.matcher(chemin).matches()) {
+            return "DELETE".equalsIgnoreCase(methode);
         }
         return INTERNES.stream().anyMatch(p -> p.matcher(chemin).matches());
-    }
-
-    private boolean estDemandeur() {
-        return currentUser.aLeRole(ROLE_DEMANDEUR) && !currentUser.aLeRole(ROLE_AGENT_DRRRS);
     }
 }
