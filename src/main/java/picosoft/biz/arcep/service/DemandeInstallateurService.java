@@ -979,7 +979,30 @@ public class DemandeInstallateurService {
         entity.setEndProcess(bpmJob.getEndProcess());
         entity.setAssignee(bpmJob.getAssignee());
 
-        return persistAndApplySecurity(entity, bpmJob.getAuthors(), bpmJob.getReaders(), aclClass);
+        return persistAndApplySecurity(entity, bpmJob.getAuthors(), lecteursAvecLeDemandeur(entity, bpmJob), aclClass);
+    }
+
+    /**
+     * Les lecteurs que rend le moteur -- les candidats de la tache suivante --, plus le demandeur
+     * d'un dossier depose en ligne : il suit son dossier jusqu'au classement et le garde ensuite en
+     * lecture. Rapport d'etude ARCEP, processus DRRRS : le « Demandeur / secretariat » depose la
+     * demande. Sans cela il ne le lisait qu'a la Saisie (candidateUsers ${initiator}).
+     *
+     * Il n'est pas ajoute quand il a la main (« Depot depuis le web », candidateGroups ${initiator}).
+     */
+    private List<String> lecteursAvecLeDemandeur(DemandeInstallateur entity, BpmJob bpmJob) {
+        List<String> lecteurs = new ArrayList<>();
+        if (bpmJob.getReaders() != null) {
+            lecteurs.addAll(bpmJob.getReaders());
+        }
+        if (Boolean.TRUE.equals(entity.getWeb())) {
+            String demandeur = workflowService.initiateurDe(bpmJob.getProcessID());
+            boolean aLaMain = bpmJob.getAuthors() != null && bpmJob.getAuthors().contains(demandeur);
+            if (demandeur != null && !aLaMain && !lecteurs.contains(demandeur)) {
+                lecteurs.add(demandeur);
+            }
+        }
+        return lecteurs;
     }
 
     /**

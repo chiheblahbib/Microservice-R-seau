@@ -821,8 +821,12 @@ public class DemandeMmsiService {
      * Les MMSI deja attribues hors du dossier `id` : le registre d'abord, puis le MMSI
      * attribue des autres dossiers. A l'Etude, le technicien voit qu'un MMSI est pris
      * avant de l'attribuer.
+     *
+     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : seul qui y a la main
+     * recoit cette liste (exigerLEtude).
      */
-    public List<RessourceAttribueeDTO> mmsiAttribuesAilleurs(Long id) {
+    public List<RessourceAttribueeDTO> mmsiAttribuesAilleurs(Long id, AclClass aclClass) {
+        exigerLEtude(id, aclClass);
         return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.MMSI),
                 TypeRessourceNumerotation.MMSI,
                 dossierConsulte(id), ressourcesSurAutresDossiers(id));
@@ -871,6 +875,26 @@ public class DemandeMmsiService {
             throw new BadRequestAlertException(MmsiErrors.OBJECT_NOT_AUTHORIZED,
                     MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_AUTHORIZED);
         }
+    }
+
+    /**
+     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : le dossier doit y etre,
+     * et l'utilisateur en avoir la main. Le demandeur, qui lit son dossier, ne voit donc pas les
+     * ressources des autres operateurs ; aux validations, c'est le controle du serveur
+     * (exigerRessourcesLibres) qui garde le registre, pas cette liste.
+     */
+    private void exigerLEtude(Long id, AclClass aclClass) {
+        if (id == null) {
+            throw new BadRequestAlertException(MmsiErrors.OBJECT_NOT_VALID, MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_VALID);
+        }
+        DemandeMmsi entity = demandeMmsiRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(MmsiErrors.OBJECT_NOT_FOUND,
+                        MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_FOUND));
+        if (!aLaTache(entity, TACHE_ETUDE_FACTURATION)) {
+            throw new BadRequestAlertException("Le registre de numerotation ne se consulte qu'a l'Etude technique",
+                    MmsiErrors.CLASS, MmsiErrors.OBJECT_NOT_AUTHORIZED);
+        }
+        exigerLaMain(entity, aclClass);
     }
 
     private boolean aLaTache(DemandeMmsi entity, String cle) {
@@ -998,7 +1022,30 @@ public class DemandeMmsiService {
         entity.setEndProcess(bpmJob.getEndProcess());
         entity.setAssignee(bpmJob.getAssignee());
 
-        return persistAndApplySecurity(entity, bpmJob.getAuthors(), bpmJob.getReaders(), aclClass);
+        return persistAndApplySecurity(entity, bpmJob.getAuthors(), lecteursAvecLeDemandeur(entity, bpmJob), aclClass);
+    }
+
+    /**
+     * Les lecteurs que rend le moteur -- les candidats de la tache suivante --, plus le demandeur
+     * d'un dossier depose en ligne : il suit son dossier jusqu'au classement et le garde ensuite en
+     * lecture. Rapport d'etude ARCEP, processus DRRRS : le « Demandeur / secretariat » depose la
+     * demande. Sans cela il ne le lisait qu'a la Saisie (candidateUsers ${initiator}).
+     *
+     * Il n'est pas ajoute quand il a la main (« Depot depuis le web », candidateGroups ${initiator}).
+     */
+    private List<String> lecteursAvecLeDemandeur(DemandeMmsi entity, BpmJob bpmJob) {
+        List<String> lecteurs = new ArrayList<>();
+        if (bpmJob.getReaders() != null) {
+            lecteurs.addAll(bpmJob.getReaders());
+        }
+        if (Boolean.TRUE.equals(entity.getWeb())) {
+            String demandeur = workflowService.initiateurDe(bpmJob.getProcessID());
+            boolean aLaMain = bpmJob.getAuthors() != null && bpmJob.getAuthors().contains(demandeur);
+            if (demandeur != null && !aLaMain && !lecteurs.contains(demandeur)) {
+                lecteurs.add(demandeur);
+            }
+        }
+        return lecteurs;
     }
 
     /**

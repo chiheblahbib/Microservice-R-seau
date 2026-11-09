@@ -886,15 +886,18 @@ public class DemandeUssdService {
     }
 
     /**
-     * Les codes deja attribues hors du dossier `id` : des la Numerotation, l'agent voit
-     * qu'un code sollicite est deja pris ; a l'Etude, le technicien le voit avant de
-     * l'attribuer.
+     * Les codes deja attribues hors du dossier `id` : a l'Etude, le technicien voit
+     * qu'un code sollicite ou a attribuer est deja pris.
      *
      * Le registre d'abord (RegistreNumerotationService.attribueesAilleurs), puis ce que
      * portent les autres dossiers USSD : leurs codes a attribuer, et l'ancien code
      * attribue ligne a ligne des dossiers anterieurs.
+     *
+     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : seul qui y a la main
+     * recoit cette liste (exigerLEtude).
      */
-    public List<RessourceAttribueeDTO> codesAttribuesAilleurs(Long id) {
+    public List<RessourceAttribueeDTO> codesAttribuesAilleurs(Long id, AclClass aclClass) {
+        exigerLEtude(id, aclClass);
         return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.CODE_USSD),
                 TypeRessourceNumerotation.CODE_USSD,
                 dossierConsulte(id), ressourcesSurAutresDossiers(id));
@@ -1184,6 +1187,26 @@ public class DemandeUssdService {
         }
     }
 
+    /**
+     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : le dossier doit y etre,
+     * et l'utilisateur en avoir la main. Le demandeur, qui lit son dossier, ne voit donc pas les
+     * ressources des autres operateurs ; aux validations, c'est le controle du serveur
+     * (exigerRessourcesLibres) qui garde le registre, pas cette liste.
+     */
+    private void exigerLEtude(Long id, AclClass aclClass) {
+        if (id == null) {
+            throw new BadRequestAlertException(UssdErrors.OBJECT_NOT_VALID, UssdErrors.CLASS, UssdErrors.OBJECT_NOT_VALID);
+        }
+        DemandeUssd entity = demandeUssdRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(UssdErrors.OBJECT_NOT_FOUND,
+                        UssdErrors.CLASS, UssdErrors.OBJECT_NOT_FOUND));
+        if (!aLaTache(entity, TACHE_ETUDE_FACTURATION)) {
+            throw new BadRequestAlertException("Le registre de numerotation ne se consulte qu'a l'Etude technique",
+                    UssdErrors.CLASS, UssdErrors.OBJECT_NOT_AUTHORIZED);
+        }
+        exigerLaMain(entity, aclClass);
+    }
+
     private boolean aLaTache(DemandeUssd entity, String cle) {
         if (entity.getWfProcessID() == null) {
             return false;
@@ -1309,7 +1332,30 @@ public class DemandeUssdService {
         entity.setEndProcess(bpmJob.getEndProcess());
         entity.setAssignee(bpmJob.getAssignee());
 
-        return persistAndApplySecurity(entity, bpmJob.getAuthors(), bpmJob.getReaders(), aclClass);
+        return persistAndApplySecurity(entity, bpmJob.getAuthors(), lecteursAvecLeDemandeur(entity, bpmJob), aclClass);
+    }
+
+    /**
+     * Les lecteurs que rend le moteur -- les candidats de la tache suivante --, plus le demandeur
+     * d'un dossier depose en ligne : il suit son dossier jusqu'au classement et le garde ensuite en
+     * lecture. Rapport d'etude ARCEP, processus DRRRS : le « Demandeur / secretariat » depose la
+     * demande. Sans cela il ne le lisait qu'a la Saisie (candidateUsers ${initiator}).
+     *
+     * Il n'est pas ajoute quand il a la main (« Depot depuis le web », candidateGroups ${initiator}).
+     */
+    private List<String> lecteursAvecLeDemandeur(DemandeUssd entity, BpmJob bpmJob) {
+        List<String> lecteurs = new ArrayList<>();
+        if (bpmJob.getReaders() != null) {
+            lecteurs.addAll(bpmJob.getReaders());
+        }
+        if (Boolean.TRUE.equals(entity.getWeb())) {
+            String demandeur = workflowService.initiateurDe(bpmJob.getProcessID());
+            boolean aLaMain = bpmJob.getAuthors() != null && bpmJob.getAuthors().contains(demandeur);
+            if (demandeur != null && !aLaMain && !lecteurs.contains(demandeur)) {
+                lecteurs.add(demandeur);
+            }
+        }
+        return lecteurs;
     }
 
     /**

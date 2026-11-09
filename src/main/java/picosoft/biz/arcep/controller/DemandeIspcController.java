@@ -252,7 +252,7 @@ public class DemandeIspcController {
     @PreAuthorize("hasAuthority(@kernelService.ispc_role_canReadIspc())")
     @GetMapping("/demande-ispcs/{id}/attribues-ailleurs")
     public List<RessourceAttribueeDTO> attribuesAilleurs(@PathVariable Long id) {
-        return demandeIspcService.codesIspcAttribuesAilleurs(id);
+        return demandeIspcService.codesIspcAttribuesAilleurs(id, aclClass());
     }
 
     @PreAuthorize("hasAuthority(@kernelService.ispc_role_canReadIspc())")

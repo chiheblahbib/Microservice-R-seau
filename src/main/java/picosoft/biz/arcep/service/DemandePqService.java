@@ -872,12 +872,15 @@ public class DemandePqService {
     }
 
     /**
-     * Les blocs deja attribues hors du dossier `id` : des la Numerotation, l'agent voit
-     * qu'un bloc sollicite est deja pris ; a l'Etude, le technicien le voit avant de
-     * l'attribuer. Le registre d'abord, puis les blocs a attribuer des autres dossiers et
+     * Les blocs deja attribues hors du dossier `id` : a l'Etude, le technicien voit
+     * qu'un bloc sollicite ou a attribuer est deja pris. Le registre d'abord, puis les blocs a attribuer des autres dossiers et
      * l'ancien bloc attribue ligne a ligne des dossiers anterieurs.
+     *
+     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : seul qui y a la main
+     * recoit cette liste (exigerLEtude).
      */
-    public List<RessourceAttribueeDTO> blocsAttribuesAilleurs(Long id) {
+    public List<RessourceAttribueeDTO> blocsAttribuesAilleurs(Long id, AclClass aclClass) {
+        exigerLEtude(id, aclClass);
         return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.BLOC_PQ),
                 TypeRessourceNumerotation.BLOC_PQ,
                 dossierConsulte(id), ressourcesSurAutresDossiers(id));
@@ -942,6 +945,26 @@ public class DemandePqService {
             throw new BadRequestAlertException(PqErrors.OBJECT_NOT_AUTHORIZED,
                     PqErrors.CLASS, PqErrors.OBJECT_NOT_AUTHORIZED);
         }
+    }
+
+    /**
+     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : le dossier doit y etre,
+     * et l'utilisateur en avoir la main. Le demandeur, qui lit son dossier, ne voit donc pas les
+     * ressources des autres operateurs ; aux validations, c'est le controle du serveur
+     * (exigerRessourcesLibres) qui garde le registre, pas cette liste.
+     */
+    private void exigerLEtude(Long id, AclClass aclClass) {
+        if (id == null) {
+            throw new BadRequestAlertException(PqErrors.OBJECT_NOT_VALID, PqErrors.CLASS, PqErrors.OBJECT_NOT_VALID);
+        }
+        DemandePq entity = demandePqRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(PqErrors.OBJECT_NOT_FOUND,
+                        PqErrors.CLASS, PqErrors.OBJECT_NOT_FOUND));
+        if (!aLaTache(entity, TACHE_ETUDE_FACTURATION)) {
+            throw new BadRequestAlertException("Le registre de numerotation ne se consulte qu'a l'Etude technique",
+                    PqErrors.CLASS, PqErrors.OBJECT_NOT_AUTHORIZED);
+        }
+        exigerLaMain(entity, aclClass);
     }
 
     private boolean aLaTache(DemandePq entity, String cle) {
@@ -1067,7 +1090,30 @@ public class DemandePqService {
         entity.setEndProcess(bpmJob.getEndProcess());
         entity.setAssignee(bpmJob.getAssignee());
 
-        return persistAndApplySecurity(entity, bpmJob.getAuthors(), bpmJob.getReaders(), aclClass);
+        return persistAndApplySecurity(entity, bpmJob.getAuthors(), lecteursAvecLeDemandeur(entity, bpmJob), aclClass);
+    }
+
+    /**
+     * Les lecteurs que rend le moteur -- les candidats de la tache suivante --, plus le demandeur
+     * d'un dossier depose en ligne : il suit son dossier jusqu'au classement et le garde ensuite en
+     * lecture. Rapport d'etude ARCEP, processus DRRRS : le « Demandeur / secretariat » depose la
+     * demande. Sans cela il ne le lisait qu'a la Saisie (candidateUsers ${initiator}).
+     *
+     * Il n'est pas ajoute quand il a la main (« Depot depuis le web », candidateGroups ${initiator}).
+     */
+    private List<String> lecteursAvecLeDemandeur(DemandePq entity, BpmJob bpmJob) {
+        List<String> lecteurs = new ArrayList<>();
+        if (bpmJob.getReaders() != null) {
+            lecteurs.addAll(bpmJob.getReaders());
+        }
+        if (Boolean.TRUE.equals(entity.getWeb())) {
+            String demandeur = workflowService.initiateurDe(bpmJob.getProcessID());
+            boolean aLaMain = bpmJob.getAuthors() != null && bpmJob.getAuthors().contains(demandeur);
+            if (demandeur != null && !aLaMain && !lecteurs.contains(demandeur)) {
+                lecteurs.add(demandeur);
+            }
+        }
+        return lecteurs;
     }
 
     /**

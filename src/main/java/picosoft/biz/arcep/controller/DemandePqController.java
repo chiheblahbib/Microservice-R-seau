@@ -252,7 +252,7 @@ public class DemandePqController {
     @PreAuthorize("hasAuthority(@kernelService.pq_role_canReadPq())")
     @GetMapping("/demande-pqs/{id}/attribues-ailleurs")
     public List<RessourceAttribueeDTO> attribuesAilleurs(@PathVariable Long id) {
-        return demandePqService.blocsAttribuesAilleurs(id);
+        return demandePqService.blocsAttribuesAilleurs(id, aclClass());
     }
 
     @PreAuthorize("hasAuthority(@kernelService.pq_role_canReadPq())")

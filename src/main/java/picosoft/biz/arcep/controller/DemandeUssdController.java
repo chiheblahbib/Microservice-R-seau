@@ -251,7 +251,7 @@ public class DemandeUssdController {
     @PreAuthorize("hasAuthority(@kernelService.ussd_role_canReadUssd())")
     @GetMapping("/demande-ussds/{id}/codes-attribues-ailleurs")
     public List<RessourceAttribueeDTO> codesAttribuesAilleurs(@PathVariable Long id) {
-        return demandeUssdService.codesAttribuesAilleurs(id);
+        return demandeUssdService.codesAttribuesAilleurs(id, aclClass());
     }
 
     @PreAuthorize("hasAuthority(@kernelService.ussd_role_canReadUssd())")

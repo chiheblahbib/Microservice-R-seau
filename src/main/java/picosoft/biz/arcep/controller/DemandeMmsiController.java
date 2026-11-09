@@ -252,7 +252,7 @@ public class DemandeMmsiController {
     @PreAuthorize("hasAuthority(@kernelService.mmsi_role_canReadMmsi())")
     @GetMapping("/demande-mmsis/{id}/attribues-ailleurs")
     public List<RessourceAttribueeDTO> attribuesAilleurs(@PathVariable Long id) {
-        return demandeMmsiService.mmsiAttribuesAilleurs(id);
+        return demandeMmsiService.mmsiAttribuesAilleurs(id, aclClass());
     }
 
     @PreAuthorize("hasAuthority(@kernelService.mmsi_role_canReadMmsi())")

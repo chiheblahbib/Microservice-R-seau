@@ -252,7 +252,7 @@ public class DemandeNumeroCourtController {
     @PreAuthorize("hasAuthority(@kernelService.numerocourt_role_canReadNumeroCourt())")
     @GetMapping("/demande-numerocourts/{id}/attribues-ailleurs")
     public List<RessourceAttribueeDTO> attribuesAilleurs(@PathVariable Long id) {
-        return demandeNumeroCourtService.numerosAttribuesAilleurs(id);
+        return demandeNumeroCourtService.numerosAttribuesAilleurs(id, aclClass());
     }
 
     @PreAuthorize("hasAuthority(@kernelService.numerocourt_role_canReadNumeroCourt())")

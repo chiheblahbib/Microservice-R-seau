@@ -858,12 +858,16 @@ public class DemandeNumeroCourtUrgenceService {
     }
 
     /**
-     * Les numeros deja attribues hors du dossier `id`, des la Numerotation (sur le numero
-     * souhaite) et a l'Etude (sur le numero attribue) : le registre d'abord, puis le numero
+     * Les numeros deja attribues hors du dossier `id`, a l'Etude (sur le numero
+     * souhaite et sur le numero attribue) : le registre d'abord, puis le numero
      * attribue des autres dossiers. Les numeros courts ordinaires occupent le meme plan :
      * ils sont lus aussi, au registre comme sur leurs dossiers.
+     *
+     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : seul qui y a la main
+     * recoit cette liste (exigerLEtude).
      */
-    public List<RessourceAttribueeDTO> numerosAttribuesAilleurs(Long id) {
+    public List<RessourceAttribueeDTO> numerosAttribuesAilleurs(Long id, AclClass aclClass) {
+        exigerLEtude(id, aclClass);
         return registreNumerotationService.attribueesAilleurs(List.of(TypeRessourceNumerotation.NUMERO_COURT_URGENCE, TypeRessourceNumerotation.NUMERO_COURT),
                 TypeRessourceNumerotation.NUMERO_COURT_URGENCE,
                 dossierConsulte(id), ressourcesSurAutresDossiers(id));
@@ -914,6 +918,26 @@ public class DemandeNumeroCourtUrgenceService {
             throw new BadRequestAlertException(NumeroCourtUrgenceErrors.OBJECT_NOT_AUTHORIZED,
                     NumeroCourtUrgenceErrors.CLASS, NumeroCourtUrgenceErrors.OBJECT_NOT_AUTHORIZED);
         }
+    }
+
+    /**
+     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : le dossier doit y etre,
+     * et l'utilisateur en avoir la main. Le demandeur, qui lit son dossier, ne voit donc pas les
+     * ressources des autres operateurs ; aux validations, c'est le controle du serveur
+     * (exigerRessourcesLibres) qui garde le registre, pas cette liste.
+     */
+    private void exigerLEtude(Long id, AclClass aclClass) {
+        if (id == null) {
+            throw new BadRequestAlertException(NumeroCourtUrgenceErrors.OBJECT_NOT_VALID, NumeroCourtUrgenceErrors.CLASS, NumeroCourtUrgenceErrors.OBJECT_NOT_VALID);
+        }
+        DemandeNumeroCourtUrgence entity = demandeNumeroCourtUrgenceRepository.findById(id)
+                .orElseThrow(() -> new BadRequestAlertException(NumeroCourtUrgenceErrors.OBJECT_NOT_FOUND,
+                        NumeroCourtUrgenceErrors.CLASS, NumeroCourtUrgenceErrors.OBJECT_NOT_FOUND));
+        if (!aLaTache(entity, TACHE_ETUDE_FACTURATION)) {
+            throw new BadRequestAlertException("Le registre de numerotation ne se consulte qu'a l'Etude technique",
+                    NumeroCourtUrgenceErrors.CLASS, NumeroCourtUrgenceErrors.OBJECT_NOT_AUTHORIZED);
+        }
+        exigerLaMain(entity, aclClass);
     }
 
     private boolean aLaTache(DemandeNumeroCourtUrgence entity, String cle) {
@@ -1041,7 +1065,30 @@ public class DemandeNumeroCourtUrgenceService {
         entity.setEndProcess(bpmJob.getEndProcess());
         entity.setAssignee(bpmJob.getAssignee());
 
-        return persistAndApplySecurity(entity, bpmJob.getAuthors(), bpmJob.getReaders(), aclClass);
+        return persistAndApplySecurity(entity, bpmJob.getAuthors(), lecteursAvecLeDemandeur(entity, bpmJob), aclClass);
+    }
+
+    /**
+     * Les lecteurs que rend le moteur -- les candidats de la tache suivante --, plus le demandeur
+     * d'un dossier depose en ligne : il suit son dossier jusqu'au classement et le garde ensuite en
+     * lecture. Rapport d'etude ARCEP, processus DRRRS : le « Demandeur / secretariat » depose la
+     * demande. Sans cela il ne le lisait qu'a la Saisie (candidateUsers ${initiator}).
+     *
+     * Il n'est pas ajoute quand il a la main (« Depot depuis le web », candidateGroups ${initiator}).
+     */
+    private List<String> lecteursAvecLeDemandeur(DemandeNumeroCourtUrgence entity, BpmJob bpmJob) {
+        List<String> lecteurs = new ArrayList<>();
+        if (bpmJob.getReaders() != null) {
+            lecteurs.addAll(bpmJob.getReaders());
+        }
+        if (Boolean.TRUE.equals(entity.getWeb())) {
+            String demandeur = workflowService.initiateurDe(bpmJob.getProcessID());
+            boolean aLaMain = bpmJob.getAuthors() != null && bpmJob.getAuthors().contains(demandeur);
+            if (demandeur != null && !aLaMain && !lecteurs.contains(demandeur)) {
+                lecteurs.add(demandeur);
+            }
+        }
+        return lecteurs;
     }
 
     /**

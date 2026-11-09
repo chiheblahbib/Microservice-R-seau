@@ -949,6 +949,29 @@ public class WorkflowService {
         return  users;
     }
 
+    /**
+     * Le SID de qui a demarre l'instance : la variable `initiator`, que posent _initAndNextTask et
+     * startProcessInstance. Lue dans l'historique, ou elle reste apres la fin du circuit. Null si
+     * l'instance est inconnue ou la variable absente.
+     *
+     * Pour un dossier depose en ligne, c'est le demandeur : « Depot depuis le web » lui donne la
+     * main (candidateGroups ${initiator}) et la Saisie la lecture (candidateUsers ${initiator}).
+     */
+    public String initiateurDe(String processInstanceId) {
+        if (processInstanceId == null) {
+            return null;
+        }
+        return historyService.createHistoricVariableInstanceQuery()
+                .processInstanceId(processInstanceId)
+                .variableName("initiator")
+                .list().stream()
+                .map(HistoricVariableInstance::getValue)
+                .filter(Objects::nonNull)
+                .map(Object::toString)
+                .findFirst()
+                .orElse(null);
+    }
+
 
     /**
      *

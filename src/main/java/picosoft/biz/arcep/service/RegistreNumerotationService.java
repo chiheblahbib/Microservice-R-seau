@@ -67,6 +67,14 @@ public class RegistreNumerotationService {
     /** Le role qui gere les statuts du registre (le meme nom que cote front). */
     static final String ROLE_GESTION = "role_directeur_drrrs";
 
+    /**
+     * Les roles des agents qui font l'Etude technique (profils agent.infra.reseau et
+     * agent.technique du front). Decision du 09/11/2026 : le registre ne se consulte qu'a
+     * l'Etude -- ces agents, et le Directeur DRRRS qui le gere. Le demandeur qui depose en
+     * ligne n'y a pas acces, ni les autres acteurs du circuit.
+     */
+    static final List<String> ROLES_ETUDE = List.of("role_agent_infra_reseau", "role_agent_technique");
+
     /** Les erreurs du registre, nommees comme celles des dossiers (UssdErrors...). */
     private static final String ENTITE = "REGISTRE.ERROR.CLASS";
     private static final String NON_AUTORISE = "REGISTRE.ERROR.OBJECT_NOT_AUTHORIZED";
@@ -206,6 +214,7 @@ public class RegistreNumerotationService {
      */
     public List<RegistreNumerotationDTO> lister(TypeRessourceNumerotation type, String operateur,
                                                 StatutRessourceNumerotation statut, String code) {
+        exigerAccesAuRegistre();
         String operateurCherche = estRenseigne(operateur) ? operateur.trim().toLowerCase() : null;
         String codeCherche = estRenseigne(code) ? code.replaceAll("\\s+", "") : null;
         return registreNumerotationRepository.findAll(Sort.by(Sort.Order.asc("typeRessource"),
@@ -555,6 +564,15 @@ public class RegistreNumerotationService {
      */
     boolean estGestionnaire() {
         return currentUser.aLeRole(ROLE_GESTION);
+    }
+
+    /** Consulter le registre : les agents de l'Etude et le Directeur DRRRS (voir ROLES_ETUDE). */
+    private void exigerAccesAuRegistre() {
+        if (!estGestionnaire() && ROLES_ETUDE.stream().noneMatch(currentUser::aLeRole)) {
+            throw new BadRequestAlertException(
+                    "Le registre de numerotation ne se consulte qu'a l'Etude technique",
+                    ENTITE, NON_AUTORISE);
+        }
     }
 
     private static boolean estRenseigne(String v) {
