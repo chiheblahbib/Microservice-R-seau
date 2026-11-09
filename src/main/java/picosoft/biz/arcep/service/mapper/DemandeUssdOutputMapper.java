@@ -25,6 +25,7 @@ public abstract class DemandeUssdOutputMapper implements EntityMapper<DemandeUss
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
     @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
+    @Mapping(target = "demandeurEnLigne", ignore = true)
     public abstract DemandeUssdOutputDTO toDto(DemandeUssd demandeUssd);
 
     public abstract DemandeUssd toEntity(DemandeUssdOutputDTO dto);

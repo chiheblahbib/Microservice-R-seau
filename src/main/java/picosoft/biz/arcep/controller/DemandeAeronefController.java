@@ -198,7 +198,7 @@ public class DemandeAeronefController {
     @PreAuthorize("hasAuthority(@kernelService.aeronef_role_canEditAeronef())")
     @DeleteMapping("/demande-aeronefs/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandeAeronefService.delete(id);
+        demandeAeronefService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

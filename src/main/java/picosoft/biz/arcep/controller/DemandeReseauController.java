@@ -253,7 +253,7 @@ public class DemandeReseauController {
     @PreAuthorize("hasAuthority(@kernelService.reseau_role_canEditReseau())")
     @DeleteMapping("/demande-reseaux/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandeReseauService.delete(id);
+        demandeReseauService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

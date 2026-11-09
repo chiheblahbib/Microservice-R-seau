@@ -261,6 +261,25 @@ Les dossiers déjà engagés gardent la version du circuit sous laquelle ils ont
 ceux de la v27 et après déclenchent les notifications d'Orientation, d'Étude, de Validation et de
 Comptabilisation.
 
+## Notifications au demandeur en ligne (09/11/2026, les 12 circuits)
+
+Le rapport d'étude ARCEP le demande pour la DRRRS : « Ajouter un système de notification
+automatique pour assurer la communication avec les usagers ». Trois événements avertissent le
+demandeur d'un dossier déposé en ligne (`data.web`) ; un dossier déposé au guichet n'en déclenche
+aucun, son demandeur n'ayant pas de compte.
+
+| Moment | Où dans le circuit | Événement | Envoyer à | Objet proposé |
+|---|---|---|---|---|
+| Dossier retourné pour correction | « Retourner » de la Saisie (`Flow_saisie_retour`) | `RetourDemandeurNotif` | `${(demandeurEnLigne)!}` | Votre dossier vous est retourné pour correction |
+| Paiement demandé | « Demander le Paiement » (`Flow_ordre_demander`) | `PaiementDemandeurNotif` | `${(demandeurEnLigne)!}` | Votre dossier attend le paiement des frais |
+| Dossier clôturé | fin du circuit (« Clôturé ») | `ClotureDemandeurNotif` | `${(demandeurEnLigne)!}` | Votre dossier est clôturé |
+
+`demandeurEnLigne` est le SID du demandeur (la variable `initiator` du circuit), celui que le kernel
+connaît pour ses droits ACL ; le service le pose dans `data` avant chaque décision. Si le modèle de
+notification attend un autre identifiant, l'adapter à la déclaration. Chaque événement se déclare
+sur chacune des 12 classes, comme les notifications des étapes ; tant qu'il ne l'est pas,
+`createEvent._execute` le journalise et le circuit continue.
+
 ## Modèles USSD (Numérotation, 06/10/2026)
 
 Le dossier USSD (`DemandeUssd`, circuit `processUssd`, classe kernel 46) est refait sur le Réseau.

@@ -159,6 +159,13 @@ public class DemandeAeronefOutputDTO implements Serializable {
     private String signatureDirecteurDrrrs;
 
     /**
+     * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
+     * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
+     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     */
+    private String demandeurEnLigne;
+
+    /**
      * Ce que le kernel autorise CET utilisateur a faire sur CE dossier :
      * WRITE, READ ou NONE. Pose a la lecture par le service, jamais persiste.
      *

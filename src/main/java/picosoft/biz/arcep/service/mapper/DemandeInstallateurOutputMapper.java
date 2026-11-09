@@ -26,6 +26,7 @@ public abstract class DemandeInstallateurOutputMapper implements EntityMapper<De
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
     @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
+    @Mapping(target = "demandeurEnLigne", ignore = true)
     @Mapping(target = "lignesFacturation", ignore = true)
     public abstract DemandeInstallateurOutputDTO toDto(DemandeInstallateur demandeInstallateur);
 

@@ -264,7 +264,7 @@ public class DemandePqController {
     @PreAuthorize("hasAuthority(@kernelService.pq_role_canEditPq())")
     @DeleteMapping("/demande-pqs/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandePqService.delete(id);
+        demandePqService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

@@ -168,7 +168,14 @@ public class DemandeImplantationService {
         AclClass aclClass = aclClassOuNull();
         return demandeImplantationRepository.findById(id).map(entity -> {
             DemandeImplantationDTO dto = demandeImplantationMapper.toDto(entity);
-            dto.setUserPermission(permissionSur(aclClass, entity.getId()));
+            String permission = permissionSur(aclClass, entity.getId());
+            // La regle de byId (09/11/2026) : sans aucun droit au kernel sur un dossier qui a son
+            // identite ACL, il ne se lit pas -- un compte connecte ne lit pas les dossiers des autres.
+            if (Permission.NONE.name().equals(permission) && entity.getAclObjectIdentity() != null) {
+                throw new BadRequestAlertException(ImplantationErrors.OBJECT_NOT_AUTHORIZED,
+                        ImplantationErrors.CLASS, ImplantationErrors.OBJECT_NOT_AUTHORIZED);
+            }
+            dto.setUserPermission(permission);
 
             // L'IDENTITE ACL, et pas seulement la permission, comme au Reseau :
             // c'est cette lecture que le detail et le formulaire appellent, et une
@@ -266,10 +273,14 @@ public class DemandeImplantationService {
      * Flowable et des entrees ACL derriere lui, et une autorisation delivree est
      * un document qui ne doit pas disparaitre en silence.
      */
-    public void delete(Long id) {
+    public void delete(Long id, AclClass aclClass) {
         DemandeImplantation entity = demandeImplantationRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(ImplantationErrors.OBJECT_NOT_FOUND,
                         ImplantationErrors.CLASS, ImplantationErrors.OBJECT_NOT_FOUND));
+        // Un brouillon ne s'efface que par son auteur (09/11/2026) : le kernel en decide.
+        if (entity.getAclObjectIdentity() != null) {
+            exigerLaMain(entity, aclClass);
+        }
 
         if (entity.getWfProcessID() != null) {
             throw new BadRequestAlertException(ImplantationErrors.OBJECT_ENGAGED,
@@ -535,6 +546,19 @@ public class DemandeImplantationService {
             throw new BadRequestAlertException(ImplantationErrors.ACL_CLASS_NOT_FOUND,
                     ImplantationErrors.CLASS, ImplantationErrors.ACL_CLASS_NOT_FOUND);
         }
+        // Un dossier existant ne se soumet une premiere fois que s'il est encore un brouillon, et
+        // par son auteur (09/11/2026) : ni le brouillon d'un autre, ni un circuit relance.
+        if (input.getId() != null) {
+            demandeImplantationRepository.findById(input.getId()).ifPresent(d -> {
+                if (d.getWfProcessID() != null) {
+                    throw new BadRequestAlertException(ImplantationErrors.OBJECT_ENGAGED,
+                            ImplantationErrors.CLASS, ImplantationErrors.OBJECT_ENGAGED);
+                }
+                if (d.getAclObjectIdentity() != null) {
+                    exigerLaMain(d, aclClass);
+                }
+            });
+        }
         exigerPiecesObligatoires(input, aclClass);
 
         input.setCreatedDate(ZonedDateTime.now());
@@ -557,6 +581,8 @@ public class DemandeImplantationService {
         publierPiecesJointes(input, output, entity, aclClass);
 
         output.setAgentDecision(currentUser.nomPourCommentaire());
+        // Le destinataire des notifications du demandeur en ligne (retour, paiement, cloture).
+        output.setDemandeurEnLigne(demandeurEnLigne(entity));
         BpmJob bpmJob = workflowService._initAndNextTask(aclClass.getFwProcess(),
                 input.getDecision(), input.getWfComment(), output, aclClass);
 
@@ -624,6 +650,8 @@ public class DemandeImplantationService {
         // La variable `data` que lisent les ecouteurs du circuit -- dont la decharge,
         // sur l'« Accepter » de la Numerotation -- porte ainsi le nom de l'agent qui decide.
         output.setAgentDecision(currentUser.nomPourCommentaire());
+        // Le destinataire des notifications du demandeur en ligne (retour, paiement, cloture).
+        output.setDemandeurEnLigne(demandeurEnLigne(entity));
         // La fiche de facturation (« Pour Validation » de l'Etude technique) et l'ordre de
         // recette (« Pour Validation » de l'Ordre de Recette) impriment les deux postes de
         // l'annexe 1 -- frais d'etude de dossier et redevance d'implantation -- avec leur
@@ -660,10 +688,11 @@ public class DemandeImplantationService {
         }
 
         // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
-        // sur la tache : le service a l'Etude, pour les donnees metier.
+        // sur la tache : le service a l'Etude, pour les donnees metier. Un brouillon, par son
+        // auteur (09/11/2026) : le kernel ne donne WRITE qu'a lui.
         if (input.getId() != null) {
             demandeImplantationRepository.findById(input.getId())
-                    .filter(d -> d.getWfProcessID() != null)
+                    .filter(d -> d.getWfProcessID() != null || d.getAclObjectIdentity() != null)
                     .ifPresent(d -> exigerLaMain(d, aclClass));
         }
 
@@ -723,6 +752,19 @@ public class DemandeImplantationService {
             throw new BadRequestAlertException(ImplantationErrors.OBJECT_NOT_AUTHORIZED,
                     ImplantationErrors.CLASS, ImplantationErrors.OBJECT_NOT_AUTHORIZED);
         }
+    }
+
+    /**
+     * Le SID du demandeur d'un dossier depose en ligne : qui a demarre le circuit, ou, a la premiere
+     * soumission, l'utilisateur courant. Null pour un dossier depose au guichet.
+     */
+    private String demandeurEnLigne(DemandeImplantation entity) {
+        if (!Boolean.TRUE.equals(entity.getWeb())) {
+            return null;
+        }
+        return entity.getWfProcessID() != null
+                ? workflowService.initiateurDe(entity.getWfProcessID())
+                : currentUser.getEmployeSid();
     }
 
     private boolean aLaTache(DemandeImplantation entity, String cle) {

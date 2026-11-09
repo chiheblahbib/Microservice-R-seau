@@ -24,6 +24,7 @@ public abstract class DemandeNumeroCourtUrgenceOutputMapper implements EntityMap
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
     @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
+    @Mapping(target = "demandeurEnLigne", ignore = true)
     public abstract DemandeNumeroCourtUrgenceOutputDTO toDto(DemandeNumeroCourtUrgence demandeNumeroCourtUrgence);
 
     public abstract DemandeNumeroCourtUrgence toEntity(DemandeNumeroCourtUrgenceOutputDTO dto);

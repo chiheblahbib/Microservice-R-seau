@@ -264,7 +264,7 @@ public class DemandeMmsiController {
     @PreAuthorize("hasAuthority(@kernelService.mmsi_role_canEditMmsi())")
     @DeleteMapping("/demande-mmsis/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandeMmsiService.delete(id);
+        demandeMmsiService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

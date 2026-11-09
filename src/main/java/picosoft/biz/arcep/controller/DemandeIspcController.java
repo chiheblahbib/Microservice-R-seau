@@ -264,7 +264,7 @@ public class DemandeIspcController {
     @PreAuthorize("hasAuthority(@kernelService.ispc_role_canEditIspc())")
     @DeleteMapping("/demande-ispcs/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandeIspcService.delete(id);
+        demandeIspcService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

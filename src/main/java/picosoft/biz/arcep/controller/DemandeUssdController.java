@@ -263,7 +263,7 @@ public class DemandeUssdController {
     @PreAuthorize("hasAuthority(@kernelService.ussd_role_canEditUssd())")
     @DeleteMapping("/demande-ussds/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandeUssdService.delete(id);
+        demandeUssdService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

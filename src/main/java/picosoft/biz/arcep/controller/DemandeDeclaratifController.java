@@ -198,7 +198,7 @@ public class DemandeDeclaratifController {
     @PreAuthorize("hasAuthority(@kernelService.declaratif_role_canEditDeclaratif())")
     @DeleteMapping("/demande-declaratifs/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandeDeclaratifService.delete(id);
+        demandeDeclaratifService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

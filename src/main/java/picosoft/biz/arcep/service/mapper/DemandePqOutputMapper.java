@@ -24,6 +24,7 @@ public abstract class DemandePqOutputMapper implements EntityMapper<DemandePqOut
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
     @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
+    @Mapping(target = "demandeurEnLigne", ignore = true)
     public abstract DemandePqOutputDTO toDto(DemandePq demandePq);
 
     public abstract DemandePq toEntity(DemandePqOutputDTO dto);

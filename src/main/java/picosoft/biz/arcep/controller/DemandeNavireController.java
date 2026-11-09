@@ -198,7 +198,7 @@ public class DemandeNavireController {
     @PreAuthorize("hasAuthority(@kernelService.navire_role_canEditNavire())")
     @DeleteMapping("/demande-navires/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandeNavireService.delete(id);
+        demandeNavireService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

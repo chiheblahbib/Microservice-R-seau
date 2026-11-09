@@ -22,6 +22,7 @@ public abstract class DemandeReseauOutputMapper implements EntityMapper<DemandeR
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
     @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
+    @Mapping(target = "demandeurEnLigne", ignore = true)
     public abstract DemandeReseauOutputDTO toDto(DemandeReseau demandeReseau);
 
     public abstract DemandeReseau toEntity(DemandeReseauOutputDTO dto);

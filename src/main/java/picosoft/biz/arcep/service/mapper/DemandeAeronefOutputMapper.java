@@ -25,6 +25,7 @@ public abstract class DemandeAeronefOutputMapper implements EntityMapper<Demande
     @Mapping(target = "agentDecision", ignore = true)
     @Mapping(target = "codeNatureFraisDossier", ignore = true)
     @Mapping(target = "signatureDirecteurDrrrs", ignore = true)
+    @Mapping(target = "demandeurEnLigne", ignore = true)
     public abstract DemandeAeronefOutputDTO toDto(DemandeAeronef demandeAeronef);
 
     public abstract DemandeAeronef toEntity(DemandeAeronefOutputDTO dto);

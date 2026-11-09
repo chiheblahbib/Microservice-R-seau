@@ -189,6 +189,13 @@ public class DemandeInstallateurOutputDTO implements Serializable {
     private String signatureDirecteurDrrrs;
 
     /**
+     * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
+     * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
+     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     */
+    private String demandeurEnLigne;
+
+    /**
      * Les lignes de la fiche de facturation et de l'ordre de recette : frais de
      * dossier puis une redevance annuelle par qualite, avec leur code comptable.
      * Posees par le service aux memes transitions que codeNatureFraisDossier ;

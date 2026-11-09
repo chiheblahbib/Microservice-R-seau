@@ -199,7 +199,7 @@ public class DemandeInstallateurController {
     @PreAuthorize("hasAuthority(@kernelService.installateur_role_canEditInstallateur())")
     @DeleteMapping("/demande-installateurs/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        demandeInstallateurService.delete(id);
+        demandeInstallateurService.delete(id, aclClass());
         return ResponseEntity.noContent().build();
     }
 

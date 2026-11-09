@@ -388,6 +388,7 @@
     <endEvent id="End_installateur" name="Clôturé">
       <extensionElements>
         <flowable:executionListener expression="${data.setState('Clôturé')}" event="start" />
+        <flowable:executionListener expression="${data.web == true ? createEvent._execute(execution,'ClotureDemandeurNotif') : null}" event="start" />
       </extensionElements>
     </endEvent>
     <sequenceFlow id="Flow_debut" sourceRef="Start_installateur" targetRef="Gw_debut" />
@@ -422,6 +423,7 @@
           <flowable:property name="decisionComponentAlert" value="NONE" />
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('À vérifier')}" event="take" />
+        <flowable:executionListener expression="${data.web == true ? createEvent._execute(execution,'RetourDemandeurNotif') : null}" event="take" />
       </extensionElements>
       <conditionExpression xsi:type="tFormalExpression">${Decision == 'Flow_saisie_retour'}</conditionExpression>
     </sequenceFlow>
@@ -601,6 +603,7 @@
         </flowable:properties>
         <flowable:executionListener expression="${data.setState('En attente de paiement')}" event="take" />
         <flowable:executionListener expression="${createEvent._execute(execution,'OrdreRecetteInstallateur')}" event="take" />
+        <flowable:executionListener expression="${data.web == true ? createEvent._execute(execution,'PaiementDemandeurNotif') : null}" event="take" />
       </extensionElements>
     </sequenceFlow>
     <!-- DELIVRANCE DU TITRE : l'autorisation est creee ici, avant les visas et la signature, qui portent sur elle.
