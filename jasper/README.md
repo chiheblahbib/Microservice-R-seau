@@ -220,9 +220,11 @@ redéployée en v24.
   - `data` porte la conclusion, saisie par le technicien et enregistrée sur le dossier
     (`DemandeReseau.conclusion`), et le nom de l'agent qui décide (`agentDecision`, imprimé
     « Dossier traité par » / « Établie par ») ;
-  - fait (01/10/2026) : les événements sont déclarés au kernel ARCEP-DEV comme `DechargeReseau` :
-    `RapportTechniqueReseau` (id 60, modèle 34) et `FicheFacturationReseau` (id 61, modèle 36),
-    classe `DemandeReseau`, ni courriel ni notification ;
+  - fait (01/10/2026) : les événements sont déclarés au kernel ARCEP-DEV comme `DechargeReseau`,
+    par copie de celui-ci dans `kernel.k_e_pb_event_types`, liés à leur modèle par
+    `kernel.k_e_pj_et_rt` : `RapportTechniqueReseau` (id 60, modèle 34) et `FicheFacturationReseau`
+    (id 61, modèle 36), classe `DemandeReseau` (45), ni courriel ni notification. Une première
+    déclaration les avait notés sous les id 53 et 54 : à vérifier dans `k_e_pb_event_types` ;
   - l'écran du dossier relit le PDF dans `jrxml-events` (bouton « Visualiser »), comme la
     décharge. Produits par le kernel, ils n'ont pas de montant en lettres. Depuis le 08/11/2026,
     ils sont refaits à « Valider » du Directeur avec son visa (voir le point 4 des choix à faire
