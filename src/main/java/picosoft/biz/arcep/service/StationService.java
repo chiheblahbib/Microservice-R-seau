@@ -24,11 +24,10 @@ import java.util.Optional;
 /**
  * Service metier de la station d'un dossier d'implantation.
  *
- * Depuis la refonte de processImplantation sur processReseau (21/10/2026), la station
+ * Depuis la refonte de processImplantation sur processReseau, la station
  * n'a plus de circuit a elle : le dossier porte le circuit, et l'autorisation
  * d'implantation est rangee sur sa station (AttestationService.createAttestationForImplantation).
- * L'ancien circuit enfant (processStation), que plus rien n'appelait, est retire le
- * 08/11/2026.
+ * L'ancien circuit enfant (processStation), que plus rien n'appelait, est retire.
  */
 @Service
 @Transactional

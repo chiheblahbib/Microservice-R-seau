@@ -23,7 +23,6 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -50,7 +49,7 @@ public class createEvent {
    * Flowable evalue cette expression DANS la transaction du circuit : toute
    * exception qui remonte d'ici annule le depot entier. Un seul type
    * d'evenement absent du kernel suffisait donc a rendre un dossier non
-   * deposable -- constate le 21/09/2026, « DepotReseauNotif » manquant, depot
+   * deposable -- par exemple « DepotReseauNotif » manquant, depot
    * en 500 alors que le dossier etait valide et la classe ACL resolue.
    *
    * CE N'EST PAS UNE NOUVELLE POLITIQUE, c'est celle que le code annonce

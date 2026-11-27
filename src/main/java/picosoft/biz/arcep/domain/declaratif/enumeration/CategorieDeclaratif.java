@@ -4,7 +4,7 @@ package picosoft.biz.arcep.domain.declaratif.enumeration;
  * La categorie de l'activite declaree, d'apres l'annexe du formulaire (page 7).
  *
  * C'est elle qui fixe les montants dus : le formulaire n'a pas de rubrique de
- * categorie, mais son annexe tarife chaque activite. Decision du 22/10/2026 : le
+ * categorie, mais son annexe tarife chaque activite. Le
  * deposant la choisit au formulaire, et le service arrete au depot les montants
  * FIXES de sa ligne, tenus par le referentiel (cle « DECLARATIF_ » + le nom de la
  * categorie) :

@@ -9,7 +9,6 @@ import picosoft.biz.arcep.domain.implantation.enumeration.*;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
-import java.util.List;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.UUID;

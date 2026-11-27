@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.domain.implantation.enumeration.*;
 
 import java.io.Serializable;
@@ -131,7 +130,7 @@ public class DemandeImplantationOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

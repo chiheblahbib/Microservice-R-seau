@@ -117,7 +117,7 @@ public class DemandeNavire extends Auditable implements Serializable {
 
     /**
      * Pose par le front (« soumis »). Chaine et non enumeration, comme chez Asi.
-     * Le circuit refait sur processReseau (22/10/2026) ne le teste plus.
+     * Le circuit refait sur processReseau ne le teste plus.
      */
     @Column(name = "statut_dossier")
     private String statutDossier;
@@ -305,7 +305,7 @@ public class DemandeNavire extends Auditable implements Serializable {
      * nature : l'annexe la dit « payable apres que l'ARCEP a juge le dossier
      * conforme », quand les 200 000 FCFA de frais accompagnent le depot. Arretee
      * au depot d'apres le referentiel (REDEVANCE_DRRRS, cle NAVIRE) ; decision du
-     * 22/10/2026 : la premiere annuite est facturee avec les frais, sur la fiche
+     * La premiere annuite est facturee avec les frais, sur la fiche
      * de facturation et l'ordre de recette, comme celle des installateurs.
      */
     @Column(name = "redevance_annuelle", precision = 12, scale = 2)
@@ -367,7 +367,7 @@ public class DemandeNavire extends Auditable implements Serializable {
     /**
      * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau (22/10/2026),
+     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau,
      * le rapport technique est le PDF que produit l'evenement RapportTechniqueNavire
      * a partir de `conclusion`, comme a l'aeronef. La relation est gardee pour les
      * dossiers anterieurs et pour ne pas toucher a l'entite RapportTechnique, que
@@ -382,7 +382,7 @@ public class DemandeNavire extends Auditable implements Serializable {
      *
      * Une liste, et non une relation un-a-un : le titre peut etre reemis --
      * renouvellement, correction -- et l'historique doit rester lisible. C'est
-     * la meme regle que pour l'implantation (decision metier du 27/08/2026),
+     * la meme regle que pour l'implantation,
      * a ceci pres que la cle de regroupement est le dossier et non la station.
      *
      * Pas de REMOVE ni d'orphanRemoval dans la cascade : un titre delivre est

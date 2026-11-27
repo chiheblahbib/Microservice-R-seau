@@ -28,7 +28,7 @@ public class DemandeMmsiOutputDTO implements Serializable {
      * chaque instance processMmsi. Sans valeur explicite, tout champ ajoute
      * change l'identifiant calcule et rend illisibles les dossiers deja en
      * circuit (InvalidClassException a la tache suivante). La valeur reprend
-     * donc celle que serialver donnait au 07/10/2026, AVANT l'ajout de
+     * donc celle que serialver donnait AVANT l'ajout de
      * conclusion, agentDecision et codeNatureFraisDossier : une instance
      * eventuellement deja en base reste lisible. Elle ne doit plus changer.
      */
@@ -51,7 +51,7 @@ public class DemandeMmsiOutputDTO implements Serializable {
 
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
-     * Gw_signataire (processMmsi transpose de processUssd, lui-meme de processReseau v27).
+     * Gw_signataire (processMmsi transpose de processUssd, lui-meme de processReseau).
      */
     private String typeDossier;
 
@@ -155,7 +155,7 @@ public class DemandeMmsiOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

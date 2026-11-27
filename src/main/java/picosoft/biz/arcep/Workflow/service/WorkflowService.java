@@ -1259,7 +1259,6 @@ public class WorkflowService {
             }
         }catch(Exception e){
             log.error("condidate group Not Fouwnd");
-            //      System.out.println("condidate group Not Fouwnd");
         }
 
         return  Groups;
@@ -1606,8 +1605,6 @@ public class WorkflowService {
                                 }
                         }catch (Exception e){
                             log.error("condidate user Not Fouwnd");
-                            //              System.out.println("condidate user Not Fouwnd");
-
                         }
                         nodePropertieUserTaskAssinmentAssignment.put("candidateGroups", nodePropertieUserTaskAssinmentAssignmentCandidateGroups);
 
@@ -1629,7 +1626,6 @@ public class WorkflowService {
                                 }
                         }catch (Exception e){
                             log.error("condidate user Not Fouwnd");
-                            //              System.out.println("condidate user Not Fouwnd");
                         }
                         nodePropertieUserTaskAssinmentAssignment.put("candidateUsers", nodePropertieUserTaskAssinmentAssignmentCandidateUsers);
                         nodePropertieUserTaskAssinment.put("assignment", nodePropertieUserTaskAssinmentAssignment);
@@ -1690,7 +1686,6 @@ public class WorkflowService {
     }
 
     public void synchronizehistory(DelegateExecution execution) {
-        System.out.println(execution.getVariable("data"));
         managementService.executeCommand(new Command<Void>() {
 
             @SneakyThrows
@@ -1707,7 +1702,7 @@ public class WorkflowService {
                     historicVariableInstanceEntityManager.update(historicVariableInstanceByVariableInstanceId, false);
 
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    log.error("Historique de la variable data non synchronise : {}", e.toString());
                 }
 
 

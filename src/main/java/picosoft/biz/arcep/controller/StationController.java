@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * Station d'un dossier d'implantation : lecture et mise a jour. Le circuit est celui du
- * dossier ; l'ancien circuit enfant de la station (processStation) est retire le 08/11/2026.
+ * dossier ; l'ancien circuit enfant de la station (processStation) est retire.
  */
 @RestController
 @RequestMapping("/api")

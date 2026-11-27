@@ -14,7 +14,6 @@ import picosoft.biz.arcep.service.dto.RefTarifDTO;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 
 /**
  * Bareme tarifaire. Table de reference : elle s'alimente par l'API, sans livraison.

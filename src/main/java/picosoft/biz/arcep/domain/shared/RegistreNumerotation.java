@@ -19,7 +19,7 @@ import java.time.ZonedDateTime;
  * garde les ressources reellement attribuees, operateur par operateur. Une ressource y
  * entre a la CLOTURE du dossier (derniere signature), depuis ce que le technicien a
  * attribue a l'Etude technique ; seul le Directeur DRRRS en change ensuite le statut, avec
- * un motif (decisions du 21/10/2026).
+ * un motif.
  *
  * L'operateur et le dossier sont recopies, pas lies : le registre doit survivre a la
  * suppression ou a la reprise d'un dossier, et recevoir un jour les ressources

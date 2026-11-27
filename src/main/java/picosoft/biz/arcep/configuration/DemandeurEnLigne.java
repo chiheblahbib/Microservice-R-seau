@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component;
 import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
 
 /**
- * Qui est le demandeur en ligne (decision du 09/11/2026) : le role du citoyen, sans celui des
+ * Qui est le demandeur en ligne : le role du citoyen, sans celui des
  * agents DRRRS. Un agent qui aurait aussi le role du citoyen reste un agent. Meme regle que le
  * front (droits-drrrs.ts, estDemandeurDrrrs) ; les roles se lisent comme ailleurs
  * (CurrentUser.aLeRole : liste du kernel, sinon jeton Keycloak).

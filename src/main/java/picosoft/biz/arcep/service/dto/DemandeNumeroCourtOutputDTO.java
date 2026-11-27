@@ -28,8 +28,7 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
      * ajoute change l'identifiant calcule et rend illisibles les dossiers deja
      * en circuit (InvalidClassException a la tache suivante). La valeur est
      * celle que la JVM calculait sur la classe d'avant l'ajout de
-     * agentDecision, codeNatureFraisDossier et conclusion (serialver, le
-     * 08/10/2026) : les `data` deja serialisees restent lisibles. Elle ne doit
+     * agentDecision, codeNatureFraisDossier et conclusion (serialver) : les `data` deja serialisees restent lisibles. Elle ne doit
      * plus changer.
      */
     private static final long serialVersionUID = 8514852485934162962L;
@@ -52,7 +51,7 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
      * Gw_signataire (processNumeroCourt transpose de processUssd, lui-meme
-     * transpose de processReseau v27).
+     * transpose de processReseau).
      */
     private String typeDossier;
 
@@ -195,7 +194,7 @@ public class DemandeNumeroCourtOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

@@ -35,7 +35,6 @@ import picosoft.biz.arcep.repository.DemandeNumeroCourtRepository;
 import picosoft.biz.arcep.service.criteria.DemandeNumeroCourtCriteria;
 import picosoft.biz.arcep.domain.numerocourt.enumeration.*;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.service.dto.NumeroRattachementCourtDTO;
 import picosoft.biz.arcep.service.dto.DemandeNumeroCourtDTO;
 import picosoft.biz.arcep.service.dto.DemandeNumeroCourtInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeNumeroCourtOutputDTO;
@@ -190,7 +189,7 @@ public class DemandeNumeroCourtService {
         return demandeNumeroCourtRepository.findById(id).map(entity -> {
             DemandeNumeroCourtDTO dto = demandeNumeroCourtMapper.toDto(entity);
             String permission = permissionSur(aclClass, entity.getId());
-            // La regle de byId (09/11/2026) : sans aucun droit au kernel sur un dossier qui a son
+            // La regle de byId : sans aucun droit au kernel sur un dossier qui a son
             // identite ACL, il ne se lit pas -- un compte connecte ne lit pas les dossiers des autres.
             if (Permission.NONE.name().equals(permission) && entity.getAclObjectIdentity() != null) {
                 throw new BadRequestAlertException(NumeroCourtErrors.OBJECT_NOT_AUTHORIZED,
@@ -199,7 +198,7 @@ public class DemandeNumeroCourtService {
             dto.setUserPermission(permission);
 
             // L'IDENTITE ACL, et pas seulement la permission -- correctif du
-            // reseau du 24/09/2026. C'est cette lecture que le formulaire
+            // reseau. C'est cette lecture que le formulaire
             // appelle (GET /demande-numerocourts/{id}) : sans classId, le front ne
             // demande jamais GetAllAttachement et « Pieces du dossier » reste
             // vide. Une piece rattachee au kernel se demande par le couple
@@ -305,7 +304,7 @@ public class DemandeNumeroCourtService {
         DemandeNumeroCourt entity = demandeNumeroCourtRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(NumeroCourtErrors.OBJECT_NOT_FOUND,
                         NumeroCourtErrors.CLASS, NumeroCourtErrors.OBJECT_NOT_FOUND));
-        // Un brouillon ne s'efface que par son auteur (09/11/2026) : le kernel en decide.
+        // Un brouillon ne s'efface que par son auteur : le kernel en decide.
         if (entity.getAclObjectIdentity() != null) {
             exigerLaMain(entity, aclClass);
         }
@@ -412,7 +411,7 @@ public class DemandeNumeroCourtService {
         }
 
         // ----- le numero souhaite : facultatif, mais fait de chiffres s'il est donne
-        // (decision du 21/10/2026 : les controles de forme sont bloquants).
+        // (Les controles de forme sont bloquants).
         String souhaite = FormesNumerotation.sansEspaces(input.getNumeroSouhaite());
         if (souhaite != null && !FormesNumerotation.estChiffres(souhaite)) {
             manques.add("le numero souhaite " + souhaite + " : " + FormesNumerotation.FORME_CHIFFRES);
@@ -426,7 +425,7 @@ public class DemandeNumeroCourtService {
     }
 
     /**
-     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision :
      * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
      * elles sont exigees quand il transmet (un retour reste libre).
      */
@@ -681,7 +680,7 @@ public class DemandeNumeroCourtService {
                     NumeroCourtErrors.CLASS, NumeroCourtErrors.ACL_CLASS_NOT_FOUND);
         }
         // Un dossier existant ne se soumet une premiere fois que s'il est encore un brouillon, et
-        // par son auteur (09/11/2026) : ni le brouillon d'un autre, ni un circuit relance.
+        // par son auteur : ni le brouillon d'un autre, ni un circuit relance.
         if (input.getId() != null) {
             demandeNumeroCourtRepository.findById(input.getId()).ifPresent(d -> {
                 if (d.getWfProcessID() != null) {
@@ -847,7 +846,7 @@ public class DemandeNumeroCourtService {
 
         // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
         // sur la tache : le service a l'Etude, pour les donnees metier. Un brouillon, par son
-        // auteur (09/11/2026) : le kernel ne donne WRITE qu'a lui.
+        // auteur : le kernel ne donne WRITE qu'a lui.
         if (input.getId() != null) {
             demandeNumeroCourtRepository.findById(input.getId())
                     .filter(d -> d.getWfProcessID() != null || d.getAclObjectIdentity() != null)
@@ -937,7 +936,7 @@ public class DemandeNumeroCourtService {
      * numero attribue des autres dossiers. Les numeros d'urgence occupent le meme plan :
      * ils sont lus aussi, au registre comme sur leurs dossiers.
      *
-     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : seul qui y a la main
+     * Le registre ne se consulte qu'a l'Etude : seul qui y a la main
      * recoit cette liste (exigerLEtude).
      */
     public List<RessourceAttribueeDTO> numerosAttribuesAilleurs(Long id, AclClass aclClass) {
@@ -997,7 +996,7 @@ public class DemandeNumeroCourtService {
     }
 
     /**
-     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : le dossier doit y etre,
+     * Le registre ne se consulte qu'a l'Etude : le dossier doit y etre,
      * et l'utilisateur en avoir la main. Le demandeur, qui lit son dossier, ne voit donc pas les
      * ressources des autres operateurs ; aux validations, c'est le controle du serveur
      * (exigerRessourcesLibres) qui garde le registre, pas cette liste.

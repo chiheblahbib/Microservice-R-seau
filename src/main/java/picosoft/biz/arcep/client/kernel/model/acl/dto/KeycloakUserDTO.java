@@ -1,6 +1,5 @@
 package picosoft.biz.arcep.client.kernel.model.acl.dto;
 
-import java.util.Collections;
 import java.util.List;
 
 /**

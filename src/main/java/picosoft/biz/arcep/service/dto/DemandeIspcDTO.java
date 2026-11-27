@@ -58,7 +58,7 @@ public class DemandeIspcDTO implements Serializable {
 
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
-     * Gw_signataire (processIspc transpose de processUssd, donc du reseau v27).
+     * Gw_signataire (processIspc transpose de processUssd, donc du reseau).
      */
     private String typeDossier;
 

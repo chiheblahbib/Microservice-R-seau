@@ -5,7 +5,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import picosoft.biz.arcep.domain.installateur.enumeration.TypeAutorisation;
 
-import javax.validation.constraints.Size;
 import java.io.Serializable;
 
 /** Voir l'entite {@link picosoft.biz.arcep.domain.installateur.QualiteDemandee}. */

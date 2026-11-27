@@ -178,7 +178,7 @@ public class DemandeNumeroCourtUrgenceOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

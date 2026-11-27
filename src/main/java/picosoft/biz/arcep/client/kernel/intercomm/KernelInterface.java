@@ -3,11 +3,9 @@ package picosoft.biz.arcep.client.kernel.intercomm;
 import picosoft.biz.arcep.client.kernel.model.global.AclClassFilesDto;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.http.MediaType;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import picosoft.biz.arcep.client.config.FeignConfig;
 import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
-import picosoft.biz.arcep.client.kernel.model.acl.dto.EmployeWithUserDTO;
 import picosoft.biz.arcep.client.kernel.model.acl.dto.KeycloakUserDTO;
 import picosoft.biz.arcep.client.kernel.model.acl.dto.PhysicalSignatureImageDTO;
 import picosoft.biz.arcep.client.kernel.model.acl.enumeration.Access;
@@ -26,11 +24,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 
 @FeignClient(value = "${feign.kernel.name}", url = "${feign.kernel.url}", configuration = FeignConfig.class)

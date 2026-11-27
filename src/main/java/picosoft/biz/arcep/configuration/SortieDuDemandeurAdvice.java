@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Ce que le back renvoie d'un dossier DRRRS au demandeur en ligne (09/11/2026) : son dossier,
+ * Ce que le back renvoie d'un dossier DRRRS au demandeur en ligne : son dossier,
  * sans l'instruction interne (ChampsDuDemandeur.NON_LUS), et les ressources attribuees une fois
  * le circuit termine seulement. Les agents recoivent le dossier entier, comme avant.
  */

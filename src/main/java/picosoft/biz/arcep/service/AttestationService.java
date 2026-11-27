@@ -134,7 +134,7 @@ public class AttestationService {
 
     /**
      * L'autorisation d'implantation, delivree par le circuit du DOSSIER depuis sa
-     * refonte sur processReseau (21/10/2026), a « Transmettre pour Visa ».
+     * refonte sur processReseau, a « Transmettre pour Visa ».
      *
      * Elle reste rangee sur LA station du dossier -- un dossier n'en vise qu'une --,
      * la ou les titres d'implantation l'ont toujours ete : l'historique d'une station

@@ -21,7 +21,7 @@ import java.util.UUID;
 public class DemandeNavireOutputDTO implements Serializable {
 
     /**
-     * La valeur que Java calculait pour ce DTO avant le 22/10/2026, figee alors :
+     * La valeur que Java calculait pour ce DTO avant ses derniers ajouts, figee alors :
      * Flowable range ce DTO, serialise en Java, dans la variable `data` de chaque
      * instance processNavire. Les champs ajoutes depuis ne rendent pas illisibles
      * les dossiers deja en circuit, tant que cette valeur ne change pas.
@@ -110,7 +110,7 @@ public class DemandeNavireOutputDTO implements Serializable {
 
     /**
      * Due apres jugement de conformite, quand les frais accompagnent le depot ;
-     * la premiere annuite est facturee avec eux (decision du 22/10/2026).
+     * la premiere annuite est facturee avec eux.
      */
     private BigDecimal redevanceAnnuelle;
 
@@ -191,7 +191,7 @@ public class DemandeNavireOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

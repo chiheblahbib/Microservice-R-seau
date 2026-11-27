@@ -1,6 +1,5 @@
 package picosoft.biz.arcep.client.kernel.model.acl.dto;
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 /**

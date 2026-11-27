@@ -49,7 +49,7 @@ import java.util.UUID;
  * UNE ANNEXE TARIFAIRE PAR CATEGORIE
  *
  * Le formulaire n'a pas de rubrique de categorie, mais son annexe (page 7) tarife
- * douze activites. Decisions du 22/10/2026 : la categorie se choisit au formulaire,
+ * douze activites. La categorie se choisit au formulaire,
  * et le service arrete au depot les montants FIXES de sa ligne -- frais
  * d'instruction, contrepartie financiere, redevance annuelle --, factures ensemble
  * sur la fiche et l'ordre de recette. Voir CategorieDeclaratif et
@@ -90,7 +90,7 @@ public class DemandeDeclaratif extends Auditable implements Serializable {
 
     /**
      * Pose par le front (« soumis »). Chaine et non enumeration, comme chez Asi.
-     * Le circuit refait sur processReseau (22/10/2026) ne le teste plus.
+     * Le circuit refait sur processReseau ne le teste plus.
      */
     @Column(name = "statut_dossier")
     private String statutDossier;
@@ -279,7 +279,7 @@ public class DemandeDeclaratif extends Auditable implements Serializable {
      * Redevance annuelle d'autorisation d'exploitation, quand l'annexe en fixe le
      * montant (kiosque, cybercafe, terminal GMPCS, appareil radioelectrique),
      * arretee au depot d'apres le referentiel (REDEVANCE_DRRRS). Decision du
-     * 22/10/2026 : la premiere annuite est facturee avec les frais. Une redevance
+     * La premiere annuite est facturee avec les frais. Une redevance
      * en pourcentage du chiffre d'affaires reste hors dossier.
      */
     @Column(name = "redevance_annuelle", precision = 12, scale = 2)
@@ -336,7 +336,7 @@ public class DemandeDeclaratif extends Auditable implements Serializable {
     /**
      * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau (22/10/2026),
+     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau,
      * le rapport technique est le PDF que produit l'evenement
      * RapportTechniqueDeclaratif a partir de `conclusion`, comme au navire. La
      * relation est gardee pour les dossiers anterieurs et pour ne pas toucher a
@@ -351,7 +351,7 @@ public class DemandeDeclaratif extends Auditable implements Serializable {
      *
      * Une liste, et non une relation un-a-un : le titre peut etre reemis --
      * renouvellement, correction -- et l'historique doit rester lisible. C'est
-     * la meme regle que pour l'implantation (decision metier du 27/08/2026),
+     * la meme regle que pour l'implantation,
      * a ceci pres que la cle de regroupement est le dossier et non la station.
      *
      * Pas de REMOVE ni d'orphanRemoval dans la cascade : un titre delivre est

@@ -18,7 +18,6 @@ import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
 import picosoft.biz.arcep.client.kernel.model.acl.Permission;
 import picosoft.biz.arcep.client.kernel.model.acl.AclObjectIdentity;
-import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.objects.PublicAttachementDto;
 import picosoft.biz.arcep.client.referentiel.ReferentielInterface;
 import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
@@ -52,7 +51,6 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Service metier du dossier parent d'implantation.
@@ -173,7 +171,7 @@ public class DemandeReseauService {
         return demandeReseauRepository.findById(id).map(entity -> {
             DemandeReseauDTO dto = demandeReseauMapper.toDto(entity);
             String permission = permissionSur(aclClass, entity.getId());
-            // La regle de byId (09/11/2026) : sans aucun droit au kernel sur un dossier qui a son
+            // La regle de byId : sans aucun droit au kernel sur un dossier qui a son
             // identite ACL, il ne se lit pas -- un compte connecte ne lit pas les dossiers des autres.
             if (Permission.NONE.name().equals(permission) && entity.getAclObjectIdentity() != null) {
                 throw new BadRequestAlertException(ReseauErrors.OBJECT_NOT_AUTHORIZED,
@@ -189,7 +187,7 @@ public class DemandeReseauService {
             // GET /demande-reseaux/{id}, `byId` n'etant branche que sur la
             // forme au SINGULIER /demande-reseau/{id}, que personne n'appelle.
             //
-            // Consequence mesuree le 24/09/2026 sur le dossier 21 : classId
+            // Consequence mesuree sur un dossier : classId
             // arrivait null, `chargerAttachements()` sortait par sa garde
             // `if (!id || !classId)`, GetAllAttachement n'etait jamais appele,
             // et « Pieces du dossier » restait vide meme une fois les fichiers
@@ -297,7 +295,7 @@ public class DemandeReseauService {
         DemandeReseau entity = demandeReseauRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(ReseauErrors.OBJECT_NOT_FOUND,
                         ReseauErrors.CLASS, ReseauErrors.OBJECT_NOT_FOUND));
-        // Un brouillon ne s'efface que par son auteur (09/11/2026) : le kernel en decide.
+        // Un brouillon ne s'efface que par son auteur : le kernel en decide.
         if (entity.getAclObjectIdentity() != null) {
             exigerLaMain(entity, aclClass);
         }
@@ -377,7 +375,7 @@ public class DemandeReseauService {
     }
 
     /**
-     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision :
      * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
      * elles sont exigees quand il transmet (un retour reste libre).
      */
@@ -510,7 +508,7 @@ public class DemandeReseauService {
 
     /**
      * Arrete le montant des frais de dossier, quand le service transmet son Etude technique,
-     * et une seule fois : c'est la que les types de reseau sont connus (decision du 02/11/2026).
+     * et une seule fois : c'est la que les types de reseau sont connus.
      *
      * Le bareme est applique ICI, et nulle part ailleurs : le laisser au navigateur
      * reviendrait a laisser fixer le prix de la demande. L'ecran l'affiche a titre indicatif.
@@ -549,7 +547,7 @@ public class DemandeReseauService {
                     ReseauErrors.CLASS, ReseauErrors.ACL_CLASS_NOT_FOUND);
         }
         // Un dossier existant ne se soumet une premiere fois que s'il est encore un brouillon, et
-        // par son auteur (09/11/2026) : ni le brouillon d'un autre, ni un circuit relance.
+        // par son auteur : ni le brouillon d'un autre, ni un circuit relance.
         if (input.getId() != null) {
             demandeReseauRepository.findById(input.getId()).ifPresent(d -> {
                 if (d.getWfProcessID() != null) {
@@ -690,7 +688,7 @@ public class DemandeReseauService {
 
         // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
         // sur la tache : le service a l'Etude, pour les donnees metier. Un brouillon, par son
-        // auteur (09/11/2026) : le kernel ne donne WRITE qu'a lui.
+        // auteur : le kernel ne donne WRITE qu'a lui.
         if (input.getId() != null) {
             demandeReseauRepository.findById(input.getId())
                     .filter(d -> d.getWfProcessID() != null || d.getAclObjectIdentity() != null)

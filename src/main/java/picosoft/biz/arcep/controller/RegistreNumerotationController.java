@@ -20,7 +20,7 @@ import java.util.List;
  * Pas de @PreAuthorize, comme le point d'entree des delais (WorkflowRessource) : le
  * registre est commun aux six types, et un role de type (ussd_can_read_ussd...) en
  * fermerait l'acces a qui n'instruit pas ce type. L'ecriture est gardee par le service
- * (role_directeur_drrrs). La lecture aussi, depuis le 09/11/2026 : le registre ne se consulte
+ * (role_directeur_drrrs). La lecture aussi : le registre ne se consulte
  * qu'a l'Etude, par ses agents et par le Directeur DRRRS (RegistreNumerotationService.ROLES_ETUDE).
  */
 @RestController

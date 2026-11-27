@@ -34,7 +34,6 @@ import picosoft.biz.arcep.repository.DemandeIspcRepository;
 import picosoft.biz.arcep.service.criteria.DemandeIspcCriteria;
 import picosoft.biz.arcep.domain.ispc.enumeration.*;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.service.dto.FonctionPointSemaphoreDTO;
 import picosoft.biz.arcep.service.dto.DemandeIspcDTO;
 import picosoft.biz.arcep.service.dto.DemandeIspcInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeIspcOutputDTO;
@@ -184,7 +183,7 @@ public class DemandeIspcService {
         return demandeIspcRepository.findById(id).map(entity -> {
             DemandeIspcDTO dto = demandeIspcMapper.toDto(entity);
             String permission = permissionSur(aclClass, entity.getId());
-            // La regle de byId (09/11/2026) : sans aucun droit au kernel sur un dossier qui a son
+            // La regle de byId : sans aucun droit au kernel sur un dossier qui a son
             // identite ACL, il ne se lit pas -- un compte connecte ne lit pas les dossiers des autres.
             if (Permission.NONE.name().equals(permission) && entity.getAclObjectIdentity() != null) {
                 throw new BadRequestAlertException(IspcErrors.OBJECT_NOT_AUTHORIZED,
@@ -193,7 +192,7 @@ public class DemandeIspcService {
             dto.setUserPermission(permission);
 
             // L'IDENTITE ACL, et pas seulement la permission -- correctif du
-            // reseau du 24/09/2026. C'est cette lecture que le formulaire
+            // reseau. C'est cette lecture que le formulaire
             // appelle (GET /demande-ispcs/{id}) : sans classId, le front ne
             // demande jamais GetAllAttachement et « Pieces du dossier » reste
             // vide. Une piece rattachee au kernel se demande par le couple
@@ -299,7 +298,7 @@ public class DemandeIspcService {
         DemandeIspc entity = demandeIspcRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(IspcErrors.OBJECT_NOT_FOUND,
                         IspcErrors.CLASS, IspcErrors.OBJECT_NOT_FOUND));
-        // Un brouillon ne s'efface que par son auteur (09/11/2026) : le kernel en decide.
+        // Un brouillon ne s'efface que par son auteur : le kernel en decide.
         if (entity.getAclObjectIdentity() != null) {
             exigerLaMain(entity, aclClass);
         }
@@ -388,7 +387,7 @@ public class DemandeIspcService {
     }
 
     /**
-     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision :
      * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
      * elles sont exigees quand il transmet (un retour reste libre).
      */
@@ -441,7 +440,7 @@ public class DemandeIspcService {
             manques.add("l'emplacement du point semaphore distant");
         }
         // S'il est donne, le code du distant a la forme d'un code ISPC (decision du
-        // 21/10/2026 : les controles de forme sont bloquants).
+        // Les controles de forme sont bloquants).
         String codeDistant = FormesNumerotation.sansEspaces(entity.getSemaphoreDistantCodeIspc());
         if (codeDistant != null && !FormesNumerotation.estCodeIspc(codeDistant)) {
             manques.add("le code ISPC du point semaphore distant " + codeDistant + " n'a pas la forme "
@@ -600,7 +599,7 @@ public class DemandeIspcService {
                     IspcErrors.CLASS, IspcErrors.ACL_CLASS_NOT_FOUND);
         }
         // Un dossier existant ne se soumet une premiere fois que s'il est encore un brouillon, et
-        // par son auteur (09/11/2026) : ni le brouillon d'un autre, ni un circuit relance.
+        // par son auteur : ni le brouillon d'un autre, ni un circuit relance.
         if (input.getId() != null) {
             demandeIspcRepository.findById(input.getId()).ifPresent(d -> {
                 if (d.getWfProcessID() != null) {
@@ -764,7 +763,7 @@ public class DemandeIspcService {
 
         // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
         // sur la tache : le service a l'Etude, pour les donnees metier. Un brouillon, par son
-        // auteur (09/11/2026) : le kernel ne donne WRITE qu'a lui.
+        // auteur : le kernel ne donne WRITE qu'a lui.
         if (input.getId() != null) {
             demandeIspcRepository.findById(input.getId())
                     .filter(d -> d.getWfProcessID() != null || d.getAclObjectIdentity() != null)
@@ -853,7 +852,7 @@ public class DemandeIspcService {
      * code attribue des autres dossiers. A l'Etude, le technicien voit qu'un code est pris
      * avant de l'attribuer.
      *
-     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : seul qui y a la main
+     * Le registre ne se consulte qu'a l'Etude : seul qui y a la main
      * recoit cette liste (exigerLEtude).
      */
     public List<RessourceAttribueeDTO> codesIspcAttribuesAilleurs(Long id, AclClass aclClass) {
@@ -908,7 +907,7 @@ public class DemandeIspcService {
     }
 
     /**
-     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : le dossier doit y etre,
+     * Le registre ne se consulte qu'a l'Etude : le dossier doit y etre,
      * et l'utilisateur en avoir la main. Le demandeur, qui lit son dossier, ne voit donc pas les
      * ressources des autres operateurs ; aux validations, c'est le controle du serveur
      * (exigerRessourcesLibres) qui garde le registre, pas cette liste.

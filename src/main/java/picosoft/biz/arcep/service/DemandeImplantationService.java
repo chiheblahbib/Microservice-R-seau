@@ -19,7 +19,6 @@ import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
 import picosoft.biz.arcep.client.kernel.model.acl.Permission;
 import picosoft.biz.arcep.client.kernel.model.acl.AclObjectIdentity;
-import picosoft.biz.arcep.client.kernel.model.objects.AttachementInputDTO;
 import picosoft.biz.arcep.client.kernel.model.objects.PublicAttachementDto;
 import picosoft.biz.arcep.client.referentiel.ReferentielInterface;
 import picosoft.biz.arcep.client.referentiel.model.ParametreDTO;
@@ -48,7 +47,6 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Service metier du dossier parent d'implantation.
@@ -169,7 +167,7 @@ public class DemandeImplantationService {
         return demandeImplantationRepository.findById(id).map(entity -> {
             DemandeImplantationDTO dto = demandeImplantationMapper.toDto(entity);
             String permission = permissionSur(aclClass, entity.getId());
-            // La regle de byId (09/11/2026) : sans aucun droit au kernel sur un dossier qui a son
+            // La regle de byId : sans aucun droit au kernel sur un dossier qui a son
             // identite ACL, il ne se lit pas -- un compte connecte ne lit pas les dossiers des autres.
             if (Permission.NONE.name().equals(permission) && entity.getAclObjectIdentity() != null) {
                 throw new BadRequestAlertException(ImplantationErrors.OBJECT_NOT_AUTHORIZED,
@@ -277,7 +275,7 @@ public class DemandeImplantationService {
         DemandeImplantation entity = demandeImplantationRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(ImplantationErrors.OBJECT_NOT_FOUND,
                         ImplantationErrors.CLASS, ImplantationErrors.OBJECT_NOT_FOUND));
-        // Un brouillon ne s'efface que par son auteur (09/11/2026) : le kernel en decide.
+        // Un brouillon ne s'efface que par son auteur : le kernel en decide.
         if (entity.getAclObjectIdentity() != null) {
             exigerLaMain(entity, aclClass);
         }
@@ -338,7 +336,7 @@ public class DemandeImplantationService {
             // La reference de la station n'est PAS exigee : le kernel l'attribue
             // au demarrage du circuit de la station, bien apres la soumission.
             // L'exiger ici rendait toute soumission impossible.
-            // Decision du 02/11/2026 : le depot ne porte que la nature de l'implantation ; le type
+            // Le depot ne porte que la nature de l'implantation ; le type
             // de station et le site se saisissent a l'Etude (exigerDonneesMetier).
             if (st.getNatureImplantation() == null)  { manques.add("la station : la nature de l'implantation"); }
         }
@@ -351,7 +349,7 @@ public class DemandeImplantationService {
     }
 
     /**
-     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision :
      * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
      * elles sont exigees quand il transmet (un retour reste libre).
      */
@@ -547,7 +545,7 @@ public class DemandeImplantationService {
                     ImplantationErrors.CLASS, ImplantationErrors.ACL_CLASS_NOT_FOUND);
         }
         // Un dossier existant ne se soumet une premiere fois que s'il est encore un brouillon, et
-        // par son auteur (09/11/2026) : ni le brouillon d'un autre, ni un circuit relance.
+        // par son auteur : ni le brouillon d'un autre, ni un circuit relance.
         if (input.getId() != null) {
             demandeImplantationRepository.findById(input.getId()).ifPresent(d -> {
                 if (d.getWfProcessID() != null) {
@@ -689,7 +687,7 @@ public class DemandeImplantationService {
 
         // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
         // sur la tache : le service a l'Etude, pour les donnees metier. Un brouillon, par son
-        // auteur (09/11/2026) : le kernel ne donne WRITE qu'a lui.
+        // auteur : le kernel ne donne WRITE qu'a lui.
         if (input.getId() != null) {
             demandeImplantationRepository.findById(input.getId())
                     .filter(d -> d.getWfProcessID() != null || d.getAclObjectIdentity() != null)

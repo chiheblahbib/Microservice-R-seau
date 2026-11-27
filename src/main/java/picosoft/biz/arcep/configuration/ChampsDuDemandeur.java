@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Les champs d'un dossier DRRRS que le demandeur en ligne ne lit pas, ou n'ecrit pas (09/11/2026).
+ * Les champs d'un dossier DRRRS que le demandeur en ligne ne lit pas, ou n'ecrit pas.
  *
  * Le back renvoie le dossier entier et accepte tout ce que le client lui envoie. Ces listes
  * retirent a la sortie l'instruction interne, et a l'entree tout ce que seuls les agents et le

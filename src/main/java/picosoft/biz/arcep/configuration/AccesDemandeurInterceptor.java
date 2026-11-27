@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Le demandeur qui depose en ligne (decision du 09/11/2026) n'entre dans le back DRRRS que par
+ * Le demandeur qui depose en ligne n'entre dans le back DRRRS que par
  * ses propres dossiers : ses listes filtrees par l'ACL (/mine, sans `uuid`), la lecture d'un
  * dossier (que les services soumettent au kernel), ses soumissions et ses brouillons (dont il doit
  * etre l'auteur). Le back a ete ecrit pour les seuls agents : ses points d'entree internes lui sont

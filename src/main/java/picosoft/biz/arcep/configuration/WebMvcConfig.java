@@ -14,7 +14,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         this.accesDemandeurInterceptor = accesDemandeurInterceptor;
     }
 
-    /** Le demandeur en ligne n'atteint pas les points d'entree internes (09/11/2026). */
+    /** Le demandeur en ligne n'atteint pas les points d'entree internes. */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(accesDemandeurInterceptor).addPathPatterns("/api/**");

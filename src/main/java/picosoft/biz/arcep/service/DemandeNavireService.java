@@ -33,7 +33,6 @@ import picosoft.biz.arcep.service.criteria.DemandeNavireCriteria;
 import picosoft.biz.arcep.domain.navire.enumeration.*;
 import picosoft.biz.arcep.service.dto.DemandeNavireDTO;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.service.dto.EquipementBordNavireDTO;
 import picosoft.biz.arcep.service.dto.LigneFacturationDTO;
 import picosoft.biz.arcep.service.dto.DemandeNavireInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeNavireOutputDTO;
@@ -60,7 +59,7 @@ import java.util.Optional;
  *   4. repousser auteurs et lecteurs vers le kernel (applySecurity) et rattacher
  *      l'AclObjectIdentity.
  *
- * Refait le 22/10/2026 sur le modele du Reseau, comme l'implantation et les six
+ * Refait sur le modele du Reseau, comme l'implantation et les six
  * types de la Numerotation : frais au referentiel, documents produits par le
  * kernel, controle de depot a la seule saisie.
  */
@@ -173,7 +172,7 @@ public class DemandeNavireService {
         return demandeNavireRepository.findById(id).map(entity -> {
             DemandeNavireDTO dto = demandeNavireMapper.toDto(entity);
             String permission = permissionSur(aclClass, entity.getId());
-            // La regle de byId (09/11/2026) : sans aucun droit au kernel sur un dossier qui a son
+            // La regle de byId : sans aucun droit au kernel sur un dossier qui a son
             // identite ACL, il ne se lit pas -- un compte connecte ne lit pas les dossiers des autres.
             if (Permission.NONE.name().equals(permission) && entity.getAclObjectIdentity() != null) {
                 throw new BadRequestAlertException(NavireErrors.OBJECT_NOT_AUTHORIZED,
@@ -281,7 +280,7 @@ public class DemandeNavireService {
         DemandeNavire entity = demandeNavireRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(NavireErrors.OBJECT_NOT_FOUND,
                         NavireErrors.CLASS, NavireErrors.OBJECT_NOT_FOUND));
-        // Un brouillon ne s'efface que par son auteur (09/11/2026) : le kernel en decide.
+        // Un brouillon ne s'efface que par son auteur : le kernel en decide.
         if (entity.getAclObjectIdentity() != null) {
             exigerLaMain(entity, aclClass);
         }
@@ -364,7 +363,7 @@ public class DemandeNavireService {
     }
 
     /**
-     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision :
      * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
      * elles sont exigees quand il transmet (un retour reste libre).
      */
@@ -477,7 +476,7 @@ public class DemandeNavireService {
      *     Redevance annuelle*               700 000 FCFA
      *     * Payable apres que l'ARCEP a juge le dossier conforme.
      *
-     * Decision du 22/10/2026 : la premiere annuite de la redevance est facturee
+     * La premiere annuite de la redevance est facturee
      * avec les frais de dossier, sur la fiche de facturation et l'ordre de recette,
      * comme celle des installateurs.
      */
@@ -572,7 +571,7 @@ public class DemandeNavireService {
                     NavireErrors.CLASS, NavireErrors.ACL_CLASS_NOT_FOUND);
         }
         // Un dossier existant ne se soumet une premiere fois que s'il est encore un brouillon, et
-        // par son auteur (09/11/2026) : ni le brouillon d'un autre, ni un circuit relance.
+        // par son auteur : ni le brouillon d'un autre, ni un circuit relance.
         if (input.getId() != null) {
             demandeNavireRepository.findById(input.getId()).ifPresent(d -> {
                 if (d.getWfProcessID() != null) {
@@ -715,7 +714,7 @@ public class DemandeNavireService {
 
         // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
         // sur la tache : le service a l'Etude, pour les donnees metier. Un brouillon, par son
-        // auteur (09/11/2026) : le kernel ne donne WRITE qu'a lui.
+        // auteur : le kernel ne donne WRITE qu'a lui.
         if (input.getId() != null) {
             demandeNavireRepository.findById(input.getId())
                     .filter(d -> d.getWfProcessID() != null || d.getAclObjectIdentity() != null)

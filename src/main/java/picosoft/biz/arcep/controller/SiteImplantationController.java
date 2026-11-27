@@ -11,7 +11,6 @@ import picosoft.biz.arcep.service.SiteImplantationService;
 import picosoft.biz.arcep.service.criteria.SiteImplantationCriteria;
 import picosoft.biz.arcep.service.dto.SiteImplantationDTO;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api")

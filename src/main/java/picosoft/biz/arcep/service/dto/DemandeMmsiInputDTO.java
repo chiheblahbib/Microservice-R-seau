@@ -38,7 +38,7 @@ public class DemandeMmsiInputDTO implements Serializable {
 
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
-     * Gw_signataire (processMmsi transpose de processUssd, lui-meme de processReseau v27).
+     * Gw_signataire (processMmsi transpose de processUssd, lui-meme de processReseau).
      */
     private String typeDossier;
 

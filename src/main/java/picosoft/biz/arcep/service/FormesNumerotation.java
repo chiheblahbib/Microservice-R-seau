@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 /**
  * La forme des ressources de numerotation, controlee par les services de dossier.
  *
- * Decision du 21/10/2026 : ces controles sont BLOQUANTS a l'Etude technique, ou la
+ * Ces controles sont BLOQUANTS a l'Etude technique, ou la
  * ressource s'attribue -- le serveur refuse une forme invalide, comme pour les codes USSD
  * (DemandeUssdService.SYNTAXE_USSD). Le front rappelle les memes regles a la saisie.
  */

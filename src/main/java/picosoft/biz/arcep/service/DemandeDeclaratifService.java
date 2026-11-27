@@ -33,7 +33,6 @@ import picosoft.biz.arcep.service.criteria.DemandeDeclaratifCriteria;
 import picosoft.biz.arcep.domain.declaratif.enumeration.*;
 import picosoft.biz.arcep.service.dto.DemandeDeclaratifDTO;
 import picosoft.biz.arcep.service.dto.ApplicantDTO;
-import picosoft.biz.arcep.service.dto.ServiceDeclareDeclaratifDTO;
 import picosoft.biz.arcep.service.dto.LigneFacturationDTO;
 import picosoft.biz.arcep.service.dto.DemandeDeclaratifInputDTO;
 import picosoft.biz.arcep.service.dto.DemandeDeclaratifOutputDTO;
@@ -60,7 +59,7 @@ import java.util.Optional;
  *   4. repousser auteurs et lecteurs vers le kernel (applySecurity) et rattacher
  *      l'AclObjectIdentity.
  *
- * Refait le 22/10/2026 sur le modele du Reseau, comme l'implantation et les six
+ * Refait sur le modele du Reseau, comme l'implantation et les six
  * types de la Numerotation : frais au referentiel, documents produits par le
  * kernel, controle de depot a la seule saisie.
  */
@@ -173,7 +172,7 @@ public class DemandeDeclaratifService {
         return demandeDeclaratifRepository.findById(id).map(entity -> {
             DemandeDeclaratifDTO dto = demandeDeclaratifMapper.toDto(entity);
             String permission = permissionSur(aclClass, entity.getId());
-            // La regle de byId (09/11/2026) : sans aucun droit au kernel sur un dossier qui a son
+            // La regle de byId : sans aucun droit au kernel sur un dossier qui a son
             // identite ACL, il ne se lit pas -- un compte connecte ne lit pas les dossiers des autres.
             if (Permission.NONE.name().equals(permission) && entity.getAclObjectIdentity() != null) {
                 throw new BadRequestAlertException(DeclaratifErrors.OBJECT_NOT_AUTHORIZED,
@@ -281,7 +280,7 @@ public class DemandeDeclaratifService {
         DemandeDeclaratif entity = demandeDeclaratifRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(DeclaratifErrors.OBJECT_NOT_FOUND,
                         DeclaratifErrors.CLASS, DeclaratifErrors.OBJECT_NOT_FOUND));
-        // Un brouillon ne s'efface que par son auteur (09/11/2026) : le kernel en decide.
+        // Un brouillon ne s'efface que par son auteur : le kernel en decide.
         if (entity.getAclObjectIdentity() != null) {
             exigerLaMain(entity, aclClass);
         }
@@ -364,7 +363,7 @@ public class DemandeDeclaratifService {
             manques.add("le numero du certificat a modifier");
         }
 
-        // ----- la categorie de l'annexe : elle fixe les montants dus (decision du 22/10/2026)
+        // ----- la categorie de l'annexe : elle fixe les montants dus
         if (input.getCategorie() == null) {
             manques.add("la categorie de l'activite (annexe du formulaire)");
         }
@@ -377,7 +376,7 @@ public class DemandeDeclaratifService {
     }
 
     /**
-     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision du 02/11/2026 :
+     * Les donnees metier, sur le dossier tel qu'il va etre enregistre. Decision :
      * le depot ne porte que la declaration ; le service les saisit a l'Etude technique, et
      * elles sont exigees quand il transmet (un retour reste libre).
      */
@@ -482,7 +481,7 @@ public class DemandeDeclaratifService {
     /**
      * Les montants de l'annexe du formulaire (page 7) dans le referentiel : un type
      * par poste, et la cle de la categorie (CategorieDeclaratif.cleReferentiel,
-     * « DECLARATIF_KIOSQUE » par exemple). Decisions du 22/10/2026 : la categorie se
+     * « DECLARATIF_KIOSQUE » par exemple). La categorie se
      * choisit au formulaire, et l'on facture tous les montants FIXES de sa ligne --
      * frais d'instruction, contrepartie financiere, premiere annuite de la redevance
      * annuelle --, ensemble, sur la fiche et l'ordre de recette. Les contributions en
@@ -607,7 +606,7 @@ public class DemandeDeclaratifService {
                     DeclaratifErrors.CLASS, DeclaratifErrors.ACL_CLASS_NOT_FOUND);
         }
         // Un dossier existant ne se soumet une premiere fois que s'il est encore un brouillon, et
-        // par son auteur (09/11/2026) : ni le brouillon d'un autre, ni un circuit relance.
+        // par son auteur : ni le brouillon d'un autre, ni un circuit relance.
         if (input.getId() != null) {
             demandeDeclaratifRepository.findById(input.getId()).ifPresent(d -> {
                 if (d.getWfProcessID() != null) {
@@ -752,7 +751,7 @@ public class DemandeDeclaratifService {
 
         // Un dossier engage ne s'ecrit, meme sans franchir d'etape, que par qui a la main
         // sur la tache : le service a l'Etude, pour les donnees metier. Un brouillon, par son
-        // auteur (09/11/2026) : le kernel ne donne WRITE qu'a lui.
+        // auteur : le kernel ne donne WRITE qu'a lui.
         if (input.getId() != null) {
             demandeDeclaratifRepository.findById(input.getId())
                     .filter(d -> d.getWfProcessID() != null || d.getAclObjectIdentity() != null)

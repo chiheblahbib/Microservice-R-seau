@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.*;
 import picosoft.biz.arcep.client.kernel.intercomm.KernelInterface;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
 import picosoft.biz.arcep.controller.errors.BadRequestAlertException;
-import picosoft.biz.arcep.domain.shared.DemandeComplement;
 import picosoft.biz.arcep.domain.shared.ReponseDemandeComplement;
 import picosoft.biz.arcep.service.DemandeComplementService;
 import picosoft.biz.arcep.service.ReponseDemandeComplementService;
@@ -34,7 +33,7 @@ public class ReponseDemandeComplementController {
     }
 
     /**
-     * Une reponse suit sa demande de complement (09/11/2026) : qui ne peut pas lire la demande -- le
+     * Une reponse suit sa demande de complement : qui ne peut pas lire la demande -- le
      * kernel en decide, voir DemandeComplementService.findOneWithPermission -- ne lit ni n'ecrit sa
      * reponse. Le demandeur en ligne repond ainsi a la sienne, et a elle seule.
      */

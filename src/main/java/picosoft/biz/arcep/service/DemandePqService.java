@@ -197,7 +197,7 @@ public class DemandePqService {
         return demandePqRepository.findById(id).map(entity -> {
             DemandePqDTO dto = demandePqMapper.toDto(entity);
             String permission = permissionSur(aclClass, entity.getId());
-            // La regle de byId (09/11/2026) : sans aucun droit au kernel sur un dossier qui a son
+            // La regle de byId : sans aucun droit au kernel sur un dossier qui a son
             // identite ACL, il ne se lit pas -- un compte connecte ne lit pas les dossiers des autres.
             if (Permission.NONE.name().equals(permission) && entity.getAclObjectIdentity() != null) {
                 throw new BadRequestAlertException(PqErrors.OBJECT_NOT_AUTHORIZED,
@@ -206,7 +206,7 @@ public class DemandePqService {
             dto.setUserPermission(permission);
 
             // L'IDENTITE ACL, et pas seulement la permission -- correctif du
-            // reseau du 24/09/2026. C'est cette lecture que le formulaire
+            // reseau. C'est cette lecture que le formulaire
             // appelle (GET /demande-pqs/{id}) : sans classId, le front ne
             // demande jamais GetAllAttachement et « Pieces du dossier » reste
             // vide. Une piece rattachee au kernel se demande par le couple
@@ -312,7 +312,7 @@ public class DemandePqService {
         DemandePq entity = demandePqRepository.findById(id)
                 .orElseThrow(() -> new BadRequestAlertException(PqErrors.OBJECT_NOT_FOUND,
                         PqErrors.CLASS, PqErrors.OBJECT_NOT_FOUND));
-        // Un brouillon ne s'efface que par son auteur (09/11/2026) : le kernel en decide.
+        // Un brouillon ne s'efface que par son auteur : le kernel en decide.
         if (entity.getAclObjectIdentity() != null) {
             exigerLaMain(entity, aclClass);
         }
@@ -423,7 +423,7 @@ public class DemandePqService {
             manques.add("au moins un bloc BPQ (rubrique 4)");
         } else {
             // Un BPQ est fait de chiffres, et n'est nomme qu'une fois (decision du
-            // 21/10/2026 : les controles de forme sont bloquants).
+            // Les controles de forme sont bloquants).
             Set<String> vus = new HashSet<>();
             for (int i = 0; i < input.getBlocs().size(); i++) {
                 BlocNumerosDTO b = input.getBlocs().get(i);
@@ -591,7 +591,7 @@ public class DemandePqService {
                     PqErrors.CLASS, PqErrors.ACL_CLASS_NOT_FOUND);
         }
         // Un dossier existant ne se soumet une premiere fois que s'il est encore un brouillon, et
-        // par son auteur (09/11/2026) : ni le brouillon d'un autre, ni un circuit relance.
+        // par son auteur : ni le brouillon d'un autre, ni un circuit relance.
         if (input.getId() != null) {
             demandePqRepository.findById(input.getId()).ifPresent(d -> {
                 if (d.getWfProcessID() != null) {
@@ -846,7 +846,7 @@ public class DemandePqService {
     }
 
     /**
-     * Les blocs a attribuer ne s'ecrivent qu'a l'Etude technique (decision du 21/10/2026,
+     * Les blocs a attribuer ne s'ecrivent qu'a l'Etude technique (
      * comme les codes USSD : le technicien les arrete, le circuit les valide, personne
      * d'autre ne les modifie). Ailleurs -- depot compris --, la liste recue est ignoree :
      * null, le partialUpdate garde la liste enregistree. A l'Etude, les lignes vides
@@ -904,7 +904,7 @@ public class DemandePqService {
      * qu'un bloc sollicite ou a attribuer est deja pris. Le registre d'abord, puis les blocs a attribuer des autres dossiers et
      * l'ancien bloc attribue ligne a ligne des dossiers anterieurs.
      *
-     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : seul qui y a la main
+     * Le registre ne se consulte qu'a l'Etude : seul qui y a la main
      * recoit cette liste (exigerLEtude).
      */
     public List<RessourceAttribueeDTO> blocsAttribuesAilleurs(Long id, AclClass aclClass) {
@@ -976,7 +976,7 @@ public class DemandePqService {
     }
 
     /**
-     * Le registre ne se consulte qu'a l'Etude (decision du 09/11/2026) : le dossier doit y etre,
+     * Le registre ne se consulte qu'a l'Etude : le dossier doit y etre,
      * et l'utilisateur en avoir la main. Le demandeur, qui lit son dossier, ne voit donc pas les
      * ressources des autres operateurs ; aux validations, c'est le controle du serveur
      * (exigerRessourcesLibres) qui garde le registre, pas cette liste.

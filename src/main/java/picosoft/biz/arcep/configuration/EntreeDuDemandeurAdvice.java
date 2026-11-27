@@ -10,7 +10,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestBodyAdviceAd
 import java.lang.reflect.Type;
 
 /**
- * Ce que le client envoie d'un dossier DRRRS, avant que le controleur le lise (09/11/2026).
+ * Ce que le client envoie d'un dossier DRRRS, avant que le controleur le lise.
  *
  * Pour tous : l'etat du moteur (ChampsDuDemandeur.DU_MOTEUR) ne vient jamais du client.
  * Pour le demandeur en ligne : il n'ecrit que sa declaration (ChampsDuDemandeur.NON_ECRITS) --

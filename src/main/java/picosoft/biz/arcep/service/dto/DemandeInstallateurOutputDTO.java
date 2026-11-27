@@ -22,7 +22,7 @@ import java.util.UUID;
 public class DemandeInstallateurOutputDTO implements Serializable {
 
     /**
-     * La valeur que Java calculait pour ce DTO avant le 22/10/2026, figee alors :
+     * La valeur que Java calculait pour ce DTO avant ses derniers ajouts, figee alors :
      * Flowable range ce DTO, serialise en Java, dans la variable `data` de chaque
      * instance processInstallateur. Les champs ajoutes depuis ne rendent pas
      * illisibles les dossiers deja en circuit, tant que cette valeur ne change pas.
@@ -191,7 +191,7 @@ public class DemandeInstallateurOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

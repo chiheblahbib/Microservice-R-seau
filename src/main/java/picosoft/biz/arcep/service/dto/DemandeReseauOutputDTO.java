@@ -26,7 +26,7 @@ public class DemandeReseauOutputDTO implements Serializable {
      * Flowable range ce DTO, serialise en Java, dans la variable `data` de
      * chaque instance processReseau. Sans valeur explicite, tout champ ajoute
      * change l'identifiant calcule et rend illisibles les dossiers deja en
-     * circuit (InvalidClassException a la tache suivante). Au 01/10/2026, 14
+     * circuit (InvalidClassException a la tache suivante). Lors de ce choix, 14
      * instances portaient cette valeur ; 4 plus anciennes en portaient une
      * autre et etaient deja illisibles avant ce changement.
      */
@@ -145,7 +145,7 @@ public class DemandeReseauOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

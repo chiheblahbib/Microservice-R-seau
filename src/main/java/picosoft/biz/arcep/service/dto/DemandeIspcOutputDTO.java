@@ -49,7 +49,7 @@ public class DemandeIspcOutputDTO implements Serializable {
 
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
-     * Gw_signataire (processIspc transpose de processUssd, donc du reseau v27).
+     * Gw_signataire (processIspc transpose de processUssd, donc du reseau).
      */
     private String typeDossier;
 
@@ -175,7 +175,7 @@ public class DemandeIspcOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

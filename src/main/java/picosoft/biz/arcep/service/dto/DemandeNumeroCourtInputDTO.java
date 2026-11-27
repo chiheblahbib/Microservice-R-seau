@@ -39,7 +39,7 @@ public class DemandeNumeroCourtInputDTO implements Serializable {
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
      * Gw_signataire (processNumeroCourt transpose de processUssd, lui-meme
-     * transpose de processReseau v27).
+     * transpose de processReseau).
      */
     private String typeDossier;
 

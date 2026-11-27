@@ -38,7 +38,7 @@ public class DemandeUssdInputDTO implements Serializable {
 
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
-     * Gw_signataire (processUssd transpose de processReseau v27).
+     * Gw_signataire (processUssd transpose de processReseau).
      */
     private String typeDossier;
 

@@ -37,20 +37,20 @@ import java.util.stream.Collectors;
  * Le registre des ressources de numerotation attribuees par l'ARCEP (codes USSD, MMSI,
  * blocs PQ, numeros courts, numeros d'urgence, codes ISPC).
  *
- * Decisions du 21/10/2026 :
+ * Decisions :
  *   - la ressource est saisie par le technicien a l'Etude technique, et validee par le
  *     circuit (validation du rapport, signatures) ;
  *   - elle entre au registre a la CLOTURE du dossier, une seule fois ;
  *   - le Directeur DRRRS, et lui seul, en change ensuite le statut, toujours avec un motif (a
- *     l'origine le Directeur DRRRS, absent des circuits refaits depuis le 28/10/2026) ;
+ * l'origine le Directeur DRRRS, absent des circuits refaits) ;
  *   - un registre commun a tous les types, filtre par type a l'ecran.
  *
- * Decisions du 02/11/2026 : une ressource inscrite au registre (hors RETIRE) ne peut plus
+ * Une ressource inscrite au registre (hors RETIRE) ne peut plus
  * etre attribuee a l'Etude (exigerRessourcesLibres) ; une ressource seulement portee par un
  * autre dossier en cours reste un avertissement. Les ressources attribuees avant la
  * plateforme entrent par ajouter et importer, reserves au Directeur DRRRS.
  *
- * Decisions du 04/11/2026 (exigerRessourcesLibres) :
+ * Decisions (exigerRessourcesLibres) :
  *   - un renouvellement ou une modification reconduit la ressource de son titulaire ;
  *   - le premier dossier qui passe la derniere validation garde la ressource : apres elle, le
  *     circuit ne revient plus a l'Etude. Les autres y retournent en choisir une autre.
@@ -69,7 +69,7 @@ public class RegistreNumerotationService {
 
     /**
      * Les roles des agents qui font l'Etude technique (profils agent.infra.reseau et
-     * agent.technique du front). Decision du 09/11/2026 : le registre ne se consulte qu'a
+     * agent.technique du front). Le registre ne se consulte qu'a
      * l'Etude -- ces agents, et le Directeur DRRRS qui le gere. Le demandeur qui depose en
      * ligne n'y a pas acces, ni les autres acteurs du circuit.
      */

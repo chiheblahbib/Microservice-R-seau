@@ -45,7 +45,7 @@ import java.util.UUID;
  *     Sous-Distributeur                 redevance annuelle    150 000 FCFA
  *
  * Les frais sont « payables lors du depot », la redevance « communiquee par
- * l'ARCEP apres validation du dossier ». Decisions du 22/10/2026 : en cas de
+ * l'ARCEP apres validation du dossier ». En cas de
  * cumul, les redevances s'ADDITIONNENT (une ligne par qualite) ; la premiere
  * annuite est facturee avec les frais, sur la fiche et l'ordre de recette ; un
  * renouvellement paie les memes montants. Les montants viennent du
@@ -94,7 +94,7 @@ public class DemandeInstallateur extends Auditable implements Serializable {
 
     /**
      * Pose par le front (« soumis »). Chaine et non enumeration, comme chez Asi.
-     * Le circuit refait sur processReseau (22/10/2026) ne le teste plus.
+     * Le circuit refait sur processReseau ne le teste plus.
      */
     @Column(name = "statut_dossier")
     private String statutDossier;
@@ -238,7 +238,7 @@ public class DemandeInstallateur extends Auditable implements Serializable {
 
     /**
      * Redevance annuelle retenue, en FCFA : la SOMME des redevances des qualites
-     * demandees (decision du 22/10/2026), detaillees ci-dessous.
+     * demandees, detaillees ci-dessous.
      *
      * L'annexe la dit « communiquee par l'ARCEP apres validation du dossier » :
      * sa premiere annuite est facturee avec les frais de dossier, sur la fiche
@@ -344,7 +344,7 @@ public class DemandeInstallateur extends Auditable implements Serializable {
     /**
      * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau (22/10/2026),
+     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau,
      * le rapport technique est le PDF que produit l'evenement
      * RapportTechniqueInstallateur a partir de `conclusion`, comme a l'USSD. La
      * relation est gardee pour les dossiers anterieurs et pour ne pas toucher a
@@ -359,7 +359,7 @@ public class DemandeInstallateur extends Auditable implements Serializable {
      *
      * Une liste, et non une relation un-a-un : le titre peut etre reemis --
      * renouvellement, correction -- et l'historique doit rester lisible. C'est
-     * la meme regle que pour l'implantation (decision metier du 27/08/2026),
+     * la meme regle que pour l'implantation,
      * a ceci pres que la cle de regroupement est le dossier et non la station.
      *
      * Pas de REMOVE ni d'orphanRemoval dans la cascade : un titre delivre est

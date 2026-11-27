@@ -156,20 +156,4 @@ public class User extends Auditable implements Serializable {
     public int hashCode() {
         return 31;
     }
-
-//    @Override
-//    public String toString() {
-//        return "User{" +
-//                "id=" + id +
-//                ", samaccountname='" + samaccountname + '\'' +
-//                ", mail='" + mail + '\'' +
-//                ", displayname='" + displayname + '\'' +
-//                ", distinguishedname='" + distinguishedname + '\'' +
-//                ", password='" + password + '\'' +
-//                ", comment='" + comment + '\'' +
-//                ", apitoken='" + apitoken + '\'' +
-//                ", profile=" + profile +
-//                ", groups=" + groups +
-//                '}';
-//    }
 }

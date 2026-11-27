@@ -38,7 +38,7 @@ import java.util.UUID;
  *     reconnaissable a son role REPRESENTANT.
  *
  * Le formulaire n'en demande qu'un seul, a la difference du reseau qui
- * distingue requerant et responsable. Depuis le 09/09/2026 la relation est
+ * distingue requerant et responsable. la relation est
  * neanmoins une COLLECTION, comme partout : c'est le role qui distingue, et
  * collection : une collection aurait laisse croire qu'on peut en saisir
  * plusieurs, et il aurait fallu inventer un role pour les distinguer.
@@ -104,7 +104,7 @@ public class DemandeAeronef extends Auditable implements Serializable {
 
     /**
      * Pose par le front (« soumis »). Chaine et non enumeration, comme chez Asi.
-     * Le circuit refait sur processReseau (22/10/2026) ne le teste plus.
+     * Le circuit refait sur processReseau ne le teste plus.
      */
     @Column(name = "statut_dossier")
     private String statutDossier;
@@ -277,7 +277,7 @@ public class DemandeAeronef extends Auditable implements Serializable {
     /**
      * Ancien rapport technique d'instruction (entite partagee RapportTechnique).
      *
-     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau (22/10/2026),
+     * Le service ne l'ouvre plus : depuis l'alignement sur le Reseau,
      * le rapport technique est le PDF que produit l'evenement RapportTechniqueAeronef
      * a partir de `conclusion`, comme a l'USSD. La relation est gardee pour les
      * dossiers anterieurs et pour ne pas toucher a l'entite RapportTechnique, que
@@ -292,7 +292,7 @@ public class DemandeAeronef extends Auditable implements Serializable {
      *
      * Une liste, et non une relation un-a-un : le titre peut etre reemis --
      * renouvellement, correction -- et l'historique doit rester lisible. C'est
-     * la meme regle que pour l'implantation (decision metier du 27/08/2026),
+     * la meme regle que pour l'implantation,
      * a ceci pres que la cle de regroupement est le dossier et non la station.
      *
      * Pas de REMOVE ni d'orphanRemoval dans la cascade : un titre delivre est

@@ -1,6 +1,5 @@
 package picosoft.biz.arcep.client.kernel.intercomm;
 
-import org.springframework.context.annotation.Bean;
 import picosoft.biz.arcep.ArcepApplication;
 import picosoft.biz.arcep.client.currentuser.model.CurrentUser;
 import picosoft.biz.arcep.client.kernel.model.acl.AclClass;
@@ -31,7 +30,6 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -778,7 +776,7 @@ public class KernelService {
                 refSequenceFormat.setFormat("${counter?string[\"0000\"]}-${.now?string('dd')}-${.now?string('MM')}-${.now?string('yyyy')}");
                 kernelInterface.createRefSequenceFormat(refSequenceFormat);
             } catch (Exception e) {
-                System.out.println(e);
+                log.error("Creation du format de sequence refusee par le kernel : {}", e.toString());
             }
         }
     }
@@ -857,7 +855,7 @@ public class KernelService {
 
             kernelInterface.initVaraible(initVariable);
         } catch (Exception e) {
-            System.out.println(e.toString());
+            log.error("Initialisation des variables refusee par le kernel : {}", e.toString());
         }
     }
 

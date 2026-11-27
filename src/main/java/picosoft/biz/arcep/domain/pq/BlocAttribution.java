@@ -11,7 +11,7 @@ import java.io.Serializable;
 /**
  * Un bloc BPQ que l'ARCEP attribue, saisi par le technicien a l'Etude technique.
  *
- * DISTINCT DES BLOCS SOLLICITES (decision du 21/10/2026, comme les codes USSD) : le
+ * DISTINCT DES BLOCS SOLLICITES (comme les codes USSD) : le
  * technicien peut attribuer moins, plus ou d'autres blocs que ceux demandes. C'est cette
  * liste que le rapport et la decision impriment, et qu'a la cloture du dossier le
  * registre de numerotation reprend (RegistreNumerotationService.inscrire). Elle ne

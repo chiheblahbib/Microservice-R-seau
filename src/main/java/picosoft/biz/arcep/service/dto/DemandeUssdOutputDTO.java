@@ -26,7 +26,7 @@ public class DemandeUssdOutputDTO implements Serializable {
      * Flowable range ce DTO, serialise en Java, dans la variable `data` de
      * chaque instance processUssd. Sans valeur explicite, tout champ ajoute
      * change l'identifiant calcule et rend illisibles les dossiers deja en
-     * circuit (InvalidClassException a la tache suivante). Au 05/10/2026,
+     * circuit (InvalidClassException a la tache suivante). Lors de ce choix,
      * aucune instance processUssd n'existait : la valeur est libre, mais ne
      * doit plus changer.
      */
@@ -49,7 +49,7 @@ public class DemandeUssdOutputDTO implements Serializable {
 
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
-     * Gw_signataire (processUssd transpose de processReseau v27).
+     * Gw_signataire (processUssd transpose de processReseau).
      */
     private String typeDossier;
 
@@ -171,7 +171,7 @@ public class DemandeUssdOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

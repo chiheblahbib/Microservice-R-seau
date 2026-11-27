@@ -29,7 +29,7 @@ public class DemandePqOutputDTO implements Serializable {
      * change l'identifiant calcule et rend illisibles les dossiers deja en
      * circuit (InvalidClassException a la tache suivante). La valeur est celle
      * que calculait serialver sur la classe AVANT l'ajout de conclusion,
-     * agentDecision et codeNatureFraisDossier (07/10/2026) : une instance
+     * agentDecision et codeNatureFraisDossier : une instance
      * processPq demarree avant reste lisible. Elle ne doit plus changer.
      */
     private static final long serialVersionUID = -7968590080251416406L;
@@ -51,7 +51,7 @@ public class DemandePqOutputDTO implements Serializable {
 
     /**
      * Pose par le front. Le circuit ne le teste plus depuis le retrait de
-     * Gw_signataire (processPq transpose de processUssd, lui-meme de processReseau v27).
+     * Gw_signataire (processPq transpose de processUssd, lui-meme de processReseau).
      */
     private String typeDossier;
 
@@ -159,7 +159,7 @@ public class DemandePqOutputDTO implements Serializable {
     /**
      * Le demandeur d'un dossier depose en ligne (son SID : la variable `initiator` du circuit),
      * destinataire des notifications que le kernel lui envoie -- retour pour correction, paiement
-     * demande, cloture (09/11/2026). Vide pour un dossier depose au guichet. Jamais persiste.
+     * demande, cloture. Vide pour un dossier depose au guichet. Jamais persiste.
      */
     private String demandeurEnLigne;
 

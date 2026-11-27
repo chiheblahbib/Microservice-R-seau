@@ -256,7 +256,7 @@ public class DemandePq extends Auditable implements Serializable {
      *
      * Une liste, et non une relation un-a-un : le titre peut etre reemis --
      * renouvellement, correction -- et l'historique doit rester lisible. C'est
-     * la meme regle que pour l'implantation (decision metier du 27/08/2026),
+     * la meme regle que pour l'implantation,
      * a ceci pres que la cle de regroupement est le dossier et non la station.
      *
      * Pas de REMOVE ni d'orphanRemoval dans la cascade : un titre delivre est
