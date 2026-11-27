@@ -211,7 +211,20 @@
 			<artifactId>flowable-bpmn-converter</artifactId>
 			<version>6.7.2</version>
 		</dependency>
-		
+
+		<!--		tests (11/11/2026) : JUnit 5, Mockito et AssertJ ; H2 pour un moteur Flowable en memoire,
+				sans PostgreSQL ni la base Flowable partagee avec le kernel -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<scope>test</scope>
+		</dependency>
+
 		<!--		freemarker dependnacy-->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

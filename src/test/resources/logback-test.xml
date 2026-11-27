@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Journaux des tests (11/11/2026) : sans ce fichier, logback ecrit tout en DEBUG, Flowable compris. -->
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+    <logger name="org.flowable" level="WARN"/>
+    <logger name="org.apache.ibatis" level="WARN"/>
+    <logger name="liquibase" level="WARN"/>
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
